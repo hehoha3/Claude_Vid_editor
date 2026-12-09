@@ -1,8 +1,7 @@
 """Clip ledger per workspace (channel): a new video never reuses the clips of the last N videos of its workspace.
 
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/ledger.py show [<workspace>]
-    .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/ledger.py done <video> [--ws <workspace>] [--project <Resolve project>] [--timeline <name>] [--upload [--thumb <image>] [--publish-at "YYYY-MM-DD HH:MM"]]
-    .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/ledger.py push <video> [<video> ...] [--publish-at "YYYY-MM-DD HH:MM"]   # renders 1 by 1, uploads <= 3 side by side
+    .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/ledger.py done <video> [--ws <workspace>] [--project <Resolve project>] [--timeline <name>] [--licenses]
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/ledger.py backfill   # M6: open15 of entries before 2026-11-06
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/ledger.py retire     # AI clips on >= 42 videos -> .ps1 for the user
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/ledger.py --selftest
@@ -20,7 +19,7 @@ planned: plan.json): never in an intro slot of V, hard (7. Open included).
 An AI clip on 42 videos (every channel, ai_max_videos) is never planned again; done / retire list it for deletion.
 done (= /doc-edit done): final check, <video>/audio_licenses.md when missing (--licenses rewrites it): every audio
 file of the video timeline with a license, spans + title + author + license path (no license -> left out); render it ->
-<video>/Done_<video>.mp4 (preset "YouTube 1080 HEVC") -> with --upload (push) YouTube upload (dvr_cowork.youtube).
+<video>/Done_<video>.mp4 (preset "YouTube 1080 HEVC"). SEO.md = dvr_cowork.seo, run beside it.
 <video>/shots/intro.mp4 (2026-11-13) -> bin 7. Open/vidK + timeline master_channN_vidK (intro + nested channN_vidK) is rendered.
 licenses <video>: only (re)write audio_licenses.md, no render. Works in a day project (bin Chann_N, timeline channN_vidK). Resolve stays
 open; the user moves the folder into _done himself (user 2026-10-26). Videos in _done keep their workspace.
@@ -468,7 +467,7 @@ def licenses(project, vdir, fname="audio_licenses.md"):
         title = " + ".join(x for x in (c[2] if len(c) > 2 else "", c[3] if len(c) > 3 else "") if x) or Path(p).stem
         return f"{spans} - {title} - {c[1]}"
 
-    md = [f"# License nhạc của {project.GetName()} (timeline {os.environ.get("DVR_TIMELINE")}, {date.today()})\n",
+    md = [f"# License nhạc của {project.GetName()} (timeline {os.environ.get('DVR_TIMELINE')}, {date.today()})\n",
           "Envato Elements: mỗi license chỉ cho một project, đăng ký lại cho video này.\n",
           "Epidemic Sound: kênh YouTube phải được whitelist trong tài khoản Epidemic, nếu không sẽ bị Content ID claim.\n"]
     md += [f"- {line(p, c)}" for p, c in lic]  # user 2026-11-09: files without a license are left out
@@ -535,7 +534,7 @@ def master_timeline(project, vdir, body_name):
 
 
 def render_problem(path, want_s):
-    """User 2026-11-25 (a 1 h film went up as 13 min): a Done file is uploadable only when ffprobe reads it, it has
+    """User 2026-11-25 (a 1 h film went up as 13 min): a Done file is good only when ffprobe reads it, it has
     video + audio and its length is the timeline's (+-1 s). -> None when fine, else the reason."""
     import subprocess
     try:
@@ -610,10 +609,10 @@ def render_done(project, out_dir, timeline=None, name=None, nested=None):
         if cur:
             project.SetCurrentTimeline(cur)
     if st.get("JobStatus") != "Complete":
-        raise SystemExit(f"render {name} failed ({st}); a partial {out.name} may be left: it is checked before any upload")
+        raise SystemExit(f"render {name} failed ({st}); a partial {out.name} may be left: the next done checks it")
     bad = render_problem(out, want)
     if bad:
-        raise SystemExit(f"render {out} looks wrong: {bad}; NOT uploaded")
+        raise SystemExit(f"render {out} looks wrong: {bad}")
     print(f"render: {out} ({codec}, timeline {timeline}, {st.get('TimeTakenToRenderInMs', 0) // 1000}s; "
           f"checked {want:.0f}s, video + audio)")
 
@@ -651,11 +650,10 @@ def licenses_cmd(video, ws=None, proj=None):
     licenses(project, vdir)
 
 
-def done(video, ws=None, proj=None, timeline=None, thumb=None, publish_at=None, upload=False, relicense=False):
+def done(video, ws=None, proj=None, timeline=None, relicense=False):
     """A finished video (user 2026-10-26: Master / Open deleted, no quit, no move): final ledger check, licensed
     music of the video timeline channN_vidK -> <video folder>/audio_licenses.md, render <timeline> (preset "YouTube 1080 HEVC") as
-    <video folder>/Done_<video>.mp4 and wait, then upload it to the channel's YouTube (user 2026-10-31,
-    dvr_cowork.youtube). Resolve stays open on the user's timeline; the user moves the folder into
+    <video folder>/Done_<video>.mp4 and wait. Resolve stays open on the user's timeline; the user moves the folder into
     _done. Project: --project, else the one place.py wrote in .work/doc_edit/<video>/project.txt (day project
     vid_DDMMYY/Chann_N/channN_vidK), else its day project vid_DDMMYY."""
     from dvr_cowork.resolve_conn import connect
@@ -677,80 +675,11 @@ def done(video, ws=None, proj=None, timeline=None, thumb=None, publish_at=None, 
         print(f"licenses: {vdir / 'audio_licenses.md'} kept (--licenses rewrites it)")
     m = master_timeline(project, vdir, timeline or os.environ.get("DVR_TIMELINE"))  # shots\intro.mp4 -> master
     render_done(project, vdir, m[0] if m else timeline, f"Done_{vdir.name}", m[1] if m else None)
-    timeline = m[0] if m else timeline
-    if upload == "later":  # push of several videos: renders one by one here, uploads side by side in push()
-        return vdir, timeline
-    yt = upload_one(vdir, thumb, publish_at) if upload else "youtube: not uploaded (/doc-edit push uploads)"
-    print(yt)
-    finish(vdir, timeline, yt)
+    finish(vdir, m[0] if m else timeline)
 
 
-def upload_one(vdir, thumb=None, publish_at=None):
-    """YouTube upload of Done_<video>.mp4 -> the `youtube:` line (never raises: the render stands)."""
-    # User 2026-11-07: no --thumb -> <video>\thumb\done.jpg/.png (the final the user approved and renamed), else none.
-    thumb = thumb or next((str(p) for p in sorted((vdir / "thumb").glob("done.*"))
-                           if p.suffix.lower() in (".jpg", ".jpeg", ".png")), None)
-    from dvr_cowork.videokey import video_key
-    if not (ROOT / ".work" / "doc_edit" / video_key(vdir) / "youtube_meta.json").exists():
-        return f"youtube: no youtube_meta.json for {vdir.name}: run SEO (--pick N) first, upload skipped"
-    try:
-        from dvr_cowork import youtube
-        return youtube.upload(vdir, thumb, publish_at=publish_at)
-    except Exception as e:  # quota / network: the render stands, upload again by hand
-        return f"youtube: upload FAILED ({e}); retry: python -m dvr_cowork.youtube upload \"{vdir}\" --apply"
-
-
-PUSH_PARALLEL = 3  # user 2026-11-13: uploads side by side (one upload rarely fills the line); YouTube quota ~6 a day
-
-
-def render_fullai(vdir, poll=30):
-    """Full-AI film (a_, .production\\): `ai done` render, waited for -> its render.json status. A VERIFIED render is
-    kept (render_start would add a _v2), a running one is only waited for."""
-    import time
-    from dvr_cowork.fullai import resolve_ops as ro
-    rj = vdir / ".production" / "render.json"
-    st = json.loads(rj.read_text("utf-8")).get("status") if rj.exists() else None
-    if st not in ("VERIFIED", "RUNNING"):
-        ro.render_start(str(vdir))
-    while (r := ro.render_status(str(vdir)))["status"] not in ("VERIFIED", "FAILED"):
-        if not r.get("resolve_status"):  # job gone from Resolve's queue (restart / deleted): never wait forever
-            return "LOST (job not in Resolve's render queue; run `ai done` again)"
-        time.sleep(poll)
-    return r["status"]
-
-
-def push(videos, ws=None, proj=None, publish_at=None):
-    """`/doc-edit push` of one or more videos, any channels / types (user 2026-11-23): ALL renders first, one after
-    another (one Resolve writer; footage types = done: ledger, licenses, intro master, render when missing; full-AI =
-    `ai done` + wait), then the uploads side by side, at most PUSH_PARALLEL. One failing video never stops the others
-    (its line says why). Full-AI uploads stay out: they need the user's approved upload preview (fullai/youtube.py)."""
-    from concurrent.futures import ThreadPoolExecutor
-    from dvr_cowork.resolve_ops import CHANNEL_ENV, TIMELINE_ENV
-    ready, out = [], []
-    for v in videos:
-        for k in (CHANNEL_ENV, TIMELINE_ENV):  # each video sets its own channel (the last one's would refuse it)
-            os.environ.pop(k, None)
-        try:
-            p = Path(v)
-            if p.is_dir() and (p / ".production").is_dir() and p.name.lower().startswith("a_"):
-                st = render_fullai(p)
-                out.append(f"{p.parent.name[:7]}/{p.name} render {st}; youtube: full-AI = upload preview + approval "
-                           f"(doc-edit references/full-ai.md), not uploaded here")
-            else:
-                ready.append(done(v, ws, proj, upload="later"))
-        except (Exception, SystemExit) as e:  # one video's problem never stops the rest of the batch
-            out.append(f"{v}: FAILED before upload ({e}); nothing uploaded for it")
-    with ThreadPoolExecutor(max_workers=max(1, min(PUSH_PARALLEL, len(ready)))) as ex:
-        lines = list(ex.map(lambda r: upload_one(r[0], publish_at=publish_at), ready))
-    for (vdir, tl), yt in zip(ready, lines):
-        print(f"{vdir.parent.name[:7]}/{vdir.name} {yt}")
-        finish(vdir, tl, yt)
-    for line in out:
-        print(line)
-
-
-def finish(vdir, timeline, yt):
-    handoff(f"done {vdir.name} ({ws_of(vdir)}): rendered Done_{vdir.name}.mp4 (timeline {timeline}); {yt}; folder move = user")
+def finish(vdir, timeline):
+    handoff(f"done {vdir.name} ({ws_of(vdir)}): rendered Done_{vdir.name}.mp4 (timeline {timeline}); folder move = user")
     print(f"done {vdir.name}: rendered, Resolve left open; move {vdir} into {DONE} yourself")
     n, sc = retire(skip=vdir.name)
     print(f"AI clips on >= {AI_VIDEOS_MAX} videos: {n} file(s)" + (f" -> review + run (PowerShell): {sc}  then -Apply"
@@ -852,12 +781,7 @@ if __name__ == "__main__":
         selftest()
     elif a[:1] == ["done"] and len(a) >= 2:
         done(a[1], ws, proj, a[a.index("--timeline") + 1] if "--timeline" in a else None,  # user 2026-10-26
-             a[a.index("--thumb") + 1] if "--thumb" in a else None,
-             a[a.index("--publish-at") + 1] if "--publish-at" in a else None, "--upload" in a, "--licenses" in a)
-    elif a[:1] == ["push"] and len(a) >= 2:  # user 2026-11-13: renders one by one, uploads side by side
-        opts = {"--ws", "--project", "--publish-at"}
-        vids = [x for i, x in enumerate(a[1:], 1) if not x.startswith("--") and a[i - 1] not in opts]
-        push(vids, ws, proj, a[a.index("--publish-at") + 1] if "--publish-at" in a else None)
+             "--licenses" in a)
     elif a[:1] == ["licenses"] and len(a) >= 2:
         licenses_cmd(a[1], ws, proj)
     elif a[:1] == ["rerender"] and len(a) >= 2:

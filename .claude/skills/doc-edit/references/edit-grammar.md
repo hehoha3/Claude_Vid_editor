@@ -134,8 +134,8 @@ Side shot = footage whose `need` has no main-character `[tag]` (scenery, birds, 
 - Reuse: clips on the timeline (older ledgers: + "Open") of the last 6 checked videos of the workspace never in the
   first 15:00, after it any clip under in-video limits. Clip on 0:00-15:00 of the last 9 channel videos (ledger
   `open15`) never before 30:00, loses to fresh after.
-- AI <= 40 % of footage time, every region; f_ none (plan.py AI_MAX / vtypes.ai_max; timeline order: intro + story 1
-  first, then real only). AI clip on 42 videos (all channels) never planned again (ledger `retire` ->
+- AI <= 20 % of footage time, only in the intro + story 1, every region; f_ none (plan.py AI_MAX / vtypes.ai_max, open_ok;
+  timeline order, then real only). AI clip on 42 videos (all channels) never planned again (ledger `retire` ->
   `.work/scripts/retire_ai_<date>.ps1`, user runs with -Apply).
 - In one video: clip <= 6 slots, >= 90 s apart, other part first; a frame max 3 times, >= 5 min apart (plan.md ↻n,
   `=frame`); fresh wins at similar fit.

@@ -1,15 +1,13 @@
 from __future__ import annotations
 
 import copy
-import json
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from dvr_cowork.fullai import core,intro_music,pipeline,resolve_ops,story,youtube
+from dvr_cowork.fullai import core,intro_music,pipeline,resolve_ops,story
 from dvr_cowork.fullai.tests.fixtures import install,source
 from dvr_cowork.fullai.tests.fake_resolve import Clip,Item,Resolve
 from dvr_cowork.videokey import timeline_name
@@ -406,15 +404,6 @@ class ProductionTests(unittest.TestCase):
         (self.video/"voice/1.mp3").write_bytes(b"changed")
         with self.assertRaisesRegex(core.Stop,"Voice changed"):resolve_ops.apply(self.video,"voice",r)
 
-    def test_youtube_private_ai_disclosure_and_aware_schedule(self):
-        meta={"title":"Test","description":"AI dramatization","tags":["wildlife"]}
-        body=youtube.upload_body(meta)
-        self.assertEqual(body["status"]["privacyStatus"],"private")
-        self.assertTrue(body["status"]["containsSyntheticMedia"])
-        with self.assertRaisesRegex(core.Stop,"time-zone"):youtube.upload_body(meta,"2099-01-01T18:00:00")
-        with self.assertRaisesRegex(core.Stop,"past"):youtube.upload_body(meta,"2001-01-01T18:00:00+07:00")
-        self.assertEqual(youtube.upload_body(meta,"2099-01-01T18:00:00+07:00")["status"]["publishAt"],"2099-01-01T11:00:00Z")
-
     def test_seo_digest_title_tags_and_meta_assembly(self):
         from dvr_cowork.fullai import seo
         vids=[{"title":"Snow Leopard vs Ibex | Wildlife Documentary","channel":"A","views":900000,"days":30,"tags":["Snow Leopard","ibex"]},
@@ -432,23 +421,25 @@ class ProductionTests(unittest.TestCase):
         install(self.video)
         draft={"titles":["Snow Leopard Hunts a Mother Ibex | Wildlife Documentary",
                          "The Mountain Goat Who Would Not Fall | Wildlife Documentary","Wolves at the Ledge | Shadow Canopy"],
-               "hook":"H.","summary":"S.","tags":["snow leopard","ibex"],"hashtags":["#Wildlife","bad tag"],"pick":2}
+               "hook":"H.","summary":"S.","tags":[{"tag":"snow leopard","score":70},"ibex"],"hashtags":["#Wildlife","bad tag"]}
+        draft["titles"][1]={"text":draft["titles"][1],"vidiq":64}
         out=seo.assemble(self.video,draft)
-        meta=core.read_json(core.prod(self.video)/"youtube_meta.json")
-        self.assertEqual(meta["title"],"The Mountain Goat Who Would Not Fall | Wildlife Documentary")
-        self.assertIn("Chapters\n00:00 Opening\n01:00 Fixture 2",meta["description"])
-        self.assertTrue(meta["description"].endswith("not actual event footage.\n\n#Wildlife"))
+        md=(self.video/"SEO.md").read_text("utf-8")
+        self.assertIn("2. The Mountain Goat Who Would Not Fall | Wildlife Documentary  (vidIQ 64)",md)
+        self.assertIn("Chapters\n00:00 Opening\n01:00 Fixture 2",md)
+        self.assertIn("not actual event footage.\n\n#Wildlife\n```",md)
+        self.assertIn("```\nsnow leopard, ibex\n```",md);self.assertIn("| snow leopard | 70 |",md);self.assertIn("Ngôn ngữ: en",md)
         flags=[x for x in out.splitlines() if "FLAG" in x]
         self.assertEqual(len(flags),2,out)  # wolf + leopard are not in the ibex-only fixture cast; goat is fine
-        self.assertEqual(youtube.upload_body(meta)["snippet"]["defaultAudioLanguage"],"en")
         st=core.read_json(core.prod(self.video)/"story.json");st["lang"]="es"
         core.write_json(core.prod(self.video)/"story.json",st)
         with self.assertRaisesRegex(core.Stop,"chapter names in Spanish"): seo.assemble(self.video,draft)
         seo.assemble(self.video,dict(draft,chapters=[f"Capítulo {i}" for i in range(len(seo.film(self.video)[2]))]))
-        meta=core.read_json(core.prod(self.video)/"youtube_meta.json")
-        self.assertIn("Capítulos\n00:00 Capítulo 0",meta["description"]);self.assertIn("generada con IA",meta["description"])
-        self.assertEqual(youtube.upload_body(meta)["snippet"]["defaultLanguage"],"es")
-        self.assertEqual(youtube.channel_of(self.root/"Chann_9_x"/"v"),None)
+        md=(self.video/"SEO.md").read_text("utf-8")
+        self.assertIn("Capítulos\n00:00 Capítulo 0",md);self.assertIn("generada con IA",md);self.assertIn("Ngôn ngữ: es",md)
+        self.assertFalse((self.video/"SEO_prev.md").exists())  # rewritten in place
+        from dvr_cowork import youtube as shared
+        self.assertEqual(shared.channel_of(self.root/"Chann_9_x"/"v"),None)
 
     def test_youtube_remove_forgets_key_and_unshared_token(self):
         a,b="UC"+"a"*22,"UC"+"b"*22
@@ -481,20 +472,6 @@ class ProductionTests(unittest.TestCase):
         self.assertTrue(again["path"].endswith("_v2.mp4"))
         self.assertEqual(Path(result["path"]).read_bytes(),b"fake completed render")
 
-    def test_unknown_upload_blocks_retry_and_completed_upload_is_idempotent(self):
-        install(self.video,conformed=True)
-        p=self.video/"Done_snow_story.mp4";p.write_bytes(b"mock render")
-        core.write_json(core.prod(self.video)/"render.json",{"status":"VERIFIED","path":str(p),"sha256":core.digest(p)})
-        meta={"title":"Test","description":"AI dramatization","tags":["mountains"]}
-        core.write_json(core.prod(self.video)/"youtube_meta.json",meta)
-        channel="UC"+"a"*22
-        preview=youtube.upload(self.video,channel)
-        meta["approved_request_hash"]=preview["request_hash"];core.write_json(core.prod(self.video)/"youtube_meta.json",meta)
-        core.write_json(core.prod(self.video)/"youtube.json",{"status":"UNKNOWN","request_hash":preview["request_hash"]})
-        with self.assertRaisesRegex(core.Stop,"outcome is uncertain"):youtube.upload(self.video,channel,apply=True)
-        receipt={"status":"COMPLETE","request_hash":preview["request_hash"],"id":"abc"}
-        core.write_json(core.prod(self.video)/"youtube.json",receipt)
-        self.assertEqual(youtube.upload(self.video,channel,apply=True),receipt)
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"FFmpeg required")
     def test_real_ffmpeg_probe_decode_and_numeric_order(self):

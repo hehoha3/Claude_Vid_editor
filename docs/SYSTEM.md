@@ -15,8 +15,8 @@ Hãy hình dung một đoàn làm phim nhỏ, ai cũng có việc riêng:
 | **Thủ kho** | Thư mục `.work\library` | Sổ ghi mọi clip trong kho: con gì, đang làm gì, ánh sáng ra sao. Mỗi clip chỉ cần "xem" một lần |
 | **Người ghi chép** | Thư mục `.work\knowledge` | Nhớ các quyết định, quy tắc bạn đã dặn, video nào đang ở bước nào |
 | **Phòng dựng** | DaVinci Resolve | Nơi phim thật sự được ghép lại. Claude điều khiển Resolve qua "cửa sau" (scripting), không bấm chuột thay bạn |
-| **Trợ lý viết nháp** | Gemini | Viết nháp SEO cho rẻ; Claude luôn duyệt lại |
-| **Đăng bài** | YouTube | Tìm video đang hot; đăng video ở chế độ riêng tư |
+| **Trợ lý xem hình** | Gemini | Soi still (`frames --gemini`), chỉ dòng code cần đọc |
+| **Nghiên cứu SEO** | YouTube + vidIQ | Tìm video đang hot, điểm từ khoá / tiêu đề → `SEO.md` |
 
 **Vì sao làm vậy?** Claude giỏi suy nghĩ nhưng mỗi chữ nó đọc đều tốn tiền. Vì thế việc lặp lại, máy móc giao cho
 script; Claude chỉ đọc bản tóm tắt ngắn rồi ra quyết định. Kết quả là nhanh, rẻ, và Claude không phải xem lại từng
@@ -24,13 +24,13 @@ clip mỗi lần dựng.
 
 **Ba loại video (tiền tố folder `f_` / `fa_` / `a_`), 8–180 phút, đi hai con đường:**
 - **footage (`f_`) và footage+AI (`fa_`)**: kịch bản → giọng đọc → Claude tìm footage trong kho cho từng câu → `fa_`:
-  chỗ nào không có thì viết câu lệnh để bạn tạo clip AI (tối đa 40 % thời lượng hình); `f_`: lấp bằng footage thay thế
+  chỗ nào không có thì viết câu lệnh để bạn tạo clip AI (tối đa 20 % thời lượng hình, chỉ trong 21 phút đầu); `f_`: lấp bằng footage thay thế
   → chỉnh màu → xuất phim.
 - **full-AI (`a_`)**: kịch bản → giọng đọc → Claude viết câu lệnh cho **mọi** shot → bạn tạo hết → Claude ghép cả
   phim (mở đầu 30 giây gay cấn, câu chuyện, nhạc, tiếng gió, chim hót) → bạn xem → xuất phim (không chỉnh màu).
 
 **Những gì an toàn tuyệt đối:** ổ `Z:` (kho chung) chỉ đọc; Claude không tự xoá file nào; trước khi sửa lớn luôn có
-bản sao lưu timeline; video chỉ đăng ở chế độ riêng tư; thư mục `_pushed` không ai đụng vào.
+bản sao lưu timeline; thư mục `_pushed` không ai đụng vào.
 
 **Mọi thứ chạy qua một lệnh duy nhất**: `.\dvr.cmd ...` (hoặc `.venv\Scripts\python.exe -m dvr_cowork ...`). Bạn
 hầu như không cần gõ nó: Claude tự gọi.
@@ -50,10 +50,10 @@ hầu như không cần gõ nó: Claude tự gọi.
           ├─► DaVinci Resolve (Scripting API): timeline, media pool, marker, grade, render
           ├─► thư viện: Z:\ (footage thật, nhạc, SFX: chỉ đọc), D:\AI_video (clip AI)
           ├─► .work/ (index + tag, cache, beat sheet, spec, plan, ledger, memory)
-          ├─► Gemini API (rẻ, chỉ đọc; dvr_cowork/gemini.py + gemini_bridge.py): SEO; `locate` (chỉ ra dòng code cần đọc);
+          ├─► Gemini API (rẻ, chỉ đọc; dvr_cowork/gemini.py + gemini_bridge.py): `locate` (chỉ ra dòng code cần đọc);
           │     `vision` (`frames --gemini`: OK / FLAG từng still, Claude chỉ xem ảnh bị FLAG + ảnh đối chứng); Claude duyệt
           │     (prompt shot thiếu: Claude tự viết, 2026-11-02; VI của Timestamp: Claude tự viết, 2026-11-05)
-          ├─► YouTube Data API: tìm trend (title, từ khoá, tags nhiều view) + upload private
+          ├─► YouTube Data API (chỉ đọc): tìm trend (title, từ khoá, tags nhiều view); vidIQ (MCP): điểm từ khoá / title
           └─► PostgreSQL dvr_library (tuỳ chọn: bản sao để truy vấn)
 ```
 
@@ -66,7 +66,7 @@ hầu như không cần gõ nó: Claude tự gọi.
    không nghe audio.
 4. **Mỗi bước có cổng duyệt.** Claude dừng sau mỗi bước; việc phá huỷ phải có "yes". Lệnh gộp nhiều bước (mục 5):
    `/doc-edit after-gen-vid` (clip `shots\` → lấp V1 → màu), `/scan-source /tag-source và tiếp` (= `ingest --fill`),
-   `/doc-edit push` (SEO + render nếu thiếu + upload).
+   `/doc-edit done` (render + SEO.md).
 5. **Không mất dữ liệu.** Backup timeline trước khi đổi lớn, `Z:` chỉ đọc, Claude không tự xoá file.
 
 ## 2. Bản đồ thư mục
@@ -79,7 +79,7 @@ hầu như không cần gõ nó: Claude tự gọi.
 | `.claude/commands/` | Lệnh nhanh `/project-status`, `/review-frame`, `/sync-vo` | có |
 | `.claude/settings.json` | Quyền chung (hỏi trước `place.py`, `--replace`, `grade.py apply`...; cấm SendKeys) + hook in handoff | có |
 | `.claude/settings.local.json` | Quyền riêng từng người | không |
-| `dvr_cowork/` | Engine Python duy nhất, một CLI `python -m dvr_cowork` (`.\dvr.cmd`): kết nối Resolve, vo-sync, `info/at/find/offline/frames/backups`, `backup_timeline`; `jobs.py` (trạng thái từng video, khoá ghi Resolve), `profile.py` (loại + vùng của video), `prompt_rules.py` (luật prompt chung), `youtube.py` (login / remove / channels / upload mọi loại), `seo.py` (SEO footage / footage+AI), `vtypes.py` (loại, vùng, số story, `shots\`) | có |
+| `dvr_cowork/` | Engine Python duy nhất, một CLI `python -m dvr_cowork` (`.\dvr.cmd`): kết nối Resolve, vo-sync, `info/at/find/offline/frames/backups`, `backup_timeline`; `jobs.py` (trạng thái từng video, khoá ghi Resolve), `profile.py` (loại + vùng của video), `prompt_rules.py` (luật prompt chung), `youtube.py` (login / remove / channels, chỉ đọc, không upload), `seo.py` (SEO.md mọi loại; full-AI qua `fullai/seo.py`), `vtypes.py` (loại, vùng, số story, `shots\`) | có |
 | `dvr_cowork/fullai/` | Engine full-AI 8-180p (`.\dvr.cmd ai ...`): story → voice → prompts → shots → hook → âm thanh → render; `config.toml` riêng (gain, bộ khoá prompt theo vùng); `tests/` (mock Resolve) | có |
 | `config/profiles/` | Profile có phiên bản: `footage.v1`, `footage_ai.v1`, `full_ai.v1` (8-180p, từ 2026-11-12); `footage_ai_long`, `full_ai_mountain` chỉ cho phim cũ đã ghim; `ocean_long` (tắt). Loại / vùng / số story: `dvr_cowork/vtypes.py` | có |
 | `.secrets/youtube/` | `client_secret.json`, `channels.json` (Chann_N → channel ID), `tokens/` | không |
@@ -92,7 +92,7 @@ hầu như không cần gõ nó: Claude tự gọi.
 | `.work/tools/` | `memory_gateway.py`, `library_db.py` (PostgreSQL), `cleanup_workspace.py`, `team_data.py` | có |
 | `.work/knowledge/` | Ghi chú memory dự án (Markdown, mở bằng Obsidian) | không, gói team |
 | `.work/memory/knowledge.db` | Chỉ mục tìm kiếm của ghi chú (tự dựng lại) | không |
-| `.work/doc_edit/<video>/` | `brief.md`, `beats_parts/`, `spec.txt`, `plan.json`, `plan_stdout.txt` | không |
+| `.work/doc_edit/<video>/` | `brief.md`, `brief_s1.md` (intro + story 1, cho bước prompt), `beats_parts/`, `spec.txt`, `plan.json`, `plan_stdout.txt` | không |
 | `.work/doc_edit/ledgers/` | Ledger clip đã dùng, mỗi kênh một file | không, gói team |
 | `.work/doc_edit/caption_emb_e5small.npz`, `loudness.json` | Cache vector caption, LUFS đã đo | không |
 | `.work/<video>_mp3/plan.json` | Kết quả vo-sync: điểm bắt đầu giọng từng câu | không |
@@ -225,13 +225,12 @@ audios/ (screenplay + timestamp EN/VI + mp3/1..n)
   │ ── dừng: frame check (`frames --stats --gemini`), bạn xem timeline; reframe · audio-expert nếu cần
   ▼
  PHASE 3 `/doc-edit done`: license → ledger → shots\intro.mp4 có thì timeline master_channN_vidK (intro + phim lồng)
-         → render Done_<video>.mp4 (preset "YouTube 1080 HEVC", tắt phụ đề). Không upload. Resolve vẫn mở; bạn tự
+         → render Done_<video>.mp4 (preset "YouTube 1080 HEVC", tắt phụ đề). Resolve vẫn mở; bạn tự
          chuyển thư mục vào _done
- `/doc-edit push <video> [...]`: seo.py từng video → ledger.py push (render lần lượt nếu thiếu, upload PRIVATE song song
-         tối đa 3, thumbnail = thumb\done.jpg)
-   seo.py: spec.txt (# FILM, # BIBLE, # CAST) + YouTube search (video dài nhiều view 90 ngày) → Gemini → 3 title
-           trend cao nhất, luôn dạng "WILD <VÙNG> | ... | Wildlife Documentary" (title 1 = hút view nhất = title
-           chính) + description (chapters, ghi rõ có AI) + tags
+   Song song (không cần Resolve): seo.py: spec.txt (# FILM, # BIBLE, # CAST) + YouTube search (video dài nhiều view
+           90 ngày) → vidIQ (keyword_research + score_title) → Claude viết seo_draft.json → `youtube seo --write` =
+           <video>\SEO.md: 3 title có điểm vidIQ, dạng "WILD <VÙNG> | ... | Wildlife Documentary" + description
+           (chapters, ghi rõ có AI) + tags (≤ 500 ký tự) = xong video
 ```
 Luồng trên là **footage / footage+AI** (`f_` bỏ qua missing.py và Case 1: plan.py không dùng clip AI); full-AI: mục 5.4. Trạng thái từng video (`.\dvr.cmd jobs status`) nằm trong `.work/automation/jobs.sqlite3`: Python tự ghi,
 Claude chỉ đọc vài dòng. Mỗi lúc chỉ một script được ghi vào Resolve (khoá), hai kênh chạy lần lượt.
@@ -262,7 +261,7 @@ shot ≤ 2 s 0 % → 30 %, `# TURN` 0 → 11, SFX 5 → 27, âm thanh tự nhiê
 
 1. **Lọc cứng**: đúng vùng, đúng loài (`sp=`), ngày/đêm, `no=` (kể cả `no=` của cả story), không cảnh ôn đới / sở thú
    / máu, không clip quay dọc. Biome: phim `frozen` là `mountain` hoặc `polar` (`# BIOME`); phim núi loại biển, băng
-   trôi, loài vùng cực và đồ của người. Clip AI tối đa 40 % thời lượng hình (`fa_`), phim `f_` không có clip AI.
+   trôi, loài vùng cực và đồ của người. Clip AI tối đa 20 % thời lượng hình, chỉ trong intro + story 1 (`fa_`), phim `f_` không có clip AI.
    **Ledger**: intro + story 1 giữ đủ luật (clip của 6 video gần nhất cùng kênh cấm trước 15:00, clip 0:00-15:00 của 9
    video gần nhất cấm trước 30:00, clip intro của kênh trong 7 ngày không vào intro); từ story 2 footage thật của ledger
    dùng lại được, tối đa 2 slot / clip, bị trừ điểm; clip AI không bao giờ. Clip `<video>\shots` chỉ vào đúng slot của
@@ -286,7 +285,7 @@ shot ≤ 2 s 0 % → 30 %, `# TURN` 0 → 11, SFX 5 → 27, âm thanh tự nhiê
 ### 5.3 Track của timeline video (channN_vidK)
 
 Mỗi video **một timeline `channN_vidK`** trong `Chann_N/6. Timeline` của project ngày `vid_DDMMYY` (user 2026-11-06, bỏ "Edit"; + backup `<timeline>_bak_*`, giữ 3 cái mới nhất). A1 footage /
-footage+AI để trống, trừ phim 1-3 h: tiếng của clip AI ở intro + story 1 (-12 dB, `place.a1_ok`, user 2026-11-17; video đặt trước 2026-11-05 giữ A1 cũ), full-AI = tiếng của chính mỗi shot
+footage+AI: tiếng của clip AI (-12 dB, mọi độ dài phim, `place.a1_ok`; video đặt trước 2026-11-05 giữ A1 cũ), full-AI = tiếng của chính mỗi shot
 (-12 dB) · A2 narrator (mỗi câu một item) · A3/A4 nền ambience (luân phiên, crossfade 4 s) · A5 lớp môi trường thứ ba
 / chim / crossfade nhạc · A6 âm thanh tự nhiên · A7 nhạc (sau intro là nền -36 LUFS, footage types) · A8 SFX tự nhiên ·
 A9 SFX thiết kế (ở 0:00 = riser → impact trước intro, từ 2026-11-06; full-AI: A8 crossfade bài hát). Subtitle 1 = phụ đề tiếng Việt. Marker: đỏ THIẾU (ghi chú = shot cần), vàng WEAK, xanh
@@ -318,7 +317,7 @@ dài hơn mỗi story 5–12 phút (thường 6–10), Story 1 dài nhất; th�
   │                        hook 30 s (10-12 cut 2-4 s) → intro lên V1 → nhạc A7/A8 + gió A3/A4 + chim A5 → check
   │ ── dừng: bạn review (không chỉnh màu)
 /doc-edit done <video>   → ai done --apply: kiểm tra timeline thật → render (không ghi đè, _v2) → ai render-status
-/doc-edit push <video>   → done ở trên → youtube seo → youtube upload (lệnh push = đồng ý upload, PRIVATE)
+/doc-edit seo <video>    → chỉ viết lại SEO.md (youtube seo → vidIQ → seo_draft.json → youtube seo --write)
 ```
 Đổi phiên bản profile của phim đã ghim (ví dụ v2 → v3) chỉ khi `shots\` còn trống: `.\dvr.cmd profile migrate <video>
 [--to N] [--apply]` (giữ bản cũ `*.v<N>_<giờ>.json`), rồi `ai prompts --renumber`.
@@ -374,7 +373,7 @@ Ví dụ: `SELECT count(*) FROM clips WHERE tags->'species' ? 'lion' AND tags->>
 
 | Skill | Làm gì | Script chính | Ghi vào |
 |---|---|---|---|
-| `doc-edit` | footage / footage+AI: narration → brief → beat sheet → plan → place; missing-prompts (fa_), logo, delogo, ingest, fill, fill-THIEU, fallback-species, after-gen-vid, color, reframe, status, done, push, seo. full-AI: `references/full-ai.md` (voice → prompts → shots → cả phim → done / push) | `story.py`, `plan.py`, `place.py`, `missing.py`, `after_gen.py`, `gen_swap.py`, `fallback_swap.py`, `ledger.py`, `reframe.py`, `yolo.py`, `beats.py` (nhịp nhạc), `state.py`, `bench_story_first.py` | Timeline `channN_vidK`, `.work/doc_edit/` |
+| `doc-edit` | footage / footage+AI: narration → brief → beat sheet → plan → place; missing-prompts (fa_), logo, delogo, ingest, fill, fill-THIEU, fallback-species, after-gen-vid, color, reframe, status, done (render + SEO.md), seo. full-AI: `references/full-ai.md` (voice → prompts → shots → cả phim → done) | `story.py`, `plan.py`, `place.py`, `missing.py`, `after_gen.py`, `gen_swap.py`, `fallback_swap.py`, `ledger.py`, `reframe.py`, `yolo.py`, `beats.py` (nhịp nhạc), `state.py`, `bench_story_first.py` | Timeline `channN_vidK`, `.work/doc_edit/` |
 | `create-doc-mov` | Người viết narration duy nhất: bốn file (Screenplay, transcript, Timestamp EN/VI, Visual Edit Plan) cho footage types; story.json + bốn file cho full-AI; tạo folder video | `new_video.py`, `build_four_files.py` | `<video>\audios`, `.work/doc_edit/<video>/` |
 | `research-youtube` | top / rising / competitors / outliers / pack (create-doc-mov); một engine `dvr_cowork/youtube_research` (SQLite cache, quota theo bucket PT, policy guard derived metrics), `seo` + `youtube trends` dùng chung cache | `python -m dvr_cowork.youtube_research` | `.work/youtube_research/`, `config/research_youtube.toml` |
 | `tag-source` | Agent tagger nhìn 4 frame/clip một lần → tag; xếp clip AI mới vào thư mục loài | `tag_source.py`, `organize.py` | `.work/library/` |
@@ -387,7 +386,7 @@ Ví dụ: `SELECT count(*) FROM clips WHERE tags->'species' ? 'lion' AND tags->>
 | `edit-craft` | Kiến thức dựng: nhịp, điểm cắt, J/L cut, xuất YouTube | — | — |
 | `resolve-api` | Lưu ý khi viết script cho Resolve | — | — |
 | `memory-find` / `memory-save` | Tìm / lưu memory dự án | `memory_gateway.py` | `.work/knowledge/` |
-| `gemini-assist` | Ý kiến thứ hai từ Gemini (REST API, chỉ đọc, không tool, không web); key trong Windows Credential Manager. Tự được gọi bởi `seo.py`, `frames --gemini` (vision QA) và Claude (`locate`: dòng code cần đọc), bạn không cần gõ `/gemini-assist` | `gemini_bridge.py` | `.work/gemini/` (cache, `usage.jsonl`) |
+| `gemini-assist` | Ý kiến thứ hai từ Gemini (REST API, chỉ đọc, không tool, không web); key trong Windows Credential Manager. Tự được gọi bởi `frames --gemini` (vision QA) và Claude (`locate`: dòng code cần đọc), bạn không cần gõ `/gemini-assist` | `gemini_bridge.py` | `.work/gemini/` (cache, `usage.jsonl`) |
 
 ## 9. An toàn
 
@@ -411,11 +410,11 @@ Ví dụ: `SELECT count(*) FROM clips WHERE tags->'species' ? 'lion' AND tags->>
 | Cache: Whisper, YOLO, vector caption, màu nền, LUFS, vector memory | Lần sau nhanh (plan ~20-60 s cho ~1000 shot) |
 | PostgreSQL cho câu hỏi xuyên video | Một câu SQL thay vì script quét JSON |
 | Preflight một lệnh; việc bị chặn không thử lại | Không mất lượt vô ích |
-| SEO: Python lọc trend + dựng description, Gemini flash-lite viết (~2k token vào, ~1k ra), Claude chỉ duyệt 3 title | Việc viết dài chuyển sang model rẻ; ~300 / 10.000 quota YouTube mỗi ngày, cache 7 ngày |
-| Dịch VI: Claude tự viết toàn bộ trong source (user 2026-11-05, không Gemini). Prompt (2026-11-05): chỉ slot THIẾU của intro + story 1 (~20-60 / phim thay vì ~375), Claude viết tay từng prompt; phần sau story 1 tự lấp bằng clip thay thế | Ít prompt hơn ~85 %, không cần generator |
+| SEO: Python lọc trend + dựng description, Claude viết ~1k token draft theo điểm vidIQ (~35 credit / phim) | Title / tags theo số liệu thật; ~300 / 10.000 quota YouTube mỗi ngày, cache 7 ngày |
+| Dịch VI: Claude tự viết toàn bộ trong source (user 2026-11-05, không Gemini). Prompt: chỉ slot THIẾU của intro + story 1 (vài chục / phim thay vì ~375), Claude viết tay từng prompt; sau story 1 tự lấp bằng footage thay thế | Ít prompt hơn ~85 %, không cần generator |
 | Gemini `locate` (file lớn: Gemini chỉ ra khoảng dòng, Claude chỉ Read đoạn đó) và `vision` (`frames --gemini`: Claude chỉ xem still bị FLAG + ảnh đối chứng) | Token đọc code và ảnh |
 | Skill máy móc chạy `model: sonnet` (scan-source, tag-source, hide-logo, process-ai-video, thumbnail, research-youtube, /project-status, /sync-vo); skill cần phán đoán theo model của phiên | Rẻ hơn ở bước không cần suy luận |
-| `after-gen-vid` một lệnh, `push` nhiều video một lệnh (render lần lượt, upload song song) | Ít lượt gọi, ít thời gian chờ |
+| `after-gen-vid` một lệnh, `done` = render + SEO.md song song | Ít lượt gọi, ít thời gian chờ |
 | Gemini không tag, không plan / fill: tag vẫn là Sonnet nhìn ảnh, plan / fill là Python có luật cứng | Không đổi chất lượng lấy vài token |
 
 ## 11. Dữ liệu của team: chia sẻ code, giữ riêng dữ liệu

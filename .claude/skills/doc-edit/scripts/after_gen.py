@@ -95,7 +95,7 @@ def finish(vdir):
         keep=r"^backup|^V1 placed|^V1 still empty|^black fades|FAILED|failed: \[.+\]")
     print("[4] generated clips onto their slots")
     run([SK / "doc-edit/scripts/gen_swap.py", vdir, "--apply"], keep=r".")
-    try:  # user 2026-11-17: 1-3 h films keep the AI clips' own audio on A1 in the intro + story 1 (free A1 only)
+    try:  # every footage+AI film keeps the AI clips' own audio on A1 in the intro + story 1 (free A1 only)
         run([SK / "doc-edit/scripts/place.py", vdir, "--a1-only"], keep=r"A1 audio|no AI clips|FAILED|failed: \[.+\]")
     except SystemExit as e:
         print(f"  A1: {e}")

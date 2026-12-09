@@ -287,7 +287,7 @@ Narrator language (asked at step 1, never assumed): top-level `"lang": "en"` (de
 that code. `voice` = list of `{en: "one English paragraph", vi: "full Vietnamese translation"}` (es:
 `{es: "one Spanish paragraph", vi: "..."}`, written natively in neutral Latin-American Spanish, VI from the Spanish;
 shots, beats, bible and prompts stay English). Then `timestamp.md` opens `## Spanish`; `$Y seo` prints `LANGUAGE: es`
--> the whole seo_draft.json in Spanish, chapter names included; upload sends audio language es. Words still count at
+-> the whole seo_draft.json in Spanish, chapter names included; SEO.md says language es. Words still count at
 the profile wpm (155, English voice): a Spanish block may run longer, conform shows it. No newlines inside a block;
 blocks of one scene = adjacent physical lines in transcript, blank lines separate scenes. **Global nonblank
 physical-line order** maps to `1.mp3…N.mp3` (not the rendered Markdown paragraph count). The compiler schedules their

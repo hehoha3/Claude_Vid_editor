@@ -301,6 +301,9 @@ def timeline_fps(tl, project):
         raise OpsError(f"Cannot read timeline frame rate (got {v!r})") from e
 
 
+A2_DB = 3.0  # user 2026-11-30: narrator clip gain on A2 (they liked the A2 fader at +3.0 on chann1_vid2)
+
+
 def apply_fades(want, t0, fps):
     """Black fades = plain SetFades, never transitions (user 2026-11-23). want = [(item, fade_in, fade_out)] in frames:
     only a missing / shorter fade is raised (a longer one the user made stays), then read back (Resolve 21.1 can
@@ -490,6 +493,7 @@ def apply_plan(resolve, plan, cfg, log=print, dry_run=False, force_clear=False,
             result["failed"].append(it["i"])
             continue
         placed.append((it, ti))
+        ti.SetProperty("AudioVolume", A2_DB)
         color = None
         if "pushed" in it["flags"] or "speech_cut" in it["flags"]:
             color = ac.get("color_pushed")

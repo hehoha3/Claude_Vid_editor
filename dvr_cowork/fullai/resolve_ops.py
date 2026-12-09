@@ -19,7 +19,7 @@ TIMELINE_BIN="6. Timeline"
 
 SHOT_BIN,NARRATOR_BIN,MUSIC_BIN,BED_BIN,SUB_BIN="1. Other_roll","4. Audio/Narrator","4. Audio/Music","4. Audio/Ambience","5. Graphics/sub-title"
 SHOT_A,VOICE_A,BED_A,BIRD_A,MUSIC_A=1,2,3,5,7  # A1 clip sound, A2 narrator, A3/A4 wind beds, A5 birds, A7/A8 intro song
-from ..resolve_ops import TRACK_NAMES as TRACKS  # shared A1-A9 names; only Resolve defaults ("Audio 3") are renamed
+from ..resolve_ops import A2_DB, TRACK_NAMES as TRACKS  # shared A1-A9 names; only Resolve defaults ("Audio 3") are renamed
 AUDIO_TRACKS=len(TRACKS)
 
 
@@ -386,8 +386,8 @@ def apply(video,stage,resolve=None,rehook=False):
             at={kt:{r[0]:r[4] for r in rows} for kt,rows in snap.items()}
             db=float(config().get("audio",{}).get("shot_db",-12))
             for op in todo:
-                if op["kind"]=="audio" and op["track"]==SHOT_A and not at["audio",SHOT_A][s.t0+op["start_f"]].SetProperty("AudioVolume",db):
-                    raise Stop("Could not set A1 gain; listen and correct before continuing")
+                if op["kind"]=="audio" and op["track"] in (SHOT_A,VOICE_A) and not at["audio",op["track"]][s.t0+op["start_f"]].SetProperty("AudioVolume",db if op["track"]==SHOT_A else A2_DB):
+                    raise Stop(f"Could not set A{op['track']} gain; listen and correct before continuing")
             if stage=="shots":
                 twins={op["label"] for op in ops if op["kind"]=="audio"}  # retimed intro cuts are muted: no A1
                 for op in ops:
@@ -608,7 +608,7 @@ def music(video,path,wind=None,replace=False,resolve=None,beds=None,birds=None):
     if beds is not None and not isinstance(beds,dict): beds=read_json(beds)
     if birds is None and (prod(video)/"birds.json").exists(): birds=prod(video)/"birds.json"
     if birds is not None and not isinstance(birds,dict): birds=read_json(birds)
-    from ..videokey import channel_of,epidemic_blocked  # user 2026-11-20: Epidemic Sound audio only on Chann_2 / 3
+    from ..videokey import channel_of,epidemic_blocked  # user 2026-11-20: Epidemic Sound audio only on Chann_2 / 4
     bad=[p for p in [path,*(beds or {}).values(),*(birds or {}).values()] if epidemic_blocked(p,channel_of(video))]
     if bad: raise Stop(f"{channel_of(video)} has no Epidemic Sound right; replace: {', '.join(Path(p).name for p in bad)}")
     with resolve_lock(),lock(prod(video)/"files.lock"):
@@ -658,7 +658,7 @@ def render_start(video,resolve=None):
         s=Session(v,resolve)
         try:
             state=read_json(prod(v)/"state.json")
-            if state.get("stage") not in ("WAITING_FOR_REVIEW","RENDERED","UPLOADED"):
+            if state.get("stage") not in ("WAITING_FOR_REVIEW","RENDERED"):
                 raise Stop("Assemble and review the video first; /doc-edit done is the review approval")
             if s.project.IsRenderingInProgress(): raise Stop("Resolve is already rendering; no second job started")
             report=live_check(s)

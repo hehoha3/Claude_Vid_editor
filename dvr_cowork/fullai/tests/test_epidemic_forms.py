@@ -8,7 +8,8 @@ class T(unittest.TestCase):
         self.assertTrue(epidemic_blocked(f, "Chann_1"))
         self.assertTrue(epidemic_blocked(f, None))
         self.assertFalse(epidemic_blocked(f, "Chann_2"))
-        self.assertFalse(epidemic_blocked(f, "Chann_3"))
+        self.assertTrue(epidemic_blocked(f, "Chann_3"))
+        self.assertFalse(epidemic_blocked(f, "Chann_4"))
         self.assertFalse(epidemic_blocked(r"D:\Audio_lib\pixalbay\x.mp3", "Chann_1"))
 
     def test_form_is_stable_and_valid(self):

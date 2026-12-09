@@ -35,7 +35,7 @@ trong mục 5.
 | Loại | Tiền tố folder | Hình ảnh từ đâu |
 |---|---|---|
 | **footage** | `f_` | Chỉ kho footage quay thật, không clip AI |
-| **footage+AI** | `fa_` | Kho footage quay thật, clip AI tối đa 40 % thời lượng hình |
+| **footage+AI** | `fa_` | Kho footage quay thật, clip AI tối đa 20 % thời lượng hình, chỉ trong 21 phút đầu |
 | **full-AI** | `a_` | Toàn bộ shot do bạn tạo bằng AI theo câu lệnh của Claude |
 
 Thời lượng được lệch ±3 phút (bạn nói 20p → phim 17–23p, 1h → 57–63p, tuỳ câu chuyện).
@@ -206,10 +206,8 @@ Hiện `False`: bỏ qua, các script của hệ thống vẫn điều khiển R
 - Tạo bài Suno (`audio-create`) và tải bài Suno (`audio-download`): chọn **Yes** từng lần, đừng cho phép luôn, vì
   tốn credit.
 
-**f) Nhạc tải tay** (Pixabay, Envato, Storyblocks...): khi `/doc-edit done`, Claude tự ghi danh sách license vào
+**f) Nhạc tải tay** (Envato, Storyblocks...; không dùng Pixabay nữa): khi `/doc-edit done`, Claude tự ghi danh sách license vào
 `audio_licenses.md` của video. Để file nhạc được nhận ra, giữ giấy license cạnh nó:
-- Pixabay: file `.txt` license tải kèm, để cùng thư mục (đổi tên bài thì đổi tên `.txt` y như vậy, ví dụ
-  `tense_2.mp3` + `tense_2.txt`).
 - Storyblocks: giữ nguyên tên file có `-SBA-<số>`, file `... Storyblocks.pdf` ở cùng thư mục hoặc thư mục cha.
 - Epidemic / Suno: Claude tự tạo file `<tên bài>.license.txt` khi tải, không cần làm gì.
 
@@ -221,7 +219,7 @@ Hiện `False`: bỏ qua, các script của hệ thống vẫn điều khiển R
 ## 3. Kết nối Gemini và YouTube (tuỳ chọn)
 
 Không có hai thứ này thì vẫn dựng phim bình thường. Chỉ khác là: thiếu Gemini thì Claude tự dịch / tự viết (tốn hơn
-một chút); thiếu YouTube thì không tự tìm trend và không tự đăng video.
+một chút); thiếu YouTube thì không tự tìm trend.
 
 ### 3.1 Gemini (miễn phí, khoảng 2 phút)
 
@@ -328,11 +326,10 @@ dòng của file `transcript` là một file mp3, đặt tên theo số.
 |---|---|---|---|
 | 1 | `/doc-edit D:\Chann_1_ShadowCanopy\fa_amazon_051126_1` | Đặt giọng đọc + phụ đề, chọn footage cho từng câu, dựng intro + thân phim; `fa_`: viết câu lệnh cho các shot **THIẾU** của intro + story 1. Rồi dừng | `fa_`: tạo clip AI theo câu lệnh, lưu vào `shots\` đúng tên `shot_id`. Clip có logo: `/doc-edit logo` rồi `/doc-edit delogo` |
 | 2 | `fa_`: `/doc-edit after-gen-vid <video>`; không tạo clip / phim `f_`: `/doc-edit fill-THIEU <video>` | Đặt mỗi clip vào đúng chỗ của nó, lấp nốt chỗ THIẾU bằng footage có sẵn, chỉnh màu, kiểm tra khung hình. Rồi dừng | Xem phim trong Resolve, nói chỗ cần sửa |
-| 3 | `/doc-edit done <video>` | Ghi license nhạc, xuất `Done_<video>.mp4` (có `shots\intro.mp4` thì intro kênh được ghép trước phim). Không đăng | Kiểm tra file phim, chọn thumbnail `thumb\done.jpg` |
-| 4 | `/doc-edit push <video> [<video> ...]` | Viết tiêu đề / mô tả / tags, đăng YouTube **riêng tư** (nhiều video: xuất lần lượt, đăng song song tối đa 3) | Vào YouTube Studio: công khai / hẹn giờ |
+| 3 | `/doc-edit done <video>` | Ghi license nhạc, xuất `Done_<video>.mp4` (có `shots\intro.mp4` thì intro kênh được ghép trước phim), viết `SEO.md` (3 tiêu đề có điểm vidIQ, mô tả, tags) = xong video | Kiểm tra file phim |
 
-Câu lệnh tạo clip chỉ dành cho phần intro + story 1 (các phần sau tự lấp bằng footage có sẵn). Clip AI chiếm tối đa
-40 % thời lượng hình; phim `f_` không dùng clip AI. Màu tự chỉnh lại khi cần: `/doc-edit color`.
+Clip AI chỉ nằm trong 21 phút đầu (câu lệnh tạo clip chỉ cho đoạn này, sau đó toàn footage có sẵn) và chiếm tối đa
+20 % thời lượng hình; phim `f_` không dùng clip AI. Màu tự chỉnh lại khi cần: `/doc-edit color`.
 
 **Mở đầu 0:00 (footage / footage+AI):** màn hình đen + tiếng dây đàn rít lên → cú impact (~0:01), shot mở đầu và
 nhạc intro vào đúng cú hit, narrator từ 0:03.6, rồi intro (30 giây nếu phim dưới 20 phút, 1:30 nếu từ 20 phút).
@@ -345,7 +342,7 @@ từ 0:00.
 |---|---|---|---|
 | 1 | `/doc-edit D:\Chann_3_WildPeril\a_frozen_051126_2` (đã có giọng đọc trong `voice\`) | Đặt giọng đọc + phụ đề, viết câu lệnh cho **mọi** shot (file `missing-prompt.txt`). Rồi dừng | Tạo toàn bộ clip theo câu lệnh, lưu vào `shots\` đúng tên `shot_id` (`c3v2_1.mp4`, `c3v2_2.mp4`...) |
 | 2 | Gõ lại **đúng lệnh trên** | Kiểm tra clip, đặt cả phim lên timeline: 30 giây mở đầu gay cấn, câu chuyện, nhạc, gió, chim hót. Rồi dừng | Xem phim. Shot nào hỏng: "làm lại 3, 7, 12" (Claude đưa lại câu lệnh), tạo lại, ghi đè file cũ |
-| 3 | `/doc-edit done <video>` rồi `/doc-edit push <video>` | `done`: xuất file phim (không chỉnh màu). `push`: SEO + đăng YouTube riêng tư | YouTube Studio: thumbnail, công khai / hẹn giờ |
+| 3 | `/doc-edit done <video>` | Xuất file phim (không chỉnh màu) + viết `SEO.md` = xong video | Kiểm tra file phim |
 
 **Mẹo:** lấy đường dẫn video bằng cách mở thư mục video trong Windows, bấm vào thanh địa chỉ ở trên, Ctrl+C, rồi dán
 vào sau `/doc-edit `.
@@ -426,7 +423,6 @@ git pull
 - Ổ `Z:` chỉ đọc, không bao giờ ghi / xoá. Thư mục `_pushed` là của riêng bạn.
 - Claude không tự xoá file: nó đưa lệnh để bạn tự chạy.
 - Luôn sao lưu timeline trước khi sửa lớn.
-- Không bao giờ tự đăng video công khai.
 
 ---
 

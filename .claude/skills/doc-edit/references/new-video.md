@@ -4,7 +4,7 @@ Order (user 2026-11-05): **0 preflight -> A narration (background) + B plan (for
 -> D prompts (intro + story 1 only) -> E place**. One run, no pause (user 2026-11-23): A2 + subtitles placed ->
 straight on to B, C, D, E with no status reply or "làm tiếp?" question between steps; stop only on a STOP / error
 the user must decide, or at the end (prompts out, Case 1 / 2). Progress = one short line between steps, the full
-reply at the end. The body after story 1 is filled at once by plan.py (BODY_SUB: the
+reply at the end. The body (after story 1) is filled at once by plan.py (BODY_SUB: the
 `--sub-all` + `--sub-broad` tiers, FALLBACK markers): no prompts there. Prompts come after C because the intro fit
 renumbers the groups (2026-11-05: prompts written before it had to be regenerated). **f_ films** (no AI): skip D
 and reply part 5; plan's THIẾU go to the reply, the user then calls fill-THIEU / fallback-species. **Under 20 min**:
@@ -13,9 +13,11 @@ the intro is 0:00-0:30 (`# INTRO 0:30`, `# STORY 1 00:30`; the mute test at 0:10
 Region = the video folder's name (`fa_africa_…`; old `africa_` / `amazon_`, `himalaya_` = frozen, `congo_` = amazon) or the command's
 word; neither -> ask, stop. `<video>` = the folder's parent (`D:\Chann_1_shadowCanopy\amazon_2\audios` -> `amazon_2`);
 outputs land in that video folder. Several audios folders (one per channel, user 2026-10-25): one agent per video
-runs B + D (files only) in parallel; A, C's `intro.py` order and E run one video after the other (one Resolve,
-SKILL.md "Day project"). The agent prompt names the channel, region, work key and the limits (no Resolve writes, no
-deletes, Write tool for beats parts) and asks back for the reply parts 3-4 plus every workaround it needed.
+runs B, later a **new** agent per video runs D (files only, in parallel); A, C's `intro.py` order and E run one video
+after the other (one Resolve, SKILL.md "Day project"). Never resume (SendMessage) a B agent for D: after the wait for
+C its cache has expired and its whole ~200k context is paid again; the D agent reads only `brief_s1.md`. Each agent
+prompt names the channel, region, work key and the limits (no Resolve writes, no deletes, Write tool for beats parts)
+and asks back for its reply part (B: 3, D: 4) plus every workaround it needed.
 
 ### 0. Preflight (one call)
 `ls "<folder>"` + `ls "<video>"` + `.venv/Scripts/python.exe -m dvr_cowork info` (with `DVR_TIMELINE=channN_vidK`) +
@@ -55,9 +57,11 @@ the timeline, bad timestamp line -> it stops: report it; never `--force-clear` w
 1. **Brief + reads, one turn**: `.venv/Scripts/python.exe .claude/skills/doc-edit/scripts/story.py brief "<folder>"`
    -> `.work/doc_edit/<key>/brief.md` (screenplay with numbered timed sentences `12 01:23.4 4.1s vo2.6 | text` = slot
    until the next sentence + voice length, the rest a voice-free pause; the Visual Edit Plan without its beat table,
-   track map, production QA and the body's per-shot cut map: ~180 KB for 60 min = two Reads). Read once:
-   `references/edit-grammar.md`, `references/biome-story-pacing.md` (the biome), brief.md. Never open the
-   screenplay / timestamp / visual plan files, plan.json, audio, `_library.json`. The Visual Edit Plan's audio
+   track map, production QA, the intro's per-second map and the body's per-shot cut map; also `brief_s1.md` = intro
+   + story 1 only, for D). Read once: `references/edit-grammar.md`, `references/biome-story-pacing.md` (the biome),
+   brief.md. Never open the
+   screenplay / timestamp / visual plan files, plan.json, audio, `_library.json`, story.py's code or another video's
+   work files (the beat format is below). The Visual Edit Plan's audio
    routing uses other track numbers: take its intent; the layout is SKILL.md "Tracks".
    Species in the library, one call: `plan.py --species lion,hyena,baboon --region <region> --video "<video>"` (comma
    or space list; `--video` adds `usable in intro + story 1: lion:614/881 ...` = clips outside the recent / opening
@@ -149,7 +153,7 @@ the timeline, bad timestamp line -> it stops: report it; never `--force-clear` w
      picks of a cast animal -> `tag_source.py prepare <roots> --retag action,sex,age,outcome,phase --subject <animal>
      --sample 60` + the tag loop), `hook blueprint:` (ok for an intro > 0:30), `recent ledger` (clips of the last 6
      checked videos never fill slots before 15:00), a shot no clip is long enough for -> 2-3 parts (⧉).
-   - Body after story 1: THIẾU slots are filled by the substitute tiers on every run (FALLBACK "late substitute",
+   - Body (after story 1): THIẾU slots are filled by the substitute tiers on every run (FALLBACK "late substitute",
      cyan); `--no-body-sub` turns it off (benchmarks). Intro WEAK picks become THIẾU (`intro WEAK -> THIẾU: n`): they
      get prompts, their old pick stays first in the bins' alternatives.
    - Character WEAK slots: keep plan.py's pick, except the intro + story 1 ones: judge them by the opening's hard
@@ -165,9 +169,9 @@ channel's last 6, fits it to 0:00 -> story 1), then `plan.py "<folder>"` again: 
 bars. Read `intro music:` / `intro beat:` (cuts not on a beat = narration onsets: say which to listen to) /
 `intro outro:` + the HOOK line. Two films of one day: run C film by film (the second skips the first's track).
 
-### D. Prompts: intro + story 1 (`references/missing-prompts.md`)
-`missing.py <key>` lists the THIẾU groups of 0:00 -> story 2 (body slots are filled, never prompted; `--all` /
-`--range=A-B` on request). Claude writes `.work/doc_edit/<key>/prompts.txt` by hand (typically 20-60 prompts: no bank
+### D. Prompts: intro + story 1 (`references/missing-prompts.md`; a new agent per video, see above)
+`missing.py <key>` lists the THIẾU groups of the intro + story 1 (body slots are filled, never prompted; `--range=A-B` narrows
+it). Claude writes `.work/doc_edit/<key>/prompts.txt` by hand (at most 72 prompts: no bank
 generator), `--check`, `--write` -> `<video>\missing-prompt.txt`. No THIẾU there -> skip, say so.
 
 ### E. Place (after C and D; Resolve one video at a time)

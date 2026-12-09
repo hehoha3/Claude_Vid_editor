@@ -111,10 +111,11 @@ PROMPT_FILES = ("missing-prompt.txt", "missing-prompt.csv")
 def txt_text(rows):
     """One block per prompt (user 2026-11-17): a label line 'shot_id | tc_in -> tc_out | dur_s s' (file name to save,
     timeline slot, clip length), then the prompt as ONE paragraph (no line break: copy-paste into the generator; it
-    already says length, camera, place, light, the action + direction, the shared TAIL). A blank line between blocks."""
+    already says length, camera, place, light, the action + direction, the shared TAIL). A blank line between blocks.
+    One clip cut into several slots (user 2026-11-28): `also` = the other slots, 'tc -> tc, tc -> tc' after the first."""
     out = []
     for r in rows:
-        slot = f"{r['tc_in']} -> {r['tc_out']}" if r.get("tc_in") else "no slot"
+        slot = ", ".join([f"{r['tc_in']} -> {r['tc_out']}"] + list(r.get("also") or [])) if r.get("tc_in") else "no slot"
         out.append(f"{r['shot_id']} | {slot} | {r.get('dur_s') or '?'} s\n" + " ".join(str(r["generation_prompt"]).split()))
     return "\n\n".join(out) + "\n"
 
@@ -137,8 +138,9 @@ def prompt_rows(vdir):
     for block in re.split(r"\n\s*\n", text.strip()):
         head, _, prompt = block.partition("\n")
         sid, slot, dur = (x.strip() for x in (head.split("|") + ["", ""])[:3])
-        tin, _, tout = slot.partition("->")
-        rows.append({"shot_id": sid, "tc_in": tin.strip() if tout else "", "tc_out": tout.strip(),
+        ranges = [(a.strip(), b.strip()) for a, arrow, b in (x.partition("->") for x in slot.split(",")) if arrow]
+        tin, tout = ranges[0] if ranges else ("", "")
+        rows.append({"shot_id": sid, "tc_in": tin, "tc_out": tout, "slots": ranges,
                      "dur_s": dur.removesuffix("s").strip(), "generation_prompt": " ".join(prompt.split())})
     return rows
 
@@ -161,12 +163,16 @@ if __name__ == "__main__":
         (Path(d) / "missing-prompt.csv").write_text("shot_id,tc_in\nc1v1_1,00:05\n", "utf-8-sig")
         assert prompt_rows(d) == [{"shot_id": "c1v1_1", "tc_in": "00:05"}]  # old videos' .csv still read
         src = [{"shot_id": "c1v1_1", "tc_in": "00:12.0", "tc_out": "00:15.5", "dur_s": 4.5, "generation_prompt": 'a | b\nc'},
-               {"shot_id": "c1v1_2", "tc_in": "", "dur_s": "", "generation_prompt": "x"}]
+               {"shot_id": "c1v1_2", "tc_in": "", "dur_s": "", "generation_prompt": "x"},
+               {"shot_id": "c1v1_3", "tc_in": "01:00.0", "tc_out": "01:02.0", "also": ["02:10.0 -> 02:13.0"],
+                "dur_s": 6.0, "generation_prompt": "y"}]
         txt = txt_text(src)
         assert txt.startswith("c1v1_1 | 00:12.0 -> 00:15.5 | 4.5 s\na | b c\n\nc1v1_2 | no slot | ? s\nx")
+        assert "c1v1_3 | 01:00.0 -> 01:02.0, 02:10.0 -> 02:13.0 | 6.0 s\ny" in txt, txt
         prompt_file(d).with_suffix(".txt").write_text(txt, "utf-8")
         rows = prompt_rows(d)  # .txt wins over the .csv
         assert rows[0] == {"shot_id": "c1v1_1", "tc_in": "00:12.0", "tc_out": "00:15.5", "dur_s": "4.5",
-                           "generation_prompt": "a | b c"}
+                           "slots": [("00:12.0", "00:15.5")], "generation_prompt": "a | b c"}
         assert rows[1]["shot_id"] == "c1v1_2" and rows[1]["tc_in"] == "" and rows[1]["generation_prompt"] == "x"
+        assert rows[2]["tc_in"] == "01:00.0" and rows[2]["slots"] == [("01:00.0", "01:02.0"), ("02:10.0", "02:13.0")]
     print("prompt_rules ok")

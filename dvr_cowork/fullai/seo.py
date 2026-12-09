@@ -1,9 +1,9 @@
-"""YouTube SEO: cached trend search -> compact digest for Claude -> deterministic youtube_meta.json.
+"""Full-AI SEO: cached trend search -> compact digest for Claude -> deterministic <video>/SEO.md (dvr_cowork.seo.write_md).
 
-`dvr_cowork youtube seo <video>` prints film facts + trend digest (~1k tokens). Claude writes .production/seo_draft.json
-(3 full titles, hook, summary, tags, hashtags, optional chapter names/pick). `youtube seo <video> --write` builds
-the description (chapters from plan.json, the story's AI disclosure), trims tags to 500 chars and flags animals the
-film doesn't have. No Gemini (workspace rule): the long text is assembled by code, Claude writes ~1k tokens.
+`dvr_cowork youtube seo <video>` prints film facts + trend digest (~1k tokens). Claude adds vidIQ numbers and writes
+.production/seo_draft.json (3 full titles best first, hook, summary, tags, hashtags, optional chapter names; schema in
+dvr_cowork.seo). `youtube seo <video> --write` builds the description (chapters from plan.json, the story's AI
+disclosure), trims tags to 500 chars and flags animals the film doesn't have. No Gemini.
 """
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ import math
 import re
 from collections import Counter
 from datetime import datetime,timezone
-from .core import Stop,prod,read_json,video_path,write_json
+from .core import Stop,prod,read_json,video_path
+from ..seo import tag_budget  # noqa: F401  (tests use seo.tag_budget)
 
 CACHE_DAYS,DAYS_BACK=7,90
 STOP=set("a an the of and or in on at to for with from by is are was be it its this that how why what who when where vs "
@@ -131,16 +132,6 @@ def reference(key,url,yt=None):
             "description":sn.get("description",""),"transcript":"not available via the official API"}
 
 
-def tag_budget(tags,limit=500):
-    """Unique lowercase tags in order, cut before YouTube's 500-char count (quotes around spaced tags, commas)."""
-    out,used=[],0
-    for t in dict.fromkeys(t.strip().lower() for t in tags if t.strip()):
-        n=len(t)+(2 if " " in t else 0)+(1 if out else 0)
-        if used+n>limit: break
-        out.append(t); used+=n
-    return out
-
-
 def full_title(t):
     """The user's reference shape: '<story line> | <short label>' (Wildlife Documentary / Wild Animals / channel name)."""
     t=re.sub(r"\s+"," ",t).strip()
@@ -151,13 +142,13 @@ def full_title(t):
 
 
 def assemble(video,d=None):
-    """seo_draft.json -> youtube_meta.json; returns the titles and FLAG lines."""
+    """seo_draft.json -> <video>/SEO.md; returns the titles and FLAG lines."""
+    from ..seo import _text,write_md
     v=video_path(video)
-    if (prod(v)/"youtube.json").exists(): raise Stop("Already uploaded (or outcome unknown): change metadata in Studio")
     s,species,chapters=film(v)
     d=d or read_json(prod(v)/"seo_draft.json")
     if len(d.get("titles",[]))!=3 or not d.get("hook") or not d.get("tags"): raise Stop("Draft needs 3 titles, hook, tags")
-    titles=[full_title(t) for t in d["titles"]]
+    titles=[{"text":full_title(_text(t,"text")),"vidiq":t.get("vidiq") if isinstance(t,dict) else None} for t in d["titles"]]
     lang=s.get("lang","en")  # Spanish narrator -> Spanish metadata (user 2026-11-17); scene titles are English
     if lang=="es" and not d.get("chapters"): raise Stop(f"Spanish film: give all {len(chapters)} chapter names in Spanish")
     names=d.get("chapters") or [n for _,n in chapters]
@@ -172,14 +163,8 @@ def assemble(video,d=None):
     if "http" in desc: flags.append("description contains a URL: remove it")
     cast=" ".join(species)
     for t in titles:
-        words={{"wolves":"wolf","goats":"goat"}.get(w,w) for w in re.findall(r"[a-z]+",t.lower()) if w in ANIMALS}
+        words={{"wolves":"wolf","goats":"goat"}.get(w,w) for w in re.findall(r"[a-z]+",t["text"].lower()) if w in ANIMALS}
         extra={w for w in words if w not in cast and not (w=="goat" and GOATS & set(cast.split()))}
-        if extra: flags.append(f"'{t}' names {', '.join(sorted(extra))}: not in the cast")
-    tags=tag_budget(d["tags"])
-    if len(tags)<len(set(d["tags"])): flags.append(f"tags trimmed to {len(tags)} (500-char limit)")
-    pick=int(d.get("pick",1))
-    write_json(prod(v)/"youtube_meta.json",{"title":titles[pick-1],"titles":titles,"description":desc[:5000],"tags":tags,
-                                            "lang":lang})
-    return "\n".join([f"youtube_meta.json written ({len(tags)} tags, {len(chapters)} chapters)"]
-                     +[f"  {i}. {t}"+("  <- title" if i==pick else "") for i,t in enumerate(titles,1)]
-                     +[f"  FLAG {x}" for x in flags])
+        if extra: flags.append(f"'{t['text']}' names {', '.join(sorted(extra))}: not in the cast")
+    out=write_md(v,titles,desc[:5000],d["tags"],flags,lang)
+    return "\n".join([f"seo: {out}"]+[f"  {i}. {t['text']}" for i,t in enumerate(titles,1)]+[f"  FLAG {x}" for x in flags])

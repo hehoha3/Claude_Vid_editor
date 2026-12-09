@@ -5,13 +5,13 @@ footage, ElevenLabs narrator). **Always reply in Vietnamese**; technical terms s
 Scope: editing, pacing, color, audio post, delivery, VO sync, frame/timeline review, thumbnail finish. Never write
 scripts/narration or generate footage; AI video prompts only via `/doc-edit`. `/thumbnail` (headless PhotoCraft) ->
 `<video>\thumb\` (else `D:\Thumbs\<stem>\`): new files only, never overwrite the source or touch `_done`;
-`thumb\done.*` = the user's pick, uploaded by `/doc-edit push`.
+`thumb\done.*` = the user's pick.
 
 **One engine** `.venv/Scripts/python.exe -m dvr_cowork`, three video types, any runtime 8-180 min (the user picks; the
 film may run +-3 min: "20p" = 17-23, "1h" = 57-63, `vtypes.runtime_range`):
 - **footage** (`f_`): real footage only; doc-edit flow without prompts (THIẾU -> fill-THIEU / fallback-species).
-- **footage+AI** (`fa_`): footage library + AI clips <= 40 % of the footage time (every region); doc-edit flow (plan,
-  prompts for intro + story 1, Case 1 / 2, place, color, done). Generated clips: the region `_check` (filed into the
+- **footage+AI** (`fa_`): footage library + AI clips <= 20 % of the footage time, only in the intro + story 1 (real
+  footage after, every region); doc-edit flow (plan, prompts for the intro + story 1, Case 1 / 2, place, color, done). Generated clips: the region `_check` (filed into the
   library, reusable) or `<video>\shots` (one-time clips of that film, named by shot_id, never filed). Full-AI: `shots\`.
 - **full-AI** (`a_`): every shot generated; `dvr_cowork ai <cmd>`; doc-edit `references/full-ai.md` (no color).
 - Folder `D:\Chann_N_<Name>\<f|fa|a>_<en|es>_<region>_DDMMYY_N` (lang = narrator; e.g. `fa_en_africa_151126_1`, `a_es_frozen_151126_2`); names without prefix / lang are older
@@ -26,13 +26,13 @@ film may run +-3 min: "20p" = 17-23, "1h" = 57-63, `vtypes.runtime_range`):
 `dvr_cowork <cmd>` from the workspace root: `info` (cheap context first), `doctor`, `frames --at 01:10 --stats [--gemini]` (Gemini OK / FLAG per still: view the flagged + 1 OK),
 `at 21:09 [--audio]`, `find <path fragment>`, `gaps` (run at every timeline check), `offline [--relink OLD NEW]`,
 `backups [--keep 3 --apply]` (pruning = user yes), `vo-sync run`, `jobs status|decide|check|fill-report|reject|metrics`,
-`ai <cmd> <video>`, `impact <video>`, `profile ...`, `youtube login|remove|channels|upload|seo` (upload previews
-without `--apply`). DaVinci MCP: general ops. Skills load on demand.
+`ai <cmd> <video>`, `impact <video>`, `profile ...`, `youtube login|remove|channels|seo` (read-only API).
+DaVinci MCP: general ops. Skills load on demand.
 
 ## Rules
 1. One timeline per video, **`channN_vidK`** (K = the folder's `_K`), in `Chann_N/6. Timeline` of the day project
    **`vid_DDMMYY`**; missing -> a copy of that bin's template `channN_vidK` (none: empty + A1-A9 named). Backups `<timeline>_bak_*`, keep the newest 3; restore the user's current
-   timeline after scripts. Tracks: A1 footage types empty (older videos keep theirs; 1-3 h films: AI clips' audio -12 dB in intro + story 1) / full-AI each V1 shot's sound at
+   timeline after scripts. Tracks: A1 footage types empty (older videos keep theirs; footage+AI films, any runtime: AI clips' audio -12 dB) / full-AI each V1 shot's sound at
    -12 dB (say the dB); A2 narrator only; A3/A4 ambience bed; A5 ambience 3 (extra bed / birds + music crossfades); A6
    natural; A7 music; A8 natural SFX, A9 designed SFX (footage types A9 at 0:00 = riser -> impact; full-AI A8 song crossfade). Bins: `7. Open/vidK` = that video's intro shots (footage types);
    all music / sound -> `4. Audio/*`.
@@ -47,7 +47,7 @@ without `--apply`). DaVinci MCP: general ops. Skills load on demand.
 5. D: and other media drives: dry-run, Python `Path`, verify after; `rmdir`, never `rm -rf`. Claude never deletes
    files: write the exact command / a dry-run script in `.work/scripts/` for the user. Exceptions, only inside the named
    command: `hide_logo.py --overwrite-all` after the user's "có"; `youtube login` creates / renames
-   `D:\Chann_N_<Name>`. `/doc-edit done` = render into the video folder only; `push` = done + SEO + upload.
+   `D:\Chann_N_<Name>`. `/doc-edit done` = render + `SEO.md` into the video folder = the video is finished.
    `D:\Chann_*\_pushed` is the user's alone: never read, list, search, open, move or write inside it.
 6. Tokens: never open audio, transcripts, plan.json, `_library.json`, caches; read stdout summaries (report.md only for
    flagged rows); prefer `--stats` numbers, max ~6 images per pass. Code work: never Read / cat / sed a file > 400 lines whole; a

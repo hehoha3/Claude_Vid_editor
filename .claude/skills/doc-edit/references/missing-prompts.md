@@ -1,11 +1,12 @@
 # Missing footage prompts: `/doc-edit missing-prompts` (shot director V3, user 2026-11-05)
 
 Needs plan.json after the intro fit (new-video.md C). The user generates the clips; nothing is generated, imported or
-placed here. **Footage+AI (user 2026-11-05): prompts only for the THIẾU slots of the intro + story 1** (0:00 -> story 2;
-`missing.py` does that by default, `--range=A-B` / `--all` on request); the body after story 1 is filled by plan.py,
+placed here. **Footage+AI: prompts only for the THIẾU slots of the intro + story 1** (`missing.py`
+`--range=A-B` narrows it); the body after story 1 is real footage, filled by plan.py,
 and there are **no WEAK prompts** (an intro WEAK pick is THIẾU in plan.py and gets its prompt as THIẾU).
-In a new-video run (`/doc-edit <audios-folder>`) brief.md (the screenplay) is already in context: use it, never
-re-read it; and the reply is SKILL.md's combined one (its part 4 = the Reply below).
+Story source = `.work/doc_edit/<video>/brief_s1.md` (the brief of the intro + story 1, written by `story.py brief`;
+missing -> run it), read once, never brief.md; in a new-video run this is a new D agent (new-video.md) and the
+reply is SKILL.md's combined one (its part 4 = the Reply below).
 Output (user 2026-11-17, no CSV any more): **`<video>/missing-prompt.txt`**, one block per prompt, blocks split by a
 blank line; each block = a label line `c3v6_9 | 01:12.0 -> 01:15.5 | 4.5 s` (shot_id = file name to save, the
 slot, clip length) + the prompt as ONE paragraph, no line break (the user pastes it as is; it already carries the
@@ -24,20 +25,26 @@ character / count / terrain / light locks; no `lock-assets.md` since 2026-11-24)
 - **Never a silent stare-down**: no "stare / look / gaze at each other", locked eyes, face to face, stand-off.
 - The script appends the same closing sentence to every prompt (moving animals, no stare, no contact, no cuts, no
   blood / gore / VO / music / text / logo / watermark): never write those negatives yourself.
-- **`dur_s`** = the slot's length + 1 s, up to the half second (user 2026-11-09, both video types: 4 s -> 5, 3.2 s
-  -> 4.5, 2.4 -> 3.5): the clip has a 1 s handle. The script computes it; prompt k of a group belongs to slot k of the group (extras
-  beyond the slots: the group's longest slot, no timecode).
+- **`dur_s`** = the clip's slots + 1 s, up to the half second (user 2026-11-09, both video types: 4 s -> 5, 3.2 s
+  -> 4.5, 2.4 -> 3.5): the clip has a 1 s handle. The script computes it.
+- **Quota (user 2026-11-28, footage+AI)**: one clip (<= 8 s, `CLIP_MAX`) is cut into 1-3 slots of its group (time order,
+  each slot its own part: slot j starts 0.5 s + the slots before it), and a video gets **at most 72 prompts**
+  (`MAX_PROMPTS`, hard cap, user 2026-11-30). Order (`bundle()`): intro, story-1 strong shots (`act=` chase / fight /
+  attack / hunt / jump / charge), the rest of story 1, strong shots after it, the earliest. Write intro + story-1
+  prompts with the most care. Slots left out stay THIẾU and are filled
+  from the library by after-gen-vid / fill-THIEU. Prompt k of a group = clip k of the `clips` line; the label lists
+  every slot it fills (`c3v1_9 | 01:12.0 -> 01:14.5, 03:20.0 -> 03:23.0 | 7 s`). Write one beat per slot of the clip
+  (up to the beat limit), in that order, so each slot gets its own moment; never more prompts than clips (QC error).
 
 ## Steps (1h-footage+AI)
 1. `.venv/Scripts/python.exe .claude/skills/doc-edit/scripts/missing.py <key>` (the work key, the video folder or its
-   audios folder): THIẾU groups `G<n>` (character + main action, or setting + light), slots, seconds, suggested clip
-   count (= the number of slots: one prompt per slot, user 2026-10-17; = the budget), the
+   audios folder): THIẾU groups `G<n>` (character + main action, or setting + light), slots, seconds, clip count
+   (= the budget, Quota above), the
    story sentences (`## n`), `others there` (the other characters' footage status in those sentences), `truth`
-   (sex / age / out of its slots) and `refused in library` (what plan.py's story rules turned down). The `at` line
-   lists each slot's start: slot k = prompt k, its length decides the beat count.
+   (sex / age / out of its slots) and `refused in library` (what plan.py's story rules turned down). The `clips` line
+   lists each clip's slots (`01:12.0(2.5s)+03:20.0(3s)`): clip k = prompt k, its length decides the beat count.
 2. Per group, think before writing (the brief entries of its `## n` and the ones around them, never a lone sentence;
-   `/doc-edit missing-prompts` on its own: read `.work/doc_edit/<video>/brief.md` (`story.py brief` if missing), not
-   the screenplay file):
+   from brief_s1.md, never the screenplay file):
    - **Event**: pursuit / escape / ambush / charge / strike / reaction / travel / rest...; actors with role
      (predator, prey, bystander), goal, cause, visible effect, urgency; species, count, marks, light, time of day
      and geography from the screenplay continuity bible. Never invent animals, counts, injuries or a new
@@ -45,13 +52,13 @@ character / count / terrain / light locks; no `lock-assets.md` since 2026-11-24)
    - **Action graph** (pursuit): predator advances/accelerates + prey escapes/accelerates; optional
      relationship wide, obstacle/reaction, aftermath only if narration and time support them.
    - **Coverage**: generate only what is truly missing. `others there` shows the hunter OK -> write only the prey
-     clips (and the other way round). Budget = one prompt per THIẾU slot (+2 max), each slot its own role / framing; budget 1 -> the most important missing
+     clips (and the other way round). Budget = the group's clip count, each clip its own role / framing; budget 1 -> the most important missing
      action, and say in the reply which need stays unserved.
    - **Shot roles**: `predator_burst` `prey_escape` `relationship_wide` `reaction` `obstacle` `reacquisition`
      `aftermath` `environmental_speed`; outside chases `action` `establishing` `detail`. Each prompt adds a role,
      angle or information the others lack; never 10 prompts that differ by one adjective.
-3. **Claude writes every prompt by hand, never Gemini, never a bank generator** (user 2026-11-02 / 2026-11-05: the
-   intro + story 1 hold ~20-60 THIẾU slots; each prompt is written for its slot, which reads better than a combined
+3. **Claude writes every prompt by hand, never Gemini, never a bank generator** (the
+   first 21 min hold a few dozen THIẾU slots; each prompt is written for its slot, which reads better than a combined
    bank). Check each against step 2: truth (no outcome the story lacks), event and coverage (`others there`), a
    different role / framing / angle per clip, vector = where the animal travels (still = `static`, no direction on
    rises / reaches), place + light the same as the scene (dusk: the animal still clearly lit), biology,

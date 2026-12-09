@@ -19,7 +19,7 @@ def channel_of(path) -> str | None:
     return f"Chann_{m[1]}" if m else None
 
 
-EPIDEMIC_CHANNELS = {"Chann_2", "Chann_3"}  # user 2026-11-20: only these channels may use Epidemic Sound audio
+EPIDEMIC_CHANNELS = {"Chann_2", "Chann_4"}  # user 2026-12-05 (was 2/3, then 2/5): only these channels may use Epidemic Sound audio
 
 
 def epidemic_blocked(path, channel) -> bool:

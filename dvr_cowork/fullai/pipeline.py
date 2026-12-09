@@ -4,7 +4,7 @@ from datetime import datetime
 import re
 import subprocess
 from pathlib import Path
-from .core import (Stop, atomic_text, digest, event, frames, lock, numbered, object_hash,
+from .core import (Stop, atomic_text, digest, event, lock, numbered, object_hash,
                    probe, prod, read_json, run, stamp, unchanged, video_path, write_json, day_project)
 from .story import build, load_plan, pinned_profile, prompt_text, region_locks
 from ..prompt_rules import PROMPT_FILES, txt_text, dur_s, shot_id, shot_size

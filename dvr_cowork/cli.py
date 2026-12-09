@@ -2,7 +2,7 @@
 
   dvr ai <cmd> <video>         full-AI engine, 8-180 min (dvr_cowork.fullai.cli; `dvr ai -h` lists its steps)
   dvr profile detect|context|backfill|list ...   which type a video is, the step's numbers + reference
-  dvr youtube login|remove|channels|upload|seo|trends|reference ...
+  dvr youtube login|remove|channels|seo|trends|reference ...
   dvr jobs status|decide|check|fill-report|reject|metrics ...
   dvr doctor
   dvr info
@@ -293,7 +293,17 @@ def cmd_frames(args, cfg):
             verdicts, gstats = screen_frames([r["path"] for r in res if r["ok"]])
         except SystemExit as e:
             log(f"gemini: {e} -> view the stills yourself")
-    log(f"stills in {out}")  # one compact line per still (was ~25 indented JSON lines each: tokens)
+    # Claude Reads 1280 px JPEG copies (~1.2k image tokens instead of ~1.8k for 1080p; colour / exposure read the
+    # same); Gemini and the stats used the full stills above
+    from PIL import Image
+    view = out / "view"
+    view.mkdir(parents=True, exist_ok=True)
+    for r in res:
+        if r["ok"]:
+            im = Image.open(r["path"]).convert("RGB")
+            im.thumbnail((1280, 1280))
+            im.save(view / (Path(r["path"]).stem + ".jpg"), "JPEG", quality=90)
+    log(f"stills in {out}; Read the copies in {view} (same names, .jpg)")  # one compact line per still
     for r in res:
         st = json.dumps(r.get("stats"), ensure_ascii=False, separators=(",", ":")) if r.get("stats") else ""
         g = verdicts.get(Path(r["path"]).name, "?" if gstats else "")

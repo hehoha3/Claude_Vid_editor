@@ -52,8 +52,7 @@ Still wrong -> stop, say what is off; the user fixes it in the PSD.
 ## Output: `<video>\thumb\` or `D:\Thumbs\<stem>\` (`--out-dir` changes the root)
 - **Image inside a video folder** `D:\Chann_N_*\<video>\` (user 2026-11-07): everything goes into `<video>\thumb\`
   (created by the script; source moved in; runs after the first use `<video>\thumb\<name>`). The user renames the final they approve to
-  `done.jpg`; `/doc-edit done` uploads `<video>\thumb\done.*` as the YouTube thumbnail (none -> no thumbnail).
-  Never rename to / write `done.*` yourself.
+  `done.jpg`; never rename to / write `done.*` yourself.
 - the source, MOVED in by the script (`D:\Thumbs\thumb_1.png` -> `D:\Thumbs\thumb_1\thumb_1.png`; user 2026-10-16, a
   copy until then); a different image under that name there -> the script stops;
 - `<stem>.psd`: named layers (WB_NEUTRAL, BRIGHTNESS, CURVE_GLOBAL, HSL_YELLOW_GREEN, VIBRANCE, SUBJECT_POP,
