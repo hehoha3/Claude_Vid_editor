@@ -92,7 +92,7 @@ hầu như không cần gõ nó: Claude tự gọi.
 | `.work/tools/` | `memory_gateway.py`, `library_db.py` (PostgreSQL), `cleanup_workspace.py`, `team_data.py` | có |
 | `.work/knowledge/` | Ghi chú memory dự án (Markdown, mở bằng Obsidian) | không, gói team |
 | `.work/memory/knowledge.db` | Chỉ mục tìm kiếm của ghi chú (tự dựng lại) | không |
-| `.work/doc_edit/<video>/` | `brief.md`, `beats_parts/`, `spec.txt`, `plan.json`, `plan_stdout.txt` | không |
+| `.work/doc_edit/<video>/` | `brief.md`, `brief_s1.md` (intro + story 1, cho bước prompt), `beats_parts/`, `spec.txt`, `plan.json`, `plan_stdout.txt` | không |
 | `.work/doc_edit/ledgers/` | Ledger clip đã dùng, mỗi kênh một file | không, gói team |
 | `.work/doc_edit/caption_emb_e5small.npz`, `loudness.json` | Cache vector caption, LUFS đã đo | không |
 | `.work/<video>_mp3/plan.json` | Kết quả vo-sync: điểm bắt đầu giọng từng câu | không |

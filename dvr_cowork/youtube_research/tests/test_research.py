@@ -16,6 +16,9 @@ from dvr_cowork.youtube_research import modes as M
 
 T0 = datetime(2026, 11, 20, 12, tzinfo=timezone.utc)
 CFG = E.load_config()  # the shipped config: unverified, real presets
+# pinned so the shipped lists can grow: 4 africa queries, empty africa watchlist
+CFG["presets"]["africa-wildlife"]["queries"] = CFG["presets"]["africa-wildlife"]["queries"][:4]
+CFG["watchlists"]["africa"] = []
 APPROVED = copy.deepcopy(CFG) | {"policy": {"metrics_permission": "approved", "approval_ref": "case-123",
                                              "review_by": "2099-01-01"}}
 

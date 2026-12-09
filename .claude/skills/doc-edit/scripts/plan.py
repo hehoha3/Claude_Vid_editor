@@ -29,14 +29,12 @@ audio:  A3=forest,day A6=bird A8=branch,snap A7=off   (keywords matched against 
 """
 import functools, json, os, re, sys
 from collections import Counter
-from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path[:0] = [str(ROOT), str(ROOT / ".claude/skills/scan-source/scripts")]
 from dvr_cowork.timestamps import parse_timestamp_file, to_vo_start  # noqa: E402
 from dvr_cowork.timecode import parse_clock  # noqa: E402
-from dvr_cowork.resolve_ops import OPEN_BIN  # noqa: E402
 from dvr_cowork.videokey import split as split_key, video_key  # noqa: E402  same name in two channels -> <video>__Chann_N
 from scan_source import REGIONS, ROOTS, audio_blocked, index_of, video_roots  # noqa: E402
 from dvr_cowork.vtypes import AI_MAX as VT_AI_MAX, ai_max as type_ai_max, parse as parse_name, region_id, shot_media  # noqa: E402

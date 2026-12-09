@@ -66,9 +66,27 @@ def clock(t):
 
 
 # ------------------------------------------------------------------ brief
-# Visual-plan sections a beat sheet never needs (2026-11-05: brief.md was ~250 KB, 3 Reads per film)
-BRIEF_DROP = re.compile(r"track map|animal bible|production qa|clip sourcing|conform to the real")
+# Visual-plan sections a beat sheet never needs (2026-11-05: brief.md was ~250 KB, 3 Reads per film); the intro's
+# per-second map repeats the per-shot cut map + the timed sentences
+BRIEF_DROP = re.compile(r"track map|animal bible|production qa|clip sourcing|conform to the real|every second")
 CUT_ROW = re.compile(r"\|\s*[^|]+\|\s*([\d:.]+)\s*\|")  # '| 0.1-01 | 00:00.0 | 00:05.0 | ...' -> its In
+BEAT = re.compile(r"\*\*(\d+)\s*·\s*([\d:.]+)\s*[–-]\s*([\d:.]+)\*\*")
+
+
+def story1_only(text, s2):
+    """brief_s1.md for the prompt step (intro + story 1 only): the screenplay beats that start at story 2 or later,
+    with their sentences, are left out; every other part stays."""
+    if s2 is None:
+        return text
+    out, late = [], False
+    for s in text.splitlines():
+        if m := BEAT.match(s):
+            late = plan.parse_clock(m[2]) >= s2
+        elif s.startswith("#") or s.startswith("="):
+            late = False
+        if not late:
+            out.append(s)
+    return "\n".join(out) + "\n"
 
 
 def story2_start(screenplay):
@@ -88,7 +106,7 @@ def brief(folder):
     sp = [p for p in folder.glob("*.md") if "screenplay" in p.name.lower()]
     vp = [p for p in folder.glob("*.md") if "visual" in p.name.lower() and "plan" in p.name.lower()]
     out, done, beats, lock = [], set(), 0, None
-    beat = re.compile(r"\*\*(\d+)\s*·\s*([\d:.]+)\s*[–-]\s*([\d:.]+)\*\*")
+    beat = BEAT
     cur = None
 
     def flush():
@@ -123,10 +141,10 @@ def brief(folder):
     left = [line[c.index] for c in cues if c.index not in done]
     if left:
         out += ["", f"## Sentences{' outside the screenplay beats' if beats else ''} (n start slot voice | text)"] + left
+    s2 = story2_start(sp[0].read_text("utf-8")) if len(sp) == 1 else None
     if len(vp) == 1:
-        s2 = story2_start(sp[0].read_text("utf-8")) if len(sp) == 1 else None
         out += ["", "=" * 20 + f" {vp[0].name} (left out: beat table, track map, 2nd animal bible, production QA, "
-                f"sourcing spec, conform steps" + (f"; cut-map rows from story 2 at {plan.tc(s2)} on" if s2 else "") + ")"]
+                f"sourcing spec, conform steps, intro per-second map" +(f"; cut-map rows from story 2 at {plan.tc(s2)} on" if s2 else "") + ")"]
         skip, cutmap = False, False
         for raw in vp[0].read_text("utf-8").splitlines():
             s = raw.rstrip()
@@ -143,9 +161,11 @@ def brief(folder):
     dst = plan.ROOT / ".work" / "doc_edit" / plan.video_key(folder.parent) / "brief.md"
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(text, "utf-8")
+    s1 = story1_only(text, s2)
+    (dst1 := dst.with_name("brief_s1.md")).write_text(s1, "utf-8")
     print(f"brief: {len(cues)} sentences, {beats} screenplay beats, {len(left)} sentences outside them; {vmsg}; "
           f"{len(text)} chars instead of {src} (screenplay + visual plan + timestamp file), {text.count(chr(10))} lines"
-          f"\n-> {dst}")
+          f"\n-> {dst}\n-> {dst1} (intro + story 1, for the prompts step): {len(s1)} chars")
 
 
 # ------------------------------------------------------------------ expand
@@ -400,6 +420,13 @@ def main_expand(folder):
 def selftest():
     assert story2_start("Intro 00:00–01:30 · Story 1 a 01:30–14:00 · Story 2 b 14:00–27:30") == 840.0
     assert story2_start("| Story 2 — b | 14:00–26:30 |") == 840.0 and story2_start("Story 2 later") is None
+    # brief_s1.md: beats from story 2 on (with their sentences) out, every heading / visual-plan part kept
+    b = ("## Timed screenplay\n**001 · 00:00.0–01:30.0** — hook\n  1 00:00.6 3.0s vo2.0 | a\n"
+         "**009 · 14:00.0–15:00.0** — story 2\n  40 14:00.5 3.0s vo2.0 | b\n## Alternate edits\nx\n"
+         "==== plan.md\n| 0.1-01 | 00:00.0 | 00:04.4 |\n")
+    s1 = story1_only(b, 840.0)
+    assert "| a" in s1 and "story 2" not in s1 and "| b" not in s1 and "## Alternate edits\nx" in s1 and "0.1-01" in s1
+    assert story1_only(b, None) == b
     assert cast_tokens("[L] x", "act=run no=zebra", {"L": ["sp=lion", "no=cougar"]}) == "act=run no=zebra,cougar sp=lion"
     text = """# REGION africa
 # CAST [L] sp=lion sex=female

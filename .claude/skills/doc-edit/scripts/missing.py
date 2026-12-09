@@ -330,7 +330,6 @@ def main(video, mode, rng=None):
         name = sp.split(",")[0].replace("_", " ")
         for k, r in enumerate(p[gid]):
             ids, starts, sec = slot_of(g, k)
-            slot = ids[0] if ids else None
             span = [f"{tc(a)} -> {tc(a + need[x]['dur'])}" for x, a in zip(ids, starts)]
             refused = ", ".join(f"{a} {b}" for a, b in (g or {}).get("refused", {}).items())
             table.append({

@@ -4,8 +4,9 @@ Needs plan.json after the intro fit (new-video.md C). The user generates the cli
 placed here. **Footage+AI: prompts only for the THIẾU slots of the intro + story 1** (`missing.py`
 `--range=A-B` narrows it); the body after story 1 is real footage, filled by plan.py,
 and there are **no WEAK prompts** (an intro WEAK pick is THIẾU in plan.py and gets its prompt as THIẾU).
-In a new-video run (`/doc-edit <audios-folder>`) brief.md (the screenplay) is already in context: use it, never
-re-read it; and the reply is SKILL.md's combined one (its part 4 = the Reply below).
+Story source = `.work/doc_edit/<video>/brief_s1.md` (the brief of the intro + story 1, written by `story.py brief`;
+missing -> run it), read once, never brief.md; in a new-video run this is a new D agent (new-video.md) and the
+reply is SKILL.md's combined one (its part 4 = the Reply below).
 Output (user 2026-11-17, no CSV any more): **`<video>/missing-prompt.txt`**, one block per prompt, blocks split by a
 blank line; each block = a label line `c3v6_9 | 01:12.0 -> 01:15.5 | 4.5 s` (shot_id = file name to save, the
 slot, clip length) + the prompt as ONE paragraph, no line break (the user pastes it as is; it already carries the
@@ -43,8 +44,7 @@ character / count / terrain / light locks; no `lock-assets.md` since 2026-11-24)
    (sex / age / out of its slots) and `refused in library` (what plan.py's story rules turned down). The `clips` line
    lists each clip's slots (`01:12.0(2.5s)+03:20.0(3s)`): clip k = prompt k, its length decides the beat count.
 2. Per group, think before writing (the brief entries of its `## n` and the ones around them, never a lone sentence;
-   `/doc-edit missing-prompts` on its own: read `.work/doc_edit/<video>/brief.md` (`story.py brief` if missing), not
-   the screenplay file):
+   from brief_s1.md, never the screenplay file):
    - **Event**: pursuit / escape / ambush / charge / strike / reaction / travel / rest...; actors with role
      (predator, prey, bystander), goal, cause, visible effect, urgency; species, count, marks, light, time of day
      and geography from the screenplay continuity bible. Never invent animals, counts, injuries or a new

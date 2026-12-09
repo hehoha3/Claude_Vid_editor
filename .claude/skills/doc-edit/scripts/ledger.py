@@ -467,7 +467,7 @@ def licenses(project, vdir, fname="audio_licenses.md"):
         title = " + ".join(x for x in (c[2] if len(c) > 2 else "", c[3] if len(c) > 3 else "") if x) or Path(p).stem
         return f"{spans} - {title} - {c[1]}"
 
-    md = [f"# License nhạc của {project.GetName()} (timeline {os.environ.get("DVR_TIMELINE")}, {date.today()})\n",
+    md = [f"# License nhạc của {project.GetName()} (timeline {os.environ.get('DVR_TIMELINE')}, {date.today()})\n",
           "Envato Elements: mỗi license chỉ cho một project, đăng ký lại cho video này.\n",
           "Epidemic Sound: kênh YouTube phải được whitelist trong tài khoản Epidemic, nếu không sẽ bị Content ID claim.\n"]
     md += [f"- {line(p, c)}" for p, c in lic]  # user 2026-11-09: files without a license are left out

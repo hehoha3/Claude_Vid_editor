@@ -14,7 +14,7 @@ never re-makes them: the paused retag goes on from the pack).
 clean: dry run unless --apply; refuses unless --pack is an export that holds every packed file with the same size;
 files are unlinked one by one, empty folders removed with rmdir (never rmtree). The user runs --apply.
 """
-import json, os, sys, time, zipfile
+import json, sys, time, zipfile
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]

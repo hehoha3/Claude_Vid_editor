@@ -33,7 +33,7 @@ from dvr_cowork.config import load_config  # noqa: E402
 from dvr_cowork.resolve_conn import connect  # noqa: E402
 from dvr_cowork.videokey import video_key  # noqa: E402
 from dvr_cowork.resolve_ops import (_norm, audio_bin, clip_fps, ensure_audio_track, ensure_bin, find_bin, pool_root, use_channel,  # noqa: E402
-                                    find_clip, find_timeline, get_project, timeline_fps, timeline_label, video_timeline, open_bin_path)
+                                    find_timeline, get_project, timeline_fps, timeline_label, video_timeline, open_bin_path)
 
 # starting levels (integrated LUFS per clip); final mix is done by ear in Fairlight
 TARGET = {3: -32, 4: -32, 5: -34, 6: -28, 7: -26, 8: -22, 9: -22}
@@ -292,7 +292,7 @@ def black_fades(video):
     missing / shorter fade is set, then read back and saved. Called at the end of every main() run, by
     ledger.render_done before every render and by
     hide_logo --overwrite-all after it reopens the project (2026-10-30: V1 fades were lost on that reopen). -> line."""
-    from dvr_cowork.resolve_ops import CHANNEL_ENV, apply_fades, find_timeline, story_start, v1_clips
+    from dvr_cowork.resolve_ops import CHANNEL_ENV, apply_fades, story_start, v1_clips
     from dvr_cowork.videokey import timeline_name
     plan = json.loads((ROOT / ".work" / "doc_edit" / video_key(video) / "plan.json").read_text("utf-8"))
     name = timeline_name(plan.get("video_dir")) or "?"

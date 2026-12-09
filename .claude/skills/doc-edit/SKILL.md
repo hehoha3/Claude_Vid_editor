@@ -40,7 +40,7 @@ candidate sets) -> one AskUserQuestion: each candidate (path, count, missing / e
 - Parallel: narration A in the background while B plans; tag batches = up to 4 background agents. Never poll.
 - One Resolve writer at a time (`backup_timeline` lock): `another Resolve write is running` -> wait for its notification.
 - **Frame check** (after `color` / `after-gen-vid`, user 2026-11-14): `DVR_TIMELINE=channN_vidK dvr_cowork frames --at
-  <>= 12 positions: >= 2 per story, AI clips, story joins> --stats --gemini`. Claude Reads (max 6 per pass, a second
+  <>= 12 positions: >= 2 per story, AI clips, story joins> --stats --gemini`. Claude Reads the 1280 px `view\` copies (max 6 per pass, a second
   pass when more; never drop one): every `FLAG` / `?` still, every still whose stats stand out (cast, luma, sat vs the
   others), and 2 `OK` stills of different stories as control. A control that is wrong = Gemini missed it -> Read every
   remaining still, say so. Gemini error / no verdicts -> Read 6 stills (old way). Reply: frames checked (Gemini N,
@@ -111,7 +111,7 @@ epic opener on the hit, teaser to ~1:30.
 | command (user's words) | runs | reply |
 |---|---|---|
 | `/doc-edit <video folder>` of a full-AI film | `references/full-ai.md` A: audio on the timeline + `missing-prompt.txt`, stop (same as footage types, user 2026-11-24) | that file's replies |
-| `/doc-edit <audios-folder> [...]` | `references/new-video.md` per video: preflight -> A narration (background) + B plan -> C intro music + re-plan -> D prompts (intro + story 1) -> E place on empty tracks; several folders = one agent per video for B + D, A / C / E one after the other | new-video reply |
+| `/doc-edit <audios-folder> [...]` | `references/new-video.md` per video: preflight -> A narration (background) + B plan -> C intro music + re-plan -> D prompts (intro + story 1) -> E place on empty tracks; several folders = one agent per video for B, then a new one per video for D (never resume B: expired cache), A / C / E one after the other | new-video reply |
 | `/doc-edit after-gen-vid <video>` ("đã gen video xong") | ONE `after_gen.py finish <video>` (run_in_background): jobs check of `<video>\shots` only (user 2026-11-13; no tagging; copying / broken -> STOP) -> plan `--sub-broad` (= fill-THIEU incl. last resort: THIẾU 0, no black slot) -> place `--fill` -> `gen_swap.py --apply` (V1 items at a generated clip's slot replaced, Orange, backup) -> `place.py --a1-only` (footage+AI: AI audio on free A1) -> gaps -> fill-report -> `reframe.py --fill-only --apply` (top/bottom bars -> light zoom, backup) -> light.py plan + apply (backup) -> the 4 black fades last (user 2026-11-24: on the timeline for review, not only at render) -> frame check (Working rules); the command = the yes for all of it. Full-AI film: the same command = `references/full-ai.md` B (after_gen.py runs `ai shots-ready`, then hook review, sounds, `ai finish`) | one reply: shots clips checked (stray / broken), generated used / unused, placed, swapped, THIẾU left, color spread, frames checked, backups |
 | `/doc-edit plan` | B2-B3 of new-video.md (`story.py expand` when beats exist) with the WEAK pin round | B reply part 3 |
 | `/doc-edit missing-prompts [mm:ss-mm:ss]` | `references/missing-prompts.md` (intro + story 1; `--range=A-B` inside it) | prompts reply |
