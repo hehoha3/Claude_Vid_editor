@@ -85,7 +85,7 @@ Incomplete set -> candidates + the copy fix in one AskUserQuestion. Then `$E8 st
 ### B. Shots -> the whole film on the timeline (one pass, then stop for review)
 
 User 2026-11-06: "shots generated" = steps 1-4 in one go (story V1/A1 -> hook -> every audio track -> finish),
-never a stop after step 1; one reply at the end. Then the user calls `/doc-edit done` (render) or `/doc-edit push`.
+never a stop after step 1; one reply at the end. Then the user calls `/doc-edit done` (render + SEO.md).
 
 1. `after_gen.py finish <video>` (the same script as footage+AI; on a `.production\` folder it runs
    `$E8 shots-ready --apply`) = ingest (exact IDs, full decode, duration, aspect, audio, hashes; unchanged files
@@ -96,8 +96,8 @@ never a stop after step 1; one reply at the end. Then the user calls `/doc-edit 
    Mark 8+ (10–12 best). The hook = the 30 s highlight, never a resolution or a generic vista; roles round-robin,
    one cut per source, ordered threat → vulnerability → pursuit → obstacle → unanswered; retimed cuts have no A1.
    Too few clean sources -> widen ranges or mark more before asking for a new shot.
-3. **Sound picks** (only licensed files: `<name>.license.txt` / Pixabay note beside it in `D:\Audio_lib`
-   (Pixabay = `D:\Audio_lib\pixalbay`); a missing sound -> audio-expert fetch from Epidemic without asking, then `index.py`):
+3. **Sound picks** (only licensed files: `<name>.license.txt` beside it in `D:\Audio_lib`
+   (never Pixabay, user 2026-11-27); a missing sound -> audio-expert fetch from Epidemic without asking, then `index.py`):
    - intro song: one tense track ≥ ~60 s with a real ending from `D:\Audio_lib\intro`; `music` cuts it itself (first
      sound at 0:00, drum / bass climax in the middle, the song's own ending into the first story shot, beat-grid
      cuts, 1 s crossfades A7 -> A8 -> A7). `climax_drive` < 0.7 -> a heavier trailer-drums track.
@@ -122,23 +122,13 @@ the full list back). The user overwrites `shots\N.mp4` -> `shots-ready --apply` 
 `$E8 check`, then `$E8 done --apply`: validates the **live** timeline (hand edits kept), renders with `YouTube 1080 HEVC`,
 never overwrites (`_v2`), returns a job ID. Poll `$E8 render-status` until VERIFIED; RUNNING is never done.
 
-`done` stops here (user 2026-11-08: render + save, no upload).
-
-## `/doc-edit push <video>` = `done` above, then SEO + upload (the command = the upload yes)
-
-**YouTube** (a time given -> `--publish-at <ISO time +07:00>`, none -> private): `$Y seo "<video>"` prints film facts + a trend digest (~4 requests, shared research cache 7 days; thin
-digest -> once more with `--query "snow leopard mountain goat"`). Write `.production/seo_draft.json`:
-`{"titles":[3 full titles],"pick":1,"hook":"2–3 sentences","summary":"2–3 sentences, no payoff","tags":[20–30],
-"hashtags":[...],"chapters":[optional]}` (story.json `"lang": "es"`: the digest says `LANGUAGE: es` -> every text in Spanish, chapters required) -> `$Y seo "<video>" --write` builds `youtube_meta.json`; fix every FLAG.
-- Titles, plain title case, no caps / emoji / colons: **Clash** `<Predator> Hunts / vs <Mother|Lone|Young> <Prey>
-  [and Her Baby] on a <Deadly Terrain> | <label>` or **Vulnerable moment** `A <Baby|Young|Lone> <Prey> <situation>…
-  Can It <concrete test>? | <label>`. Label: `Wildlife Documentary`, `Wild Animals` or the channel's name. Story
-  line ≤ ~80, whole ≤ 100 chars. True to the film, payoff hidden, searchable common names, never a competitor's
-  title. Tags: pair tags, species, then niche tags; never other channels' names or absent animals.
-- `$Y upload "<video>"` = the preview (channel from `Chann_N`); `push` = the yes to it -> record its
-  `request_hash` as `approved_request_hash` in `youtube_meta.json`, `$Y upload "<video>" --apply`. Private, AI
-  disclosure always on; `--publish-at 2026-11-03T18:00:00+07:00` only on request. An UNKNOWN result blocks retries
-  until reconciled in Studio. After upload: thumbnail + "Altered content" in Studio.
+While it renders: **SEO.md** exactly as `references/done.md` B (the same `$Y seo` commands; full-AI differences:
+facts from story.json + plan.json, the draft is `.production/seo_draft.json`, titles are written whole, the
+description carries the story's AI disclosure; story.json `"lang": "es"` -> digest `LANGUAGE: es`, every text Spanish,
+chapter names required). Full-AI title shapes, plain title case, no caps / emoji / colons: **Clash** `<Predator>
+Hunts / vs <Mother|Lone|Young> <Prey> [and Her Baby] on a <Deadly Terrain> | <label>` or **Vulnerable moment** `A
+<Baby|Young|Lone> <Prey> <situation>… Can It <concrete test>? | <label>`. Label: `Wildlife Documentary`, `Wild
+Animals` or the channel's name. Story line ≤ ~80, whole ≤ 100 chars, payoff hidden.
 
 ## Recovery (on a failure only)
 

@@ -28,7 +28,7 @@ Tài liệu này dành cho người mới. Chỉ cần làm đúng từng bướ
 | Phần | Nghĩa |
 |---|---|
 | `f_` | phim chỉ dùng **footage thật** |
-| `fa_` | footage thật + **clip AI** (AI không quá 40 %) |
+| `fa_` | footage thật + **clip AI** (AI không quá 20 %, chỉ trong 21 phút đầu) |
 | `a_` | toàn bộ do AI tạo (hướng dẫn riêng, không nằm ở đây) |
 | `africa` | vùng: `africa` (thảo nguyên, sa mạc), `amazon` (rừng), `frozen` (tuyết, băng, núi cao) |
 | `161126` | ngày làm: 16/11/26 |
@@ -215,14 +215,14 @@ Chỉ làm khi bạn **đã xem xong và hài lòng**.
 
 | Bạn muốn | Gõ |
 |---|---|
-| Chỉ render ra file mp4, chưa đăng | `/doc-edit done` (hoặc "xong video") |
-| Render + tạo tiêu đề/mô tả + đăng YouTube | `/doc-edit push` (hoặc "up youtube") |
+| Render ra file mp4 + viết SEO | `/doc-edit done` (hoặc "xong video") |
+| Chỉ viết lại SEO | `/doc-edit seo` |
 
-- `done` = chỉ render thành `Done_<tên video>.mp4` trong thư mục video.
-- `push` = `done` + chọn tiêu đề SEO + upload. Claude đưa 3 tiêu đề, bạn chọn 1, rồi mới upload.
+- `done` = render thành `Done_<tên video>.mp4` + viết `SEO.md` trong thư mục video: 3 tiêu đề (điểm vidIQ, tốt
+  nhất trước), 1 mô tả có chapter, tags (điểm vidIQ). Xong bước này là xong video.
 
 Thumbnail: gõ `/thumbnail` kèm ảnh bạn có. Kết quả nằm ở `<video>\thumb\`.
-Ảnh bạn chọn đặt tên `done.*` thì `push` sẽ upload ảnh đó.
+Ảnh bạn chọn đặt tên `done.*`.
 
 ---
 
@@ -240,8 +240,7 @@ Thumbnail: gõ `/thumbnail` kèm ảnh bạn có. Kết quả nằm ở `<video>
                            → /doc-edit after-gen-vid <video>
                            (hoặc "không generate nữa, fill THIẾU")
 5. Xem lại trong Resolve, báo chỗ cần sửa
-6. /doc-edit done      (chỉ render)
-   /doc-edit push      (render + SEO + upload YouTube)
+6. /doc-edit done      (render + SEO.md = xong video)
 ```
 
 ---

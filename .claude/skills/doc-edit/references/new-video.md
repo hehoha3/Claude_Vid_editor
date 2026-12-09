@@ -4,7 +4,7 @@ Order (user 2026-11-05): **0 preflight -> A narration (background) + B plan (for
 -> D prompts (intro + story 1 only) -> E place**. One run, no pause (user 2026-11-23): A2 + subtitles placed ->
 straight on to B, C, D, E with no status reply or "làm tiếp?" question between steps; stop only on a STOP / error
 the user must decide, or at the end (prompts out, Case 1 / 2). Progress = one short line between steps, the full
-reply at the end. The body after story 1 is filled at once by plan.py (BODY_SUB: the
+reply at the end. The body (after story 1) is filled at once by plan.py (BODY_SUB: the
 `--sub-all` + `--sub-broad` tiers, FALLBACK markers): no prompts there. Prompts come after C because the intro fit
 renumbers the groups (2026-11-05: prompts written before it had to be regenerated). **f_ films** (no AI): skip D
 and reply part 5; plan's THIẾU go to the reply, the user then calls fill-THIEU / fallback-species. **Under 20 min**:
@@ -149,7 +149,7 @@ the timeline, bad timestamp line -> it stops: report it; never `--force-clear` w
      picks of a cast animal -> `tag_source.py prepare <roots> --retag action,sex,age,outcome,phase --subject <animal>
      --sample 60` + the tag loop), `hook blueprint:` (ok for an intro > 0:30), `recent ledger` (clips of the last 6
      checked videos never fill slots before 15:00), a shot no clip is long enough for -> 2-3 parts (⧉).
-   - Body after story 1: THIẾU slots are filled by the substitute tiers on every run (FALLBACK "late substitute",
+   - Body (after story 1): THIẾU slots are filled by the substitute tiers on every run (FALLBACK "late substitute",
      cyan); `--no-body-sub` turns it off (benchmarks). Intro WEAK picks become THIẾU (`intro WEAK -> THIẾU: n`): they
      get prompts, their old pick stays first in the bins' alternatives.
    - Character WEAK slots: keep plan.py's pick, except the intro + story 1 ones: judge them by the opening's hard
@@ -166,8 +166,8 @@ bars. Read `intro music:` / `intro beat:` (cuts not on a beat = narration onsets
 `intro outro:` + the HOOK line. Two films of one day: run C film by film (the second skips the first's track).
 
 ### D. Prompts: intro + story 1 (`references/missing-prompts.md`)
-`missing.py <key>` lists the THIẾU groups of 0:00 -> story 2 (body slots are filled, never prompted; `--all` /
-`--range=A-B` on request). Claude writes `.work/doc_edit/<key>/prompts.txt` by hand (typically 20-60 prompts: no bank
+`missing.py <key>` lists the THIẾU groups of the intro + story 1 (body slots are filled, never prompted; `--range=A-B` narrows
+it). Claude writes `.work/doc_edit/<key>/prompts.txt` by hand (at most 72 prompts: no bank
 generator), `--check`, `--write` -> `<video>\missing-prompt.txt`. No THIẾU there -> skip, say so.
 
 ### E. Place (after C and D; Resolve one video at a time)

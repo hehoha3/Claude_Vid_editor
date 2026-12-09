@@ -139,8 +139,8 @@ def cmd_finish(a):
         sys.exit(f"out dir missing: {out_dir}")
     # One folder per thumbnail; the source is MOVED into it (user 2026-10-16, was a copy until then).
     # Source already in it -> reuse; a same-named file already there -> never overwrite, work on that one.
-    # Image inside a video folder D:\Chann_N_*\<video>\ -> <video>\thumb\ (user 2026-11-07); /doc-edit done
-    # uploads <video>\thumb\done.* (the user renames the approved final to "done").
+    # Image inside a video folder D:\Chann_N_*\<video>\ -> <video>\thumb\ (user 2026-11-07);
+    # <video>\thumb\done.* = the final the user approved (they rename it).
     vdir = video_dir(src)
     if vdir and vdir.name.startswith("_"):  # _pushed / _done are the user's
         sys.exit(f"not a video folder: {vdir}")
@@ -192,7 +192,9 @@ def cmd_finish(a):
     scale = round(min((lx1 - lx0) / lg["width"], (ly1 - ly0) / lg["height"]) * 90, 2)  # 90% of the box
     lw, lh = lg["width"] * scale / 100, lg["height"] * scale / 100
     c = a.curve
-    subject = [("select.subject", None)]
+    # Feathered (~2.5 % of W): a hard-edged subject mask that leaks into a flat blurred sky printed a visible patch
+    # through SHARPEN_SUBJECT / SUBJECT_POP (chann2_thumb, 2026-11-26).
+    subject = [("select.subject", None), ("select.modify.feather", {"radius": round(W * 0.025)})]
     named = lambda cid, p, name: [(cid, p), ("layer.setProps", {"name": name})]  # noqa: E731
     # Light shadow (user 2026-10-15), on the headline and the red line.
     shadow = ("layer.layerStyle.dropShadow", {"color": "#000000", "opacity": a.shadow, "distance": int(max(3, size // 30) * a.shadow / 40),
@@ -239,7 +241,7 @@ def cmd_finish(a):
         if "no selection" not in str(e):
             raise
         # select.subject found no animal (thumb_6_1, 2026-10-19) -> global grade only, no SUBJECT_POP/BG_* layers
-        res = run(src, cmds[:3] + cmds[6:] + post, psd)
+        res = run(src, cmds[:3] + cmds[3 + len(subject) + 2:] + post, psd)  # drop subject + sharpen + deselect
         warns.append("select.subject found no subject: SUBJECT_POP/BG_DARKEN/BG_DESAT skipped")
     warns = sorted({*warns, *(w for r in res for w in r.get("warnings", []))})
     tb = next((r["result"].get("bounds") for r in res if r.get("command") == "type.create"), None)

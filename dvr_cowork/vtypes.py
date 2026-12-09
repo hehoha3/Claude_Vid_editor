@@ -1,7 +1,7 @@
 """Video types, regions and story math: the one registry every script imports (user 2026-11-12).
 
-Folder name = type + region + day + n: `f_` footage (no AI), `fa_` footage+AI (AI <= 40 % of the footage time, every
-region), `a_` full-AI; e.g. `fa_africa_121126_1`. Names without a prefix (before 2026-11-12: `africa_121126_2`,
+Folder name = type + region + day + n: `f_` footage (no AI), `fa_` footage+AI (AI <= 20 % of the footage time, only
+in the intro + story 1, every region), `a_` full-AI; e.g. `fa_africa_121126_1`. Names without a prefix (before 2026-11-12: `africa_121126_2`,
 `himalaya_101126_3`) are legacy: profile.detect reads their files. Runtime 8-180 min for every type; the story count
 follows the runtime (`stories`). `python -m dvr_cowork profile stories --minutes 60` prints the options.
 """
@@ -19,7 +19,7 @@ REGIONS = ("amazon", "africa", "frozen")  # amazon = jungle (Amazon, Congo); afr
 # frozen = snow, ice, high mountains, polar (user 2026-11-12: was himalaya)
 REGION_ALIASES = {"himalaya": "frozen", "congo": "amazon", "jungle": "amazon", "savanna": "africa",
                   "savannah": "africa", "desert": "africa", "snow": "frozen", "ice": "frozen", "polar": "frozen"}
-AI_MAX = {"footage": 0.0, "footage_ai": 0.40, "full_ai": 1.0}  # share of the footage time (plan.py)
+AI_MAX = {"footage": 0.0, "footage_ai": 0.20, "full_ai": 1.0}  # share of the footage time (plan.py)
 MIN_MINUTES, MAX_MINUTES = 8, 180
 TOLERANCE_MIN = 3  # user 2026-11-12: "20p" = 17-23 min, "1h" = 57-63 min: the story decides inside it
 # Story math (user 2026-11-12): one story only up to 15 min; 2+ stories 5-12 min each, aim 8.5 (6-10 typical);
@@ -137,7 +137,7 @@ def selftest():
         raise AssertionError("lang is required")
     except ValueError:
         pass
-    assert ai_max("fa_amazon_121126_1") == 0.40 and ai_max("f_africa_121126_1") == 0 and ai_max("africa_121126_2") == 0.40
+    assert ai_max("fa_amazon_121126_1") == 0.20 and ai_max("f_africa_121126_1") == 0 and ai_max("africa_121126_2") == 0.20
     got = {m: [o["stories"] for o in stories(m)["options"]] for m in (8, 10, 12, 15, 20, 30, 60, 90)}
     assert got == {8: [1], 10: [1], 12: [1, 2], 15: [1, 2], 20: [2, 3], 30: [3, 4, 5], 60: [6, 7, 8], 90: [10, 11, 12]}, got
     s = stories(60, 7)["options"][0]["story_min"]

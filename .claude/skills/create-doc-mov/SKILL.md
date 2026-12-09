@@ -14,7 +14,7 @@ An existing source (`.production\story.json` = full-AI, `four_files.src.md` = fo
    calls), then steps 2–4 + write film by film in the order given, each film fully separate. No stop between films
    (user 2026-11-24): a film's four files PASS -> post its summary (step 7) and start the next film at once.
 1. **Type + region + minutes + narrator language** (user 2026-11-12; language 2026-11-17): type `footage` (f_, real
-   footage only) / `footage+AI` (fa_, AI <= 40 %) / `full-AI` (a_); region amazon (jungle, Congo too) / africa (desert,
+   footage only) / `footage+AI` (fa_, AI <= 20 %, intro + story 1 only) / `full-AI` (a_); region amazon (jungle, Congo too) / africa (desert,
    savanna) / frozen (snow, ice, high mountains, polar; old name himalaya); runtime 8–180 min, the user's choice;
    narrator `en` (English) or `es` (Spanish), only these two. Whatever the user's words leave open (language included:
    never assume en) -> one AskUserQuestion for it, never re-asked per phase. Any type with any region. Then `.venv/Scripts/python.exe -m
@@ -31,18 +31,19 @@ An existing source (`.production\story.json` = full-AI, `four_files.src.md` = fo
    asks or the pack has < 5 items (label it provider data; credit error -> one line, no retry). Read only the digests;
    trends steer species pairing, setting, title angle — never copy a plot, wording or footage. Note `pack_id` + the
    2–3 proof links in the film's handoff line, never the raw list.
-3. **Three options** (user 2026-11-04: 3 are enough), the strongest by trend evidence, each in a short text card
-   with 1–2 trend proofs (title, views, link; views/day only when the pack says metrics approved) and the story count it uses (`profile stories`; the recommended one unless
-   the idea needs another option), then one AskUserQuestion (free text = own idea):
-   - full-AI: 3 ideas. Card: working title · archetype · cast (protagonist / antagonist, exact counts) · dual peril ·
-     clock · chokepoint · hook · stories (n × min) with 3–4 action passages each, one line each.
-   - footage types: 3 format (1) central-question ideas. Card: the question · story names (n from `profile stories`) ·
-     Story 1 idea (species, goal, first attack, action passages). footage (f_): pick species by the library
-     (`plan.py --species <sp> --region <r>` counts real clips). 4th choice "Multi-story (Claude tự làm)": no card; if
-     picked, Claude designs every story itself (format (2)), Story 1 the most gripping, plan shown in step 4.
-4. **Changes?** After the pick, always one AskUserQuestion with the chosen option's facts in the text (cast + counts,
-   runtime, stories n × min, format / archetype): "Giữ nguyên, viết luôn" / "Đổi dàn nhân vật" / free text. This is the
-   only question left; answer applied -> write the content + four .md files, no more asks.
+3. **Three options** per film, strongest by trend evidence; short text card each + one AskUserQuestion (free text =
+   own idea). **Vietnamese for the user** (user 2026-11-26): every en/es title or question in a card, a question label
+   or an option label is followed by its Vietnamese (`El último charco (Vũng nước cuối cùng)`); card prose and
+   option descriptions are Vietnamese. Every card: 1–2 trend proofs (title, views, link; views/day only when the pack
+   says metrics approved) + stories n × min (`profile stories`, the recommended option unless the idea needs another).
+   - full-AI card: archetype · cast (protagonist / antagonist, exact counts) · dual peril · clock · chokepoint · hook ·
+     stories with 3–4 action passages each, one line each.
+   - footage types: format (1) central question. Card: the question · story names · Story 1 (species, goal, first
+     attack, action passages). f_: species by the library (`plan.py --species <sp> --region <r>` counts real clips).
+     4th choice "Multi-story (Claude tự làm)": no card; Claude designs every story (format (2)), plan shown in step 4.
+4. **Changes?** One AskUserQuestion with the pick's facts (cast + counts, runtime, stories n × min, format /
+   archetype; Vietnamese as in step 3): "Giữ nguyên, viết luôn" / "Đổi dàn nhân vật" / free text. The last question:
+   then write, no more asks.
 
 Make a **cuttable film**: every second of the runtime has a planned shot, the transcript is voiced line by line (the user
 records it), the Vietnamese runs on the same onsets, and the plan feeds doc-edit. Narration is otherwise forbidden in this

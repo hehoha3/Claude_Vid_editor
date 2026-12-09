@@ -130,7 +130,7 @@ def main(apply):
         new.SetClipColor(COLOR)
         if n:
             new.SetProperty("ZoomX", 1.15) and new.SetProperty("ZoomY", 1.15)
-        if place.a1_ok({"source": c["source"], "open_ok": open_ok}, p):  # intro + story 1 of a 1-3 h film
+        if place.a1_ok({"source": c["source"], "open_ok": open_ok}, p):  # intro + story 1 of a footage+AI film
             au = put(mp, tl, it, 2, ra, rb - ra, sin, fps)
             a1_n += bool(au and au.SetProperty("AudioVolume", place.A1_DB))
         done += 1

@@ -3,7 +3,7 @@
   "profile_id": "footage_ai",
   "profile_version": 1,
   "enabled": true,
-  "label": "footage+AI 8-180p (AI <= 40 %)",
+  "label": "footage+AI 8-180p (AI <= 20 %, intro + story 1)",
   "engine_id": "footage_long",
   "default_region": null,
   "regions": [
@@ -16,7 +16,7 @@
     "min_minutes": 8,
     "max_minutes": 180
   },
-  "note": "user 2026-11-12: AI <= 40 % of the footage time in every region (vtypes.AI_MAX); generated clips: region _check (library) or <video>/shots (one-time).",
+  "note": "AI <= 20 % of the footage time, only in the intro + story 1, every region (vtypes.AI_MAX, plan.py open_ok); generated clips: region _check (library) or <video>/shots (one-time).",
   "capabilities": {
     "footage_scan": true,
     "footage_tag": true,

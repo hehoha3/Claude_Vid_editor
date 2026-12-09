@@ -86,8 +86,8 @@ SUB_BROAD = "--sub-broad" in sys.argv  # tier 4 after --sub-all, never on its ow
 LATE_SUB = LATE_SUB or SUB_BROAD
 LATE_SUB_T = 0.0 if SUB_BROAD else LATE_SUB_T
 SUB_BROAD_MAX = 10
-# user 2026-11-05: a footage+AI film gets prompts for the intro + story 1 only; every THIẾU slot after story 1 is
-# filled at once by the --sub-all + --sub-broad tiers (FALLBACK markers), on every plan run. --no-body-sub: off.
+# intro + story 1 (open_ok, main(): 0:00 -> story 2) = AI clips + prompts (footage+AI). Every THIẾU slot
+# after it is filled at once by the --sub-all + --sub-broad tiers (FALLBACK markers), on every plan run. --no-body-sub: off.
 BODY_SUB = "--no-body-sub" not in sys.argv
 
 
@@ -152,8 +152,8 @@ OPEN15_UNTIL, OPEN15_PEN = 1800.0, 0.06
 # user 2026-11-09, always: intro + story 1 (0:00 -> STORY 2) keep the full ledger; after it a real ledger clip
 # (c["soft"], from c["soft_from"]) is allowed again, at most SOFT_MAX slots, OLD/OPEN15_PEN kept; AI keeps every ban
 SOFT_MAX = 2
-AI_MAX = VT_AI_MAX["footage_ai"]  # user 2026-11-12: AI <= 40 % of the footage time in every region (no Amazon
-# exception); once spent, real footage only (match()). The film's own cap = its type (vtypes.ai_max: f_ 0, fa_ 0.40).
+AI_MAX = VT_AI_MAX["footage_ai"]  # AI <= 20 % of the footage time, every region, intro + story 1 only; once spent, real
+# footage only (match()). The film's own cap = its type (vtypes.ai_max: f_ 0, fa_ 0.20).
 AI_VIDEOS_MAX = ledger.AI_VIDEOS_MAX  # an AI clip on this many videos (every channel) is never planned again
 # bin "7. Open" (user 2026-10-26): AI clips the user made for the opening -> intro + story 1, any src, first pick
 # (2026-11-05: not the ones place.py filed there itself, open_placed.txt),
@@ -1043,7 +1043,7 @@ def mark_generated(clips, video):
     n = 0
     for c in clips:
         if c["id"] in names:
-            c["gen"] = [t for t in [at.get(Path(names[c["id"]]).stem)] if t is not None]
+            gen_of(c, at.get(Path(names[c["id"]]).stem) or [])
             n += 1
     return f"generated: {n}/{len(names)} usable"
 
@@ -1066,20 +1066,35 @@ def shots_clips(video):
         except Exception as e:  # still copying / broken: listed, the rest goes on
             bad.append(f"{f.name} ({str(e)[:60]})")
             continue
-        out.append({"abs": str(f), "id": f"shots/{f.name}", "source": "ai", "duration": dur, "once": True,
-                    "gen": [at[f.stem]], "fps": TL_FPS, "tags": {"caption": f"one-time generated clip {f.stem}"}})
+        out.append(gen_of({"abs": str(f), "id": f"shots/{f.name}", "source": "ai", "duration": dur, "once": True,
+                           "fps": TL_FPS, "tags": {"caption": f"one-time generated clip {f.stem}"}}, at[f.stem]))
     return out, (f"shots/: {len(out)} one-time clips" + (f"; not a prompt of this video: {', '.join(stray[:6])}" if stray else "")
                  + (f"; unreadable: {', '.join(bad[:4])}" if bad else ""))
 
 
 def prompt_times(video):
-    """{shot_id: timeline seconds of its tc_in} of <video>\\missing-prompt.txt (or an older video's .csv)."""
+    """{shot_id: [(timeline s of a slot, src_in or None = centred)]} of <video>\\missing-prompt.txt (or an older
+    video's .csv); None = no slot. One clip cut into several slots (user 2026-11-28, missing.py bundle): slot j starts
+    0.5 s (the clip's handle) + the slots before it into the clip."""
     from dvr_cowork.prompt_rules import prompt_rows
+
+    def sec(x):
+        m, _, s = (x or "").rpartition(":")
+        return int(m or 0) * 60 + float(s)
     at = {}
     for r in prompt_rows(video):
-        m, _, s = (r.get("tc_in") or "").rpartition(":")
-        at[r["shot_id"]] = (int(m or 0) * 60 + float(s)) if s else None
+        rs = [(sec(a), sec(b)) for a, b in r.get("slots") or []] or ([(sec(r["tc_in"]), None)] if r.get("tc_in") else [])
+        at[r["shot_id"]] = [(a, None if len(rs) == 1 else round(0.5 + sum(y - x for x, y in rs[:j]), 2))
+                            for j, (a, _) in enumerate(rs)] or None
     return at
+
+
+def gen_of(c, times):
+    """Set the clip's gen (slot starts) and gen_in ({start: src_in} of a clip cut into several slots)."""
+    c["gen"] = [t for t, _ in times]
+    if any(i is not None for _, i in times):
+        c["gen_in"] = dict(times)
+    return c
 
 
 def generated_used(slots, clips):
@@ -1097,12 +1112,13 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
     once = [c for c in clips if c.get("once")]  # <video>\shots: only the pre-pass below, on their own slot
     clips = [c for c in clips if not c.get("once")]
     uses, prev_size, cur = {}, None, [look]  # clip path -> [(timeline start, src_in, src_out)]
-    # AI budget (AI_MAX of the footage time), spent in timeline order: the intro + story 1 (prompts, "7. Open") first
+    # AI budget (AI_MAX of the footage time), spent in timeline order, intro + story 1 only (open_ok; no key = tests)
     total = sum(s["dur"] for s in slots if s["src"] != "GFX" and s["filter"].get("pin") != ["none"])
     ai = [0.0]
 
     def ai_ok(c, s):
-        return c["source"] != "ai" or "pin" in s["filter"] or ai[0] + s["dur"] <= (AI_MAX if ai_max is None else ai_max) * total + 0.01
+        return c["source"] != "ai" or "pin" in s["filter"] or s.get("open_ok", True) and \
+            ai[0] + s["dur"] <= (AI_MAX if ai_max is None else ai_max) * total + 0.01
     last = {}  # line + screen direction of the shot just taken
     for c in clips:  # start -1e9: another timeline, so the REUSE_GAP check never applies to these
         if u := (taken or {}).get(c["abs"].lower()):
@@ -1186,8 +1202,10 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
     for c in once + clips:  # shots/ clips first: made for this film only
         for t in c.get("gen", ()):
             s = min(body if c.get("once") else free, key=lambda x: abs(x["start"] - t), default=None)
-            if s and not s.get("gen") and abs(s["start"] - t) < 0.5 and c["duration"] >= s["dur"] - GEN_SHORT:
-                take(s, c, max(0.0, round((c["duration"] - s["dur"]) / 2, 2)),
+            cin = c.get("gen_in", {}).get(t)  # its own part of a clip cut into several slots; None = centred
+            if s and not s.get("gen") and abs(s["start"] - t) < 0.5 and c["duration"] >= (cin or 0) + s["dur"] - GEN_SHORT \
+                    and (c["source"] != "ai" or s.get("open_ok", True)):
+                take(s, c, max(0.0, round((c["duration"] - s["dur"]) / 2, 2)) if cin is None else cin,
                      status="WEAK" if c.get("hold") else "OK", fit=1.0, top3=[],  # take() sets gen
                      alts=[[c["abs"], c["source"]]])
     out, run = [], None  # run: (chain, clip, next src_in, status, fit) after a part of a '12x4 same' chain
@@ -1356,6 +1374,27 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
                         break
                 if done:
                     break
+        # user 2026-11-29: after-gen-vid / fill-THIEU leave NO black slot: a slot still THIẾU takes the least-used clip
+        # of the nearest tier; reuse caps and light dropped, only no= / biome (hard) and the AI cap hold. jobs: D last resort
+        for s in slots if SUB_BROAD else ():
+            if s["status"] != "THIEU" or s["src"] == "GFX":
+                continue
+            want = set(s["filter"].get("sp", [])) - {"none"}
+            folders = {kin(c) for c in clips if want & set(c["tags"].get("species", []))} - NEUTRAL - {"_check", ""}
+            tiers = [lambda c: want & set(c["tags"].get("species", [])), lambda c: kin(c) in folders, lambda c: kin(c) in NEUTRAL - {"landscape"}, lambda c: kin(c) == "landscape"]
+            best = None
+            for c in clips:
+                k = next((i for i, t in enumerate(tiers) if t(c)), None)
+                a, b = usable(c)
+                if k is None or c.get("once") or b - a < s["dur"] or not ai_ok(c, s) \
+                        or hard(c, {"no": s["filter"].get("no", [])}, own=False)[0]:
+                    continue
+                u = uses.get(c["abs"], ())
+                if best is None or (k, len(u)) < best[0]:
+                    w = window(c, s, u, 0.0, 10 ** 6)
+                    best = ((k, len(u)), c, a if w is None else w)
+            if best:
+                take(s, best[1], best[2], status="FALLBACK", fit=0.0, why="last resort", tier="last resort")
 
 # ------------------------------------------------------------------ intro highlights (user 2026-10-22, africa_1)
 HL_ACT = {"run", "fight", "attack", "hunt", "jump", "chase", "charge"}  # what a teaser shows: chases and fights
@@ -1919,7 +1958,7 @@ def main(folder, sem=True):
     cues, vo, vmsg = narration(folder)
     video = folder.parent
     from dvr_cowork.videokey import channel_of as _chan
-    os.environ["DVR_AUDIO_CHANNEL"] = _chan(video) or ""  # scan_source.audio_blocked: Epidemic audio only on Chann_2 / 3
+    os.environ["DVR_AUDIO_CHANNEL"] = _chan(video) or ""  # scan_source.audio_blocked: Epidemic audio only on Chann_2 / 4
     work = ROOT / ".work" / "doc_edit" / video_key(video)
     spec = Path(SPEC) if SPEC else work / "spec.txt"
     assert spec.exists(), f"write {spec} first"
@@ -1935,7 +1974,7 @@ def main(folder, sem=True):
     slots = build([c.t for c in cues], end, blocks, intro)
     story_rules(slots, meta)
     clips = load_clips(region)
-    ai_max = type_ai_max(video)  # f_ 0 (real footage only), fa_ / legacy 0.40 (user 2026-11-12)
+    ai_max = type_ai_max(video)  # f_ 0 (real footage only), fa_ / legacy 0.20
     if (named := parse_name(video)) and named["region"] != region:
         raise SystemExit(f"spec # REGION {region} but the folder {video.name} says {named['region']}")
     if not ai_max:
@@ -2158,6 +2197,11 @@ def selftest():
     os2 = [{"slot": k, "dur": 3, "src": "any", "filter": {"sp": ["none"]}, "start": t} for k, t in ((1, 20.0), (2, 40.0))]
     match(os2, [one])
     assert os2[0]["path"] == "shots/c1v1_3.mp4" and os2[0].get("gen") and os2[1].get("path") != one["abs"], os2
+    # one clip cut into two slots (user 2026-11-28): each slot its own part, in order
+    two = gen_of(dict(one, gen=None, duration=7.0), [(20.0, 0.5), (40.0, 3.5)])
+    os3 = [{"slot": k, "dur": 3, "src": "any", "filter": {"sp": ["none"]}, "start": t} for k, t in ((1, 20.0), (2, 40.0))]
+    match(os3, [two])
+    assert [(s.get("path"), s.get("src_in")) for s in os3] == [(one["abs"], 0.5), (one["abs"], 3.5)], os3
     # --sub-broad (fill-THIEU, after-gen-vid): a pin=none slot without a usable generated clip is filled too
     global SUB_BROAD
     keep, SUB_BROAD = SUB_BROAD, True
@@ -2165,6 +2209,11 @@ def selftest():
         pn = [{"slot": 1, "dur": 3, "src": "any", "filter": {"sp": ["tapir"], "pin": ["none"]}, "start": 10.0}]
         match(pn, [mk("t_walk", "real", species=["tapir"], action=["walk"])])
         assert pn[0]["status"] == "FALLBACK" and pn[0]["path"] == "t_walk", pn
+        # no black slot (user 2026-11-29): reuse cap reached -> the clip comes back anyway as last resort
+        lr = [{"slot": k, "dur": 3, "src": "any", "filter": {"sp": ["tapir"], "pin": ["none"]}, "start": 10.0 + k}
+              for k in range(1, 13)]
+        match(lr, [mk("t_walk", "real", species=["tapir"], action=["walk"])])
+        assert all(s["status"] == "FALLBACK" for s in lr) and lr[-1]["why"] == "last resort", lr
     finally:
         SUB_BROAD = keep
     pn = [{"slot": 1, "dur": 3, "src": "any", "filter": {"sp": ["tapir"], "pin": ["none"]}, "start": 10.0}]
@@ -2400,7 +2449,7 @@ def selftest():
     nj = [{"slot": 1, "dur": 3, "src": "any", "filter": {"sp": ["capybara"], "no": ["jaguar"]}, "start": 0.0}]
     match(nj, mixed)
     assert nj[0]["status"] == "THIEU"
-    # 2026-11-05: body THIẾU (after story 1, open_ok False) always takes the substitute tiers; intro + story 1 stay
+    # body THIẾU (after story 1, open_ok False) always takes the substitute tiers; intro + story 1 stay
     # THIẾU for prompts; slots without open_ok (benchmarks, old tests) keep the flag-only behaviour
     assert subbed({"open_ok": False, "start": 10.0}) and subbed({"open_ok": False, "start": 10.0}, True)
     assert not subbed({"open_ok": True, "start": 10.0}, True) and not subbed({"start": 10.0}, True)
@@ -2465,17 +2514,19 @@ def selftest():
     assert o[0]["path"] == "ai_best"  # real footage only weak -> AI (budget off in these tests)
     g = globals()
     g["AI_MAX"] = VT_AI_MAX["footage_ai"]
-    assert type_ai_max("f_africa_121126_1") == 0 and type_ai_max("amazon_101126_1") == g["AI_MAX"] == 0.40
+    assert type_ai_max("f_africa_121126_1") == 0 and type_ai_max("amazon_101126_1") == g["AI_MAX"] == 0.20
     o = one(); match(o, [ra[0], ra[2]])
-    assert o[0].get("source") != "ai", o[0]  # 3 s > 40 % of a 3 s film: the AI budget refuses it
+    assert o[0].get("source") != "ai", o[0]  # 3 s > 20 % of a 3 s film: the AI budget refuses it
     o = one(); match(o, [ra[0], ra[2]], ai_max=0)  # f_ footage film: no AI at all
     assert o[0].get("source") != "ai", o[0]
-    # AI budget (user 2026-11-12): 3 x 2 s, cap 40 % = 2.4 s -> the first slot AI, the others real
-    o = [dict(one()[0], slot=k, dur=2, start=t) for k, t in enumerate((0.0, 100.0, 200.0), 1)]
+    # AI budget: 5 x 2 s, cap 20 % = 2 s -> the first slot AI, the others real
+    o = [dict(one()[0], slot=k, dur=2, start=t) for k, t in enumerate((0.0, 100.0, 200.0, 300.0, 400.0), 1)]
     match(o, [ra[0], ra[2]])
     assert [x.get("source") for x in o][:1] == ["ai"] and "ai" not in [x.get("source") for x in o[1:]], o
-    assert abs(ai_share(o) - 1 / 3) < 0.01
+    assert abs(ai_share(o) - 1 / 5) < 0.01
     g["AI_MAX"] = 1.0
+    o = [dict(one()[0], open_ok=False)]; match(o, [ra[0], ra[2]])  # after story 1: no AI, budget or not
+    assert o[0].get("source") != "ai", o[0]
     # opening ledger (user 2026-11-06): a clip of the last 9 openings, never before 30:00, penalised after
     assert window(dict(pc, open15=True), dict(ps, start=OPEN15_UNTIL - 1), ()) is None
     assert window(dict(pc, open15=True), dict(ps, start=OPEN15_UNTIL), ()) is not None

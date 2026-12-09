@@ -5,7 +5,7 @@
 # This engine's own ceiling per Google quota bucket and Pacific-time day (Google resets at 00:00 PT).
 # Google defaults (2026): search.list = own bucket, 100 requests/day, 1 unit each; videos / channels / playlistItems
 # .list = the shared 10,000 units/day bucket, 1 unit each. A stop is a stop: never switch to another key or project.
-search_requests_per_day = 60
+search_requests_per_day = 90
 standard_requests_per_day = 500
 
 [cache]
@@ -33,15 +33,38 @@ exclude_channels = []
 # Presets: queries in the words creators title the niche. min_minutes = long-form market (legacy `top` keeps 20).
 # exclude = title regex for search drift. watchlist = competitor channels whose new uploads join the candidates.
 [presets.africa-wildlife]
-queries = ["african savannah predators documentary", "lion survival africa wildlife documentary",
-           "africa predators vs prey full episode", "brutal africa nature documentary"]
+queries = [
+  # savanna
+  "african savannah predators documentary", "lion pride territory wildlife documentary",
+  "leopard cheetah hunting africa documentary", "hyena wild dog pack hunting documentary",
+  "elephant rhino buffalo vs lions documentary",
+  # sa mạc
+  "namib desert wildlife documentary", "kalahari desert animals survival documentary",
+  "sahara desert wildlife documentary",
+  # sông, mùa khô, di cư
+  "crocodile hippo african river documentary", "serengeti great migration river crossing documentary",
+  "africa drought waterhole animals documentary",
+  # tiếng Tây Ban Nha
+  "sabana africana depredadores documental",
+]
 min_minutes = 30
 exclude = '(?i)\b(safari tour|travel vlog|hotel|lodge review|reaction)\b'
 watchlist = "africa"
 
 [presets.amazon-wildlife]
-queries = ["amazon jungle predators documentary", "congo jungle wildlife documentary",
-           "rainforest predators nature documentary", "brutal jungle survival animals documentary"]
+queries = [
+  # Amazon
+  "amazon jungle predators documentary", "jaguar hunting caiman wildlife documentary",
+  "anaconda amazon river wildlife documentary", "harpy eagle monkey rainforest documentary",
+  "amazon river piranha otter wildlife documentary", "poison frog snake rainforest documentary",
+  # Congo
+  "congo rainforest wildlife documentary", "gorilla chimpanzee jungle documentary",
+  "forest elephant leopard congo documentary",
+  # đầm lầy, mùa lũ
+  "pantanal wetland jaguar documentary", "flooded forest animals documentary",
+  # tiếng Tây Ban Nha
+  "selva amazónica depredadores documental",
+]
 min_minutes = 30
 exclude = '(?i)\b(prime|aws|alexa|kindle|shopping|haul|unboxing|delivery|warehouse|fba|seller|stock)\b'
 watchlist = "amazon"
@@ -53,15 +76,258 @@ exclude = '(?i)\b(aquarium tour|fishing|cruise)\b'
 watchlist = "ocean"
 
 [presets.frozen-wildlife]
-queries = ["snow leopard ibex", "wolf pack mountain goat", "eagle mountain goat cliff", "wolves hunting sheep mountain"]
+queries = [
+  # Bắc Cực
+  "polar bear hunting seal documentary", "arctic wolf musk ox wildlife documentary",
+  "arctic fox snowy owl tundra documentary",
+  # Nam Cực, biển băng
+  "leopard seal penguin documentary", "emperor penguin antarctica survival documentary",
+  "orca hunting seal sea ice documentary",
+  # núi cao
+  "snow leopard ibex", "wolf pack mountain goat", "eagle mountain goat cliff",
+  # rừng tuyết, mùa đông
+  "lynx wolverine winter wildlife documentary", "wolves bison deep snow documentary",
+  # tiếng Tây Ban Nha
+  "vida salvaje ártico documental",
+]
 min_minutes = 4
 exclude = ''
 watchlist = "frozen"
 
 # Watchlists: competitor channels by "UC..." id (stable) or "@handle" (resolved once, 1 unit; ids win when a handle
 # changes). Up to ~20 per list keeps a scan at ~20 playlistItems + a few videos.list requests.
+# input/list_UC.md (user's grouping, 2026-11-28) wins; the rest sorted 2026-11-28 by each channel's last-90-day uploads (title keywords): one region >= 70 % -> that list, else
+# aggregate (several regions; broadcasters too). aggregate is not tied to a preset: use competitors / outliers.
 [watchlists]
-africa = []
-amazon = []
-ocean = []
-frozen = []
+africa = [
+  "UC4aWW13XewnB_izQ-mTAO2w",  # Maasai Sightings
+  "UCpw_I21AoF3N6Dqm3LLY9bw",  # Nature's Tether
+  "UC7R28A21ABhLnvY9bRed8MQ",  # Nature's Moments
+  "UCgPYOLbcgxSBCAmlaihQyMg",  # Rob The Ranger Wildlife Videos
+  "UC8JuAV7LjsuC6PAIATd2OOQ",  # Wild Survive - Español
+  "UC9n5y1Nj5a7rpngOstPBXKA",  # Expedición Salvaje
+  "UCxVxTku9XaEJ53ZdCOmyc7g",  # Wild Expeditions
+  "UCX0leUqT6Zm3-u5wOblTrnA",  # Track - Animales Salvajes
+  "UCwm2tuDiDGGuULDIx18hEWQ",  # WildVerse
+  "UCMrvKDTb2p7wH5gafbDiWWg",  # Hostile Planet
+  "UCO-K4Bggr246g8Yudin0_7Q",  # Claw Wildlife
+  "UCJduEGukjOXzTW4jfkQ-ihw",  # Relaxing Nature In 4K
+  "UC06KL-Br-0EJNgbhvCHh2EQ",  # WILD Nature - Free Documentary
+  "UCePikKtZ2ou3bXC1KM_IZng",  # Best of Wild Sightings
+  "UCFEh_g-IAvGHUniM8Vc3OUQ",  # 4K Nature Discover
+  "UC8UsFJbMqqIGK5eMxOs6kRQ",  # Apex Predators
+  "UCoBwTaPB8VSTrU3snsCFtog",  # Wildlife Odyssey 360
+  "UCRTtPjNDfdP2hbZi1WCCfmw",  # Arquivos Animais Selvagens
+  "UCIJWRYnSoOjNx5GfKdIO0Ag",  # Vương Quốc Hoang Dã TV
+  "UCjHOiiAD668IwQghLvmpmag",  # NDC – Nature Documentary Channel
+  "UCukjFBm8ioGvtZqMplCZaAw",  # Safari World
+  "UC6BT6VCPpbgnjCx80e77Osw",  # Echo of the Wild TV
+  "UCfV7X2IeZZ9fQZxgdxHnHbw",  # Iron Wilderness
+  "UCmFtUKkLYXs6VU9_SE7X3QQ",  # África Salvaje Secreta
+  "UCqIWoXEnMcZPJ99zmyuaDBA",  # Wild Realm TH
+  "UCc-vuLsPcbopVxaDsRhVJSQ",  # WildAnimals4K
+  "UC4NswWvLtHZhbeUE0g5tzbA",  # PREDATOR'S PRICE - Wildlife Documentary
+  "UCLyh8hfw76qA6WJa85UEAGg",  # Tethered Wilds
+  "UCxN4S2K-g9xAUraljEgm4rw",  # Edge of Instinct
+  "UCyQ2EILRqKTGOS9dcB6mcbA",  # Reino Animal Feroz (ES)
+  "UCcOARimfeIjQctqONfnBXIw",  # Wild hours
+  "UC6D6ZPkv9lHRCXSX8n5COpw",  # 4K Sightings
+  "UCBnHTsZeN6w5GcMB0UrUdvQ",  # SylvaDocs
+]
+amazon = [
+  "UC5z05yUW-qUHqCdOg_MqRlw",  # Discover Animal Documentary
+  "UC5-5v_engRk4GzJp6RL_FUQ",  # Reino Animal
+  "UC2QS2aYoFfv5FKreU79Ajnw",  # WildBorn Stories
+  "UCttAScirqFKtPsiRUdvUPtg",  # Natural Wildlife
+  "UCA6NC3rN3MINQ0vlaP0on3Q",  # Feral Dossier
+  "UC2XuksTnKlY3oKy2ENG4s8Q",  # Feral Clash
+  "UC-n9SKE1ik-b2FEKNyxi3qg",  # IntoTheGreen
+]
+ocean = [
+  "UCy6-V0dTuvNB_uFXpE5K5uQ",  # BeyondTheBlue
+  "UCAx7yvxYSzklMFbzAeriHaQ",  # LetsGoSwimmin'
+  "UCG5_BraUMNcluZPZ__oOeKg",  # Natural World Facts
+  "UC3BTP2FmssM9YAt2QIe6u4A",  # The Unseen Earth
+  "UCiK9ODIN1_AEte6eV7m7jZA",  # Underwater Earth 4K
+  "UCFH-Qa1s6rQRTrQjFg8N84Q",  # BlueWorldTV
+  "UCnQk9s7r2dNLNM2oS8LrtcQ",  # OCEANOLIKE
+  "UCZ30PyBGwK2xQ1X8bNZWBXA",  # Wildlife Wonders 4K
+  "UCFZ_h_YPm3lRy_Eg4mxqMfA",  # The Ocean Planet
+  "UCoj0xsY72Qo1dnJVY6ngIZw",  # OCEANIX Documentary
+  "UCUs3qLbu0wJmPdlOjsNYyXg",  # MISTERIOS DEL OCÉANO
+  "UCoxYTKLswCvgnO3_ErVskOA",  # Ocean Odyssey
+  "UCAk3hjqL5VBZoftcUq_oCNg",  # Reef Fish 4K
+  "UCh_975Ocjp37KbNTFKlUjzQ",  # Top Unreal Travel
+  "UCtJ6zyjGNN-5xSO8xwcTBGA",  # See It First
+  "UCriTcmpmaLmscOBQ88uOYsA",  # Free Documentary - Ocean
+  "UCzret_M-d9ymcSLc-AHJYgg",  # Marine Planet
+  "UCOxwdXg68EXOyfSodSWKk8w",  # Planet Odyssey 4K
+  "UCeR-3EgcthqGwQcR9VjRfow",  # Deep Life Science
+  "UCxo-aW1KnW7OBIkCYmEmq9g",  # Ocean Thesis
+  "UCya3aDY5r0itwXHulE4Kidg",  # Hidden Ocean Depths
+  "UCav-AFgKtLaytuOg0ORmw9A",  # Ocean Discovery 4K
+  "UCyB0bYbp8Vj6rufSjWIzO7w",  # Wild Journeys
+  "UCgPJGXthbfzpRYr308dwV-Q",  # Ocean documentary
+  "UCy_vRoB6W2MN1dS_vsillmw",  # Top Unseen Ocean
+  "UCV3UxaJo9OCWqhBpCnjHvhQ",  # Ocean Arcana
+  "UCST8uS5jYgu9Fq2JmETjg1Q",  # Ocean Planet
+  "UC1Dbj0xxQqrofszpjyOdgVQ",  # Santuário Marinho Documentários
+  "UCciqKrB28bVYe4gjJzlAQNw",  # What Lies Beyond
+  "UC8bf5O7HHyA5JJchk9fQabA",  # Wildography
+  "UCiO3ekyb-DF4Fiy2AviYB6w",  # Unreal Abyss Planet
+]
+frozen = [
+  "UCUJbsgWTQN_sp7i01Zdoo-A",  # Frozen Realms 4K
+  "UCjZKzC0y0tn5w6sWwxwzd5w",  # Frozen Silence
+  "UCLH3JdT_9Q-DP2uMUKqm6AQ",  # NH= Nature's a Heart
+  "UC9DutYDxJMQPvkSRWb3DEaA",  # Frontier Nature
+  "UCM2VgW71w2FdAjwBcnFQyGg",  # WildBrink
+  "UCn-AmOULhC6PGlYdtnbGzng",  # Wild Instinct Stories LPH
+  "UCW-5UbneBgkzSSDhNtMtDLQ",  # Peak Predator
+  "UCoV_hoqjZ7Gmc9uCrAzlsEA",  # WILDEN THRONE
+  "UCFcWUb3lvRxVwx1BmhiwBOQ",  # WNP - Wildlife Documentaries
+  "UC-PzizsHBr9nolTOPXt0zrw",  # Wild Echo
+]
+aggregate = [
+  "UCwmZiChSryoWQCZMIQezgTg",  # BBC Earth
+  "UC86Ctbl0_bdGybPL1y51HEQ",  # BuzzBible Español
+  "UCyfZleh4w7buTzi0WfY8WqA",  # Latest Sightings
+  "UCDPk9MG2RexnOMGTD-YnSnA",  # Nat Geo Animals
+  "UC_w9Ovpvegz4KxUKgR9cjMw",  # Wild Docs
+  "UCCTbP1lddK5jaesyEvTRbRQ",  # Animal Nature Matrix
+  "UCWBtLCE-BnzZx3DneqDiXWQ",  # Astrum Earth
+  "UCRrVZpz-nm9ddUevwD03JfQ",  # Reino Vida Salvaje
+  "UCJqWj6DtSJ8WBqEUjcxG5Uw",  # Primal Buzz
+  "UCq1GKsHrJu8hdDmefifPGxQ",  # Savage Nature
+  "UCQtW2oz8ec8pHjjxawujNjg",  # Free Documentary - Nature
+  "UCTC4t6UwEV2itXDPpPOeYhQ",  # BBTV NEW
+  "UCOpJC_RpFol80d5onufkEDw",  # Ecos Salvajes
+  "UCjlH04S3XFHquNh6emA7MgA",  # Wildlife Ethology
+  "UCZydGyRSqyflVj8L4x15aEg",  # Wild Us
+  "UCvaWDX2cA7fyCSz0adzTN4Q",  # Vida Animal TV
+  "UCj1s1bEnFNapxg-QrRLLJng",  # Vida Animal — Animales Salvajes
+  "UCxCoy51SzKKmqRU6B1nNBug",  # POW – Thế Giới Động Vật
+  "UCkaBZYQF_F-1pwiK9WGoTfQ",  # Raw Animals Footage
+  "UCVJMRZwfrwVr9mrrqC8g80Q",  # GLOBdocs - Spanish
+  "UCfVQZkugmdp4jLkZ8PB1Ocg",  # CTTV Video
+  "UCMlsVAehkoVbjhTRgqFtnKg",  # Ecos Selvagens
+  "UCWvKs5tAqY8OTzH1r_Sp19A",  # NATUREZA VIDA - Documentários de animais
+  "UCJjUlbs-ZEo4draiZzz66sQ",  # WILD NATURE - Nature animal documentary
+  "UCRxL0nf9H3ZL-CeI8wGmPHQ",  # Discover Wildlife
+  "UC11YUu6ZsvfGswvH-0IwF2A",  # NATUREZA VIDA - Español
+  "UCyEr1_3pP7tkD-XNddOnN0w",  # GeoDocs
+  "UCkf4ZhyckqAgr_bf-PPS7jA",  # Wild Animals - Animal Documentary
+  "UCFS85w_tbZ5rG9LP6dEWmfA",  # Falcão Selvagem — Natureza Selvagem
+  "UC_g32e3JeECjEuRbk-loywg",  # Free High-Quality Documentaries
+  "UCivQRKaMs8zvgDjXBh4MTKg",  # LOCTU OFFICIAL
+  "UCdmbkA7QFtvzN5rgErI-weg",  # BSTV Official
+  "UCDicI-VvgX1eLmqu9FjjVAA",  # WildlifeBattle 360
+  "UCUXu6D1mFcbwYSYG0yD7V5w",  # Wildlife Survival
+  "UCwEQY0tSfFVq1Nf57iPFuIA",  # Animal zone wildlife
+  "UCPW7IlOd6y1QHZa4ShrQAzw",  # Wild Nature
+  "UC40eV2IYsrWwcoodz0SIS-g",  # Wild Historias
+  "UCuRFcS830VPUZDmvXDqDTew",  # Inside The WILD
+  "UCN3cPkfU_rHibcakOTKFopQ",  # Get.nature
+  "UC0g0WbvanQND4dC1JDaW1_w",  # Wild Horizons
+  "UCcyOI2xMEfK940Tgwzb2VHg",  # Travpedia
+  "UCZyoWtvKkhTEtvx6STBzECg",  # Amazing Wild Animals
+  "UC-7G7n1E9Zbz1LCtLMc2Oww",  # survival wilderness
+  "UCSWb8vUqsUFdf5ZVGsdGWmw",  # Wild Zone Us
+  "UCLx7cAwE-nguBcGKN8fVk2g",  # Wildlife TV
+  "UCbXt1uKrRJMVwwCCvc-xhsw",  # Vida Selvagem Brasil
+  "UCwuGPqvDW3EvvK8AMsIpfMQ",  # Boring Planet
+  "UCEh7H2JX5RontOTqAB0Lu9Q",  # DEEP OCEAN SECRETS PT
+  "UCwN2g9jeFo1vG21kOZogU1Q",  # Animal Extinction
+  "UCQR4RIT6IUW2Sf8x0poqRRw",  # WILD HAWK
+  "UCsxzl8NG24dXWqNJ8KiXq3A",  # Wild Kingdoom
+  "UCJduYcvI_c4dqmUiakoA6kA",  # TOP WHY ?
+  "UCPgH5Gjm1e7zTKvZPV2W5eg",  # Festival Odyssey
+  "UCsrYLk95nInxgWnG8fb3MyQ",  # RAINFOREST REALM
+  "UC-DJLlK-gUMsmF_yQ8loLpA",  # THẾ GIỚI ĐỘNG VẬT
+  "UCw91vzYYcldtGnsoG1o2mZA",  # Animal Maverick
+  "UCE4xDpyKl5EDNu2aO3J5q6w",  # All Out Wildlife
+  "UCSw8oziN_FHfm7l9ZjUsrdA",  # Hành Trình Hoang Dã
+  "UCZkAC7NHYrZUY7SjDIzhXLQ",  # Wild Nature - Español
+  "UC7O8Gy_qEh5V0Jamkfuv42A",  # Ton 98 Discovery
+  "UCCRqBshZoAppyTcqJRsX2IQ",  # Aventura Selvagem
+  "UCiio5rueeMuvn5pHUPLYSQw",  # Nhật Ký Hoang Dã
+  "UC0A_oDMGUzfbepVuBIZ-05g",  # Wild Epochs
+  "UCbdLBHtCp-Vz08uM2dAxUSw",  # Gấu Channel
+  "UCLjdRaF4fQymC-Ujbm3S2Og",  # Unseen Ocean Depths
+  "UCdEumkv4N3PYHxH7jn9D8rQ",  # Corazón Salvaje
+  "UCkq5m34pWsYCeDFI-O3M5yA",  # Life Beyond Seen
+  "UCvFkZTrmpU7IYQmjkyTjzlw",  # Earth Origins
+  "UCOWjWV_8kfD1lP9GsnAXyXQ",  # WILD EDGE USA
+  "UCI-2psvFPDAbp_wnoVmaCYg",  # Wild Roar Channel
+  "UCfzTk7ebcRCeo-4stV3IWlA",  # Wild Roar Us
+  "UCY6H7NoVV38GDg886LmW4NQ",  # Ocean Mysteries Lab
+  "UCvBWYzvw_RqkkK3AJzNjwEg",  # Survival Instinct Stories
+  "UCrx_MB3QK62u2G6pQQNqvvw",  # Instinct & Fang
+  "UCi09RFXyu_ZcFR-7lYJPNlQ",  # Wild Extreme TV
+  "UCG45PXZGPRdIP08XTYZ2K9Q",  # WLC - Vũ Trụ Hoang Dã
+  "UCxoajvDC4mIqQzbPb7IilPg",  # Notas Nómadas
+  "UCjXp3qTik10xxISizDf3XHw",  # Untamed Atlas
+  "UCORmhg0n3RSmyq-yzeuLrHw",  # Nature Beyond
+  "UCKrMAT7-HXPijVsI08B3BQQ",  # Into the Wild Films
+  "UCNJZaKuQUj-5d3G_-OBJz5Q",  # Wild Life Moment
+  "UCSmi9AQVgpfy-iP8omwd7vA",  # Ultimate Nature Documentaries
+  "UCwQgJOL5ok_Z8A4ZDF71Y-w",  # Captured Wild Moments
+  "UCdHdChFVrECyb_2JFnmh-Pg",  # Os Segredos Da Natureza
+  "UCmzkwihfGCDEVZN-RQBIhtA",  # Wild Wings Survival
+  "UCFypmHhna52OTXIXJTa9A-Q",  # NHN Official
+  "UC0E_MVmugUyMjtm76cfYs2A",  # Wild Nature Science ES
+  "UCQ8MfVQKRYp-PMKjm8znqKA",  # Wild Nature Science Magyar
+  "UCdA0-8d8wdwkiGEqHjF7kiQ",  # Ocean Discovery World
+  "UCmSszQD_TCSeuCqpJpp3f2Q",  # Unseen Planet DC
+  "UCQyeC7slVM4eEoC2lV_dOyQ",  # Cielos y Selvas
+  "UCKYWtJRJ75I2C7U9JqjFxyg",  # Animal Hunter
+  "UCg1-N_lAAt5JjH6HiryT4XQ",  # Unreal Planet Earth
+  "UCxCeyOZR3lJjWLA2iMC8Lbg",  # Epic Atlas World
+  "UCmNFM5D95TTBL5x8cuRt89w",  # Top Rarezas
+  "UCLGK3AULh7C4ruiKYYL0aDw",  # Into The Planet
+  "UCjXATa4A3cWqlNS0Zu7j8Xw",  # NHẬT KÝ TGĐV
+  "UCJEcbnDTf3A9Tyziecy0eEw",  # Amazing Wild Ecosystems
+  "UCEWNbAlZArg6U3LfUWnnPaw",  # Unreal Planet Earth ES
+  "UC6PKOju_xOQpzB9eFsFUwcw",  # Epic Unreal Planet
+  "UC52I11a-7Ab3fgRDDs9C4Mg",  # OceanDocs
+  "UCbmMDHTVmGFMdmDTVHI0TIQ",  # Fieraverso
+  "UCUe0Ud3VHBQgpmRuXfd8uwQ",  # Nature Story Media
+  "UCnkC-q3-wi9vmEZoPukKeOg",  # Animal Dominion
+  "UCsNJRkBthpFY3xl8dDMIhrw",  # Nature's Survival Code
+  "UC6HZpFFusvW26jX6UI9ck8w",  # Wildlife Nature
+  "UC97f-HKWl_0QlYtMP83EHcw",  # PRIMAL RIVER
+  "UC1ImKt6Wi8OQmPkyWBqXFXg",  # Wildlife Zen Films
+  "UCsE8PTncfn2Vga48jH46HnQ",  # Oceanliner Designs
+  "UC88nqsPuZf_ad9YVIbu8aMQ",  # Epic Aussie Encounters
+  "UCKKRwjarcz_Vn8oDi9VVy5Q",  # Mundo Extinto
+  "UC1-7mA0mKsCTyCMG4JNO3EQ",  # space and science
+  "UCHEktJ3IuFbPRIt1g4raHIQ",  # Bright Side Dark Secrets
+  "UCHPKBDO-NykEzmH_4jjx8jg",  # The Wild Realm
+  "UCdW1JdPhG--sBGs5uGITfzw",  # Underwater Extreme
+  "UCcYXzNeEz8Xt7dlMWfsuufw",  # Jason Miller Outdoors
+  "UCGE6IOQwtNX0X6x9ZgJsRVQ",  # Epic Adventure Archives
+  "UCAdjnJAMZRWPwWj_irqJTyg",  # Bedtime Rain Sounds
+  "UCv5OEJ_z-__iO-9Zr9yUfKw",  # Focus Flow Workspace
+  "UClO5g75QT37ZwJ07WOrOdsg",  # Animal Survival Stories Wild TV
+  "UCpVm7bg6pXKo1Pr6k5kxG9A",  # National Geographic (broadcaster)
+  "UCkEBDbzLyH-LbB2FgMoSMaQ",  # Animal Planet (broadcaster)
+  "UCBZH2lxursIgbbsXj7qY2aw",  # CTTV Official
+  "UCu3g_yKDKqRcD6j4em1Djcg",  # Wild Unseen CTTV
+  "UCkMJu9AO0OJ1nZ4qUT-VRDA",  # Fauna Tether
+  "UC0MpM-WBwwLlmgWZzRB0cUw",  # Honey Badger Wild
+  "UC1-3GxlaUfG2COmPOK3HHgQ",  # Bird Survival Stories
+  "UCwH8T_t7F5k3OkrQPRC7Jjg",  # Apex Chronicles
+  "UC19BEgRcDj4bCTrNzUI9uEA",  # APEX WILD
+  "UCXzL1FBz9xFCq0wwVbe5CVw",  # WildScope 360
+  "UCl3J1-d0WU1eLPn_JDP7dsQ",  # SNAKE WARS
+  "UCQ4N9RWDEqf0NJuKq4sBMOw",  # More Wild
+  "UCpIfyWOmDKkccjgJzWlpuRg",  # Render Pro
+  "UCph5fXqC3D-oa5bUs-Q0cRw",  # Wild Animal Survival 8K
+  "UCOdBG-VVaNdDRvECDgSh56Q",  # WildLifeDocs
+  "UC5iD_xGEtfXyVRuJrf79QXQ",  # Planetarium Xverse
+  "UC4ds3GmD88Mj4uRg7jU0Ylw",  # Aventura Salvaje - Español
+  "UCAJHdxlXahfB48OVoLWc8uw",  # Zona Salvaje - Animales Salvajes
+  "UCM-JreSlsBzeySDLV47YLlA",  # Odyssey Travel
+  "UCODCZOGV1RypoottWkQxQzA",  # Wild First Hours
+  "UCHYf1WcPLTFFC7tsW8NKIYA",  # AnimanZ
+]
