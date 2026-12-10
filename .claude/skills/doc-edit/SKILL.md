@@ -79,8 +79,10 @@ footage). State: `python -m dvr_cowork.jobs status`. The user decides per video;
 - **Case 2** ("không generate nữa, fill THIẾU bằng footage có sẵn") = `/doc-edit fill-THIEU <video>`, no second ask.
   Fill-THIEU = 100 % of the slots: strict pass, then soft gates dropped (sex / age / kill / resting / xact; FALLBACK
   cyan); then a last-resort pass (user 2026-11-29: no black slot after fill-THIEU / after-gen-vid): least-used clip of
-  the nearest tier, reuse caps + light dropped, `no=` / biome / AI cap kept (tier D). Before it hard gates never
-  loosen (`no=`, biome, day / night, species tier order). Reply from `jobs fill-report <video>`
+  the nearest tier, reuse caps + light dropped, `no=` / biome / AI cap / intro week kept (tier D); a slot still empty
+  then takes a shot the film already shows, landscape first, else any clip long enough (user 2026-12-10: no THIẾU
+  after after-gen-vid / fill-THIEU; only biome, AI cap and intro week hold; tier D `reuse`). Before them hard gates
+  never loosen (`no=`, biome, day / night, species tier order). Reply from `jobs fill-report <video>`
   (tiers A exact / B strong / C context / D last resort, `any light` flags, THIẾU + refusals).
 - Generated clips (`jobs check` accepted them for this video): with `--sub-broad` every one goes on its own slot
   (start nearest its prompt's `tc_in`, whole clip, also a `pin=none` slot; filed or still in `_check`, issues ignored:

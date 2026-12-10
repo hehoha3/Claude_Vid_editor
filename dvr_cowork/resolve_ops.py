@@ -304,23 +304,72 @@ def timeline_fps(tl, project):
 A2_DB = 3.0  # user 2026-11-30: narrator clip gain on A2 (they liked the A2 fader at +3.0 on chann1_vid2)
 
 
+FADE_COMP = "BlackFade"  # the Fusion comp (and its BrightnessContrast tool) that dips a V1 shot to / from black
+
+
 def apply_fades(want, t0, fps):
-    """Black fades = plain SetFades, never transitions (user 2026-11-23). want = [(item, fade_in, fade_out)] in frames:
-    only a missing / shorter fade is raised (a longer one the user made stays), then read back (Resolve 21.1 can
-    refuse or, at a project reopen, drop it: callers re-check at place, after-gen and render). -> (set, [refused at s])."""
+    """Black fades, never transitions (user 2026-11-23). want = [(item, fade_in, fade_out)] in timeline frames; only a
+    missing / shorter fade is raised (a longer hand-made one stays). Audio items: SetFades (it persists). Video items:
+    Resolve 21.1 drops every scripted SetFades on video at the next project reopen (tested 2026-12-10: plain, float,
+    with a property / clip-color touch, a timeline switch: all lost; hand-made UI fades stay), so the picture dips in
+    a Fusion comp FADE_COMP on the item, whose Gain keyframes persist. -> (set, [not set at s])."""
     fixed, bad = 0, []
+    def fades(it):
+        g = it.GetFades() or {}
+        return int(g.get("FadeIn", 0)), int(g.get("FadeOut", 0))
+
     for it, fi, fo in want:
-        g = it.GetFades() or {}
-        old = (int(g.get("FadeIn", 0)), int(g.get("FadeOut", 0)))
-        new = (max(old[0], fi), max(old[1], fo))
-        if new == old:
-            continue
-        fixed += 1
-        it.SetFades({"FadeIn": new[0], "FadeOut": new[1]})
-        g = it.GetFades() or {}
-        if (int(g.get("FadeIn", 0)), int(g.get("FadeOut", 0))) != new:
+        old = fades(it)
+        if it.GetType() == "video":  # a hand-made fade as long covers it; else the comp carries the fade
+            done = fusion_fade(it, fi if fi > old[0] else 0, fo if fo > old[1] else 0)
+        else:
+            new, done = (max(old[0], fi), max(old[1], fo)), False
+            if new != old:
+                it.SetFades({"FadeIn": new[0], "FadeOut": new[1]})
+                done = True if fades(it) == new else None
+        fixed += bool(done)
+        if done is None:
             bad.append(f"{(int(it.GetStart()) - t0) / fps:.1f}s")
     return fixed, bad
+
+
+def fusion_fade(it, fi, fo):
+    """Fade (timeline frames) in / out of black inside the item's FADE_COMP comp: BrightnessContrast Gain keyframes
+    0 -> 1 / 1 -> 0. Raise-only, idempotent (the comp keeps [in, out] as data). An item carrying another comp is never
+    touched (its active comp is someone's work). -> True set, False nothing to do, None not set."""
+    comp = it.GetFusionCompByName(FADE_COMP)
+    if comp is None:
+        if not (fi or fo):
+            return False
+        if it.GetFusionCompCount():
+            return None
+        comp = it.AddFusionComp()
+        if not comp or not it.RenameFusionCompByName(it.GetFusionCompNameList()[-1], FADE_COMP):
+            return None
+    pair = lambda d: [int(d[1]), int(d[2])] if isinstance(d, dict) else [int(x) for x in d or (0, 0)]  # noqa: E731  Lua table
+    old = pair(comp.GetData(FADE_COMP))
+    new = [max(old[0], fi), max(old[1], fo)]
+    if new == old and comp.FindTool(FADE_COMP):
+        return False
+    tool = comp.FindTool(FADE_COMP)
+    if not tool:
+        tool = comp.AddTool("BrightnessContrast", -32768, -32768)
+        tool.SetAttrs({"TOOLS_Name": FADE_COMP})
+        tool.ConnectInput("Input", comp.FindToolByID("MediaIn"))
+        comp.FindToolByID("MediaOut").ConnectInput("Input", tool)
+    a = comp.GetAttrs()
+    s0, s1 = a["COMPN_RenderStart"], a["COMPN_RenderEnd"]  # the shot's first / last frame, at the source rate
+    k = (s1 - s0 + 1) / int(it.GetDuration())  # comp frames per timeline frame (a 30 fps clip on a 24 fps timeline)
+    keys = {s0: 0.0 if new[0] else 1.0, s1: 0.0 if new[1] else 1.0}
+    if new[0]:
+        keys[s0 + round(new[0] * k)] = 1.0
+    if new[1]:
+        keys[s1 - round(new[1] * k)] = 1.0
+    tool.Gain = comp.BezierSpline({})
+    for t, v in sorted(keys.items()):
+        tool.Gain[t] = v
+    comp.SetData(FADE_COMP, new)
+    return True if pair(comp.GetData(FADE_COMP)) == new else None
 
 
 def v1_clips(tl):

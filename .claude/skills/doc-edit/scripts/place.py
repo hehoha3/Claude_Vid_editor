@@ -14,8 +14,8 @@ from black; story 1's bed pre-laps the black before story 1 on A5 (prelap()).
 --skip-intro: nothing before the plan's intro end (videos placed before 2026-10-31 left 0:00-intro empty).
 --intro: only 0:00 -> the plan's intro end, on V1 / A1 / A3-A9 + its markers; that range must be empty (an intro
 re-cut, or the videos placed with --skip-intro).
-Every run: items at 0:00 fade in from black EDGE_IN, items at the video end fade out EDGE_OUT (not A2); then
-black_fades() checks the 4 V1 black fades (intro end out + story 1 in too) and reads them back.
+Every run: audio at 0:00 fades in EDGE_IN, at the video end out EDGE_OUT (not A2); then black_fades() sets the 4 V1
+black fades (from black at 0:00 + story 1, to black at the intro end + the end) as Fusion comps (resolve_ops.apply_fades).
 Multi-channel project: plan.json's video_dir D:/Chann_N_*/... -> bins and timeline channN_vidK inside bin Chann_N (resolve_ops).
 Audio rules: A3/A4 entry = bed change, the bed alternates A3/A4 with BED_OVERLAP crossfades until the next change;
 A5 / A7 run from their slot until the next entry on that track, 'off', or the timeline end (looped by
@@ -274,9 +274,10 @@ def edge_fade(a, b, d, fi, fo, end, fps):
 
 
 def edge_fades(tl, t0, fps, end):
-    """edge_fade() on V1, A1, A3-A9 (A2: the narrator's first / last word stay whole). end = video end frame. -> set."""
+    """edge_fade() on A1, A3-A9 (A2: the narrator's first / last word stay whole; V1: black_fades). end = video end
+    frame. -> set."""
     n = 0
-    for kind, k in [("video", 1)] + [("audio", k) for k in range(1, int(tl.GetTrackCount("audio") or 0) + 1) if k not in (2, 9)]:
+    for kind, k in [("audio", k) for k in range(1, int(tl.GetTrackCount("audio") or 0) + 1) if k not in (2, 9)]:
         for ti in tl.GetItemListInTrack(kind, k) or []:
             old = ti.GetFades() or {}
             fi, fo = int(old.get("FadeIn", 0)), int(old.get("FadeOut", 0))
@@ -289,9 +290,9 @@ def edge_fades(tl, t0, fps, end):
 def black_fades(video):
     """The 4 black fades on V1 of <video>'s timeline channN_vidK (user rule): from black on the first shot + story 1's first shot, to
     black on the last intro shot + the last shot (intro ones: plan.json fade_in / fade_out, else 2.5 / 1.5 s). Only a
-    missing / shorter fade is set, then read back and saved. Called at the end of every main() run, by
-    ledger.render_done before every render and by
-    hide_logo --overwrite-all after it reopens the project (2026-10-30: V1 fades were lost on that reopen). -> line."""
+    missing / shorter fade is set (a Fusion comp: resolve_ops.apply_fades, it survives a project reopen), read back
+    and saved. Called at the end of every main() run, by after_gen.py last, by ledger.render_done before every render
+    and by hide_logo --overwrite-all. -> line."""
     from dvr_cowork.resolve_ops import CHANNEL_ENV, apply_fades, story_start, v1_clips
     from dvr_cowork.videokey import timeline_name
     plan = json.loads((ROOT / ".work" / "doc_edit" / video_key(video) / "plan.json").read_text("utf-8"))
@@ -533,9 +534,6 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
                 print(f"warning: speed {s['speed']} not set on slot {s['slot']}")
             if s.get("zoom", 1) != 1 and not (ti.SetProperty("ZoomX", s["zoom"]) and ti.SetProperty("ZoomY", s["zoom"])):
                 print(f"warning: zoom {s['zoom']} not set on slot {s['slot']}")
-            if (s.get("fade_in") or s.get("fade_out")) and not ti.SetFades(  # plan.py intro_outro(): dip to black
-                    {"FadeIn": round(s.get("fade_in", 0) * fps), "FadeOut": round(s.get("fade_out", 0) * fps)}):
-                print(f"warning: fades not set on slot {s['slot']}")
             dev = max(dev, abs(int(ti.GetStart()) - t0 - a))
             if s["status"] in ("WEAK", "FALLBACK"):
                 ti.SetClipColor("Yellow" if s["status"] == "WEAK" else "Cyan")

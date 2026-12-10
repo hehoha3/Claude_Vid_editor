@@ -8,7 +8,7 @@ SCENES, per scene:
   key: value          see, animals, sound, fn, clips, gate, audio, need (MUST/ALT/PENDING ...),
                       lead (s before first voice), tail (hold weight after last line), vend (mm:ss voice end limit),
                       music (intro per-second table), grid (bar start s + bar length s, intro only),
-                      beat (observation | action | transition | aftermath: pacing gap cap), visual_only (why a
+                      beat (action | transition | aftermath: pacing gap cap; default observation), visual_only (why a
                       longer rest is right: approved, weighted rests kept)
   - dur | size | picture / observable action | A5 natural sound | why the viewer keeps watching | flags
                       dur in s or '*' (= rest of the scene span, once); flags: ! key shot, long (<= 12 s),
@@ -28,7 +28,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from dvr_cowork import duration, pacing  # noqa: E402  natural duration + narration pacing (input/plan.md, plan_2.md)
-from dvr_cowork.timestamps import VO_START  # noqa: E402  vo-sync moves the first line here
 from dvr_cowork.videokey import channel_of  # noqa: E402
 from dvr_cowork.vtypes import MIN_MINUTES, parse as parse_name, stories  # noqa: E402  story count by runtime
 
@@ -276,13 +275,12 @@ def build(src_path, out, check=False):
     voiced = sum(l["d"] for l in lines)
     last_end = lines[-1]["t"] + lines[-1]["d"]
     allrests = [r for sc in scenes for r in sc["rests"]]
-    # projected pacing on the timeline clock (vo-sync moves the first line to VO_START); doc-edit re-measures real speech
-    sh = max(0.0, VO_START - lines[0]["t"])
-    vis = [[sc["start"] + sh, sc["end"] + sh, sc["visual_only"], "PENDING" in sc.get("need", "")]
+    # projected pacing (doc-edit re-measures real speech on A2; vo-sync's ~3 s shift never changes an overlap test)
+    vis = [[sc["start"], sc["end"], sc["visual_only"], "PENDING" in sc.get("need", "")]
            for sc in scenes if sc.get("visual_only")]  # scene key `visual_only: <why>` = an approved rest
-    vis.append([END + sh - 28, END + sh, "channel ending: last line by E-0:28, final wide + end screen", False])
-    pr = pacing.report([(l["t"] + sh, l["t"] + l["d"] + sh) for l in lines], END + sh, {"pacing": {**pol, "intro_s": pol["intro_s"] + sh}},
-                       beats=[(sc["start"] + sh, sc["end"] + sh, sc.get("beat")) for sc in scenes], exceptions=vis,
+    vis.append([END - 28, END, "channel ending: last line by E-0:28, final wide + end screen", False])
+    pr = pacing.report([(l["t"], l["t"] + l["d"]) for l in lines], END, {"pacing": pol}, exceptions=vis,
+                       beats=[(sc["start"], sc["end"], sc.get("beat")) for sc in scenes],
                        quality="PLANNED estimate" if not meas else "CONFORMED clip edges")
     qa = [f"- Status: **{status}**.",
           f"- Runtime: {duration.fmt(END)} (asked {intent['text']!r}, {intent['mode']}: {fit['status']}; preferred "
@@ -421,7 +419,7 @@ def build(src_path, out, check=False):
     print(report)
     # the skill's own contract check, run on what was just written
     cmd = [sys.executable, str(Path(__file__).with_name("validate_four_files.py")), str(out),
-           "--runtime-minutes", f"{END / 60:.6f}", "--wpm", f"{wpm:g}"]
+           "--target-minutes", f"{END / 60:.6f}", "--wpm", f"{wpm:g}"]
     if meas:
         cmd += ["--durations-json", str(Path(src_path).with_name("durations.json"))]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
@@ -430,10 +428,10 @@ def build(src_path, out, check=False):
         sys.exit("validator failed")
     if named:  # the video's duration manifest (doc-edit / done read it); measured MP3s also teach the voice's wpm
         voice_s = sum(l["d"] for l in lines)
-        duration.record(Path(out).parent, intent, floor_s=floor, lang=lang, planned_s=END, wpm_used=wpm,
+        duration.record(Path(out).parent, intent, floor_s=floor, lang=lang, planned_s=END,
                         estimated_narrator_s=None if meas else voice_s, narrator_s=voice_s if meas else None,
                         narrator_wpm=round(words * 60 / voice_s, 1) if meas else None, pacing_version=pace,
-                        pacing={k: pr[k] for k in ("status", "quality", "flags")}, pacing_exceptions=vis)
+                        pacing_exceptions=vis)
 
 
 SELFTEST = """=== META

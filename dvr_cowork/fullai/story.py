@@ -227,17 +227,18 @@ def compile_story(source, durations=None, profile=None):
     cast_leaks(s, slots)
     if timing:
         raise Stop("Voice timing problems; revise timing/source before generating shots; never cut speech:\n" + "\n".join(timing))
+    rng = None
     if s.get("duration"):  # natural duration policy (input/plan.md): the user's words, set by `ai init`
         intent = runtime_policy.parse(s["duration"])
-        lo_m, hi_m = (x/60 for x in runtime_policy.ranges(intent, floor_s=rt["min_minutes"]*60)["acceptable"])
+        rng = {**intent, **runtime_policy.ranges(intent, floor_s=rt["min_minutes"]*60)}
+        lo_m, hi_m = (x/60 for x in rng["acceptable"])
     else:  # films pinned before 2026-12-09 keep their policy: "1h" may run 57-63 min, "15p" 12-18 min
         lo_m, hi_m = runtime_range(target/60)
     if not frames(lo_m*60, fps)-1 <= cursor <= frames(hi_m*60, fps)+1:
         raise Stop(f"Picture totals {cursor/fps:.3f}s; allowed {lo_m:g}–{hi_m:g} min (target {target/60:g}). "
                    "Fix the story (a beat more / less), never pad or cut speech.")
-    if s.get("duration") and (k := runtime_policy.nudge(
-            {**intent, **runtime_policy.ranges(intent, floor_s=rt["min_minutes"]*60)}, cursor/fps, s["title"],
-            hi_s - float(slots[-1]["duration_s"]))):  # off a :00 end (user 2026-12-09, silent): the last shot grows
+    if rng and (k := runtime_policy.nudge(rng, cursor/fps, s["title"], hi_s - float(slots[-1]["duration_s"]))):
+        # off a :00 end (user 2026-12-09, silent): the last shot grows
         slots[-1]["duration_s"] = float(slots[-1]["duration_s"]) + k
         cursor += frames(k, fps)
         slots[-1]["end_f"] = scenes[-1]["end_f"] = cursor

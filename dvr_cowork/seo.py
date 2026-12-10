@@ -308,7 +308,8 @@ def build(d, f, channel, lang="en"):
         flags.append("description has a URL: remove it")
     cast = " ".join(f["species"]).lower()
     for t in titles:
-        if extra := {w for w in re.findall(r"[a-z]+", t["text"].lower()) if w in ANIMALS and w not in cast}:
+        if extra := {w for w in re.findall(r"[a-z]+", t["text"].lower()) if w in ANIMALS  # wolves / wolf, bears / bear
+                     and not {w, w[:-1], re.sub(r"ves$", "f", w)} & set(cast.split())}:
             flags.append(f"title '{t['text']}' names {', '.join(sorted(extra))}: not in the cast")
     return titles, desc[:5000], d["tags"], flags
 
@@ -361,6 +362,8 @@ def selftest():
     assert "00:00 Cold open\n01:34 The bank\n08:03 The forest" in desc, desc
     assert desc.endswith("#WildAmazon #Jaguar") and "Shadow Canopy" in desc
     assert flags == ["title 'WILD AMAZON | The Lion Waits | Wildlife Documentary' names lion: not in the cast"], flags
+    wf = build(dict(g, titles=["Wolves vs Bears"] * 3), dict(f, species=["wolf", "bear"]), "")[3]
+    assert not [x for x in wf if "not in the cast" in x], wf  # plurals of cast animals (2026-12-10: "Wolves vs Bear")
     with tempfile.TemporaryDirectory() as tmp:
         out = write_md(tmp, titles, desc, tags, flags, "en")
         md = out.read_text("utf-8")

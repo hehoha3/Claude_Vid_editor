@@ -1385,7 +1385,8 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
                 k = next((i for i, t in enumerate(tiers) if t(c)), None)
                 a, b = usable(c)
                 if k is None or c.get("once") or b - a < s["dur"] or not ai_ok(c, s) \
-                        or hard(c, {"no": s["filter"].get("no", [])}, own=False)[0]:
+                        or (c.get("intro_week") and s.get("intro")) \
+                        or hard(c, {"no": s["filter"].get("no", [])}, own=False)[0]:  # intro week: intro_guard would clear it
                     continue
                 u = uses.get(c["abs"], ())
                 if best is None or (k, len(u)) < best[0]:
@@ -1393,6 +1394,19 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
                     best = ((k, len(u)), c, a if w is None else w)
             if best:
                 take(s, best[1], best[2], status="FALLBACK", fit=0.0, why="last resort", tier="last resort")
+        # user 2026-12-10: after-gen-vid / fill-THIẾU end with NO THIẾU: a slot the last resort left (no= / length /
+        # intro week ruled every clip out) takes a shot this film already shows, landscape first, else any clip long
+        # enough; the slot's species / no= drop, biome, the AI cap and this week's other intros still hold.
+        shown = {p for p, u in uses.items() if any(t > -1e9 for t, *_ in u)}
+        for s in slots if SUB_BROAD else ():
+            if s["status"] != "THIEU" or s["src"] == "GFX":
+                continue
+            pool = [c for c in clips if usable(c)[1] - usable(c)[0] >= s["dur"] and ai_ok(c, s)
+                    and not (c.get("intro_week") and s.get("intro")) and hard(c, {}, own=False)[0] != "biome"]
+            if c := min(pool, key=lambda c: (c["abs"] not in shown, kin(c) != "landscape", len(uses.get(c["abs"], ()))),
+                        default=None):  # ponytail: nothing passes biome + AI cap + intro week -> stays THIẾU (none seen)
+                w = window(c, s, uses.get(c["abs"], ()), 0.0, 10 ** 6)
+                take(s, c, usable(c)[0] if w is None else w, status="FALLBACK", fit=0.0, why="reuse / landscape", tier="reuse")
 
 # ------------------------------------------------------------------ intro highlights (user 2026-10-22, africa_1)
 HL_ACT = {"run", "fight", "attack", "hunt", "jump", "chase", "charge"}  # what a teaser shows: chases and fights
@@ -2217,6 +2231,19 @@ def selftest():
               for k in range(1, 13)]
         match(lr, [mk("t_walk", "real", species=["tapir"], action=["walk"])])
         assert all(s["status"] == "FALLBACK" for s in lr) and lr[-1]["why"] == "last resort", lr
+        # 2026-12-10 (chann3_vid1): an intro slot's last resort skips the clips of this week's intros (intro_guard
+        # would clear them again) and takes the next clip
+        iw = [{"slot": 1, "dur": 3, "src": "any", "filter": {"sp": ["tapir"], "pin": ["none"]}, "start": 10.0, "intro": True}]
+        match(iw, [dict(mk("t_old", "real", species=["tapir"], action=["walk"]), intro_week=True),
+                   mk("t_new", "real", species=["tapir"], action=["run"])])
+        assert iw[0]["status"] == "FALLBACK" and iw[0]["path"] == "t_new", iw
+        # no THIẾU after after-gen-vid (user 2026-12-10): every clip is ruled out by the slot's no= -> the shot already
+        # on the timeline comes back
+        nt = [{"slot": 1, "dur": 3, "src": "any", "filter": {"sp": ["tapir"]}, "start": 10.0},
+              {"slot": 2, "dur": 3, "src": "any", "filter": {"sp": ["tapir"], "no": ["tapir"]}, "start": 20.0}]
+        match(nt, [mk("t_walk", "real", species=["tapir"], action=["walk"])])
+        assert [(s["status"], s.get("path")) for s in nt] == [("OK", "t_walk"), ("FALLBACK", "t_walk")] \
+            and nt[1]["tier"] == "reuse", nt
     finally:
         SUB_BROAD = keep
     pn = [{"slot": 1, "dur": 3, "src": "any", "filter": {"sp": ["tapir"], "pin": ["none"]}, "start": 10.0}]

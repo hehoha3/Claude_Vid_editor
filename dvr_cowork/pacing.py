@@ -88,10 +88,10 @@ def report(iv, end_s=None, cfg=None, beats=(), exceptions=(), problems=(), quali
         if b - a <= 0:
             continue
         lo, hi, w, step = P["coverage"][z]
-        wins = [covered(u, t, t + w) / w for t in frange(a, max(a, b - w), step)] if b - a >= w else [covered(u, a, b) / (b - a)]
+        wins = [covered(u, a + k * step, a + k * step + w) / w for k in range(int((b - w - a) // step) + 1)] \
+            if b - a >= w else [covered(u, a, b) / (b - a)]
         pct = covered(u, a, b) / (b - a)
-        cov[z] = {"pct": round(pct * 100), "win_min": round(min(wins) * 100), "win_max": round(max(wins) * 100),
-                  "win_out": sum(not lo <= x <= hi for x in wins), "band": [lo * 100, hi * 100]}
+        cov[z] = {"pct": round(pct * 100), "win_min": round(min(wins) * 100), "win_max": round(max(wins) * 100)}
         if any(not e[3] and covered([e[:2]], a, b) >= (b - a) / 2 for e in exceptions):
             approved.append(f"{z} coverage {pct:.0%} [APPROVED visual-only phase, measured, not flagged]")
         elif not lo <= pct <= hi:
@@ -101,16 +101,9 @@ def report(iv, end_s=None, cfg=None, beats=(), exceptions=(), problems=(), quali
     longest = max(b - a - P["dense_gap_s"] for a, b in runs)
     if longest > P["dense_run_s"]:
         flags.append(f"dense: {longest:.0f}s of narration without a {P['dense_gap_s']}s breath")
-    return {"status": "BLOCK" if block else "REVIEW" if flags else "PASS", "quality": quality, "version": VERSION,
+    return {"status": "BLOCK" if block else "REVIEW" if flags else "PASS", "quality": quality,
             "first_voice_s": round(first, 1), "gaps": stats, "coverage": cov, "longest_run_s": round(longest, 1),
             "block": block, "flags": flags, "approved": approved}
-
-
-def frange(a, b, step):
-    t = a
-    while t <= b + 1e-9:
-        yield t
-        t += step
 
 
 def text(r, name="") -> str:
@@ -121,7 +114,7 @@ def text(r, name="") -> str:
                       + f" max {g[z]['max']}s" + (f", coverage {c[z]['pct']}%" if z in c else "")) if z in g else None
     out = [f"NARRATION PACING {name} ({r['quality']}): {r['status']}; first voice {r['first_voice_s']}s; "
            f"longest run {r['longest_run_s']}s"]
-    out += [x for z in ("intro", "opening", "body", "action", "observation", "transition", "aftermath") if (x := line(z))]
+    out += [x for z in ("intro", "opening", "body", "action", "transition", "aftermath") if (x := line(z))]
     out += [f"BLOCK: {x}" for x in r["block"]] + [f"REVIEW: {x}" for x in r["flags"][:8]]
     out += [f"(+{len(r['flags']) - 8} more)"] if len(r["flags"]) > 8 else []
     out += [f"approved: {x}" for x in r["approved"][:3]]
@@ -180,7 +173,7 @@ def read_a2(project, tl, track=2):
 
 def video_report(video, project=None, tl=None) -> dict:
     """The video's pacing from its own evidence: footage types = vo-sync job (+ A2 readback when a timeline is given);
-    full-AI = its plan's voice clips (ESTIMATED). Exceptions / end from its duration manifest; result saved there."""
+    full-AI = its plan's voice clips (ESTIMATED). Approved exceptions and the end from its duration manifest."""
     from pathlib import Path
     from . import duration
     from .videokey import video_key
@@ -202,9 +195,6 @@ def video_report(video, project=None, tl=None) -> dict:
                    quality="ESTIMATED clip edges")
     else:
         r = report([])
-    if man.is_file() or job.is_file():
-        duration.record(v, file=man if man.is_file() else None, pacing={k: r[k] for k in ("status", "quality") if k in r}
-                        | {"flags": r.get("flags", [])[:8], "block": r.get("block", [])})
     return r
 
 
