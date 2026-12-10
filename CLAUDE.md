@@ -7,8 +7,9 @@ scripts/narration or generate footage; AI video prompts only via `/doc-edit`. `/
 `<video>\thumb\` (else `D:\Thumbs\<stem>\`): new files only, never overwrite the source or touch `_done`;
 `thumb\done.*` = the user's pick.
 
-**One engine** `.venv/Scripts/python.exe -m dvr_cowork`, three video types, any runtime 8-180 min (the user picks; the
-film may run +-3 min: "20p" = 17-23, "1h" = 57-63, `vtypes.runtime_range`):
+**One engine** `.venv/Scripts/python.exe -m dvr_cowork`, three video types, any runtime 8-180 min (the user picks; it is
+nominal: the story + measured narrator decide, "1h" = 55-75 preferred / 50-90 accepted, never padded / cut to a number;
+exact / a range / max only in the user's words; `dvr_cowork duration parse|show`, manifest per video):
 - **footage** (`f_`): real footage only; doc-edit flow without prompts (THIẾU -> fill-THIEU / fallback-species).
 - **footage+AI** (`fa_`): footage library + AI clips <= 20 % of the footage time, only in the intro + story 1 (real
   footage after, every region); doc-edit flow (plan, prompts for the intro + story 1, Case 1 / 2, place, color, done). Generated clips: the region `_check` (filed into the
@@ -25,7 +26,7 @@ film may run +-3 min: "20p" = 17-23, "1h" = 57-63, `vtypes.runtime_range`):
 ## Tools
 `dvr_cowork <cmd>` from the workspace root: `info` (cheap context first), `doctor`, `frames --at 01:10 --stats [--gemini]` (Gemini OK / FLAG per still: view the flagged + 1 OK),
 `at 21:09 [--audio]`, `find <path fragment>`, `gaps` (run at every timeline check), `offline [--relink OLD NEW]`,
-`backups [--keep 3 --apply]` (pruning = user yes), `vo-sync run`, `jobs status|decide|check|fill-report|reject|metrics`,
+`backups [--keep 3 --apply]` (pruning = user yes), `vo-sync run`, `jobs status|decide|check|fill-report|reject|metrics`, `pacing <video> [--timeline]` (narrator gaps / coverage: after vo-sync, intro, in done),
 `ai <cmd> <video>`, `impact <video>`, `profile ...`, `youtube login|remove|channels|seo` (read-only API).
 DaVinci MCP: general ops. Skills load on demand.
 

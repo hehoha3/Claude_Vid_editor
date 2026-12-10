@@ -19,8 +19,9 @@ An existing source (`.production\story.json` = full-AI, `four_files.src.md` = fo
    narrator `en` (English) or `es` (Spanish), only these two. Whatever the user's words leave open (language included:
    never assume en) -> one AskUserQuestion for it, never re-asked per phase. Any type with any region. Then `.venv/Scripts/python.exe -m
    dvr_cowork profile stories --minutes N` = the story options (count + minutes each, intro 0:30 under 20 min / 1:30
-   from 20 min) and `range` (user 2026-11-12: N ± 3 min, "20p" = 17–23): set `target:` anywhere in the range where the
-   story ends naturally (re-run `profile stories` for that target), never pad or cut to hit N; the card says the target.
+   from 20 min), `preferred` / `range` (natural policy, 2026-12-09: N is nominal, "1h" = 55–75 / 50–90 min). `target:`
+   = the user's words as said ("60", "1h"; "exact 60", "55-70", "max 70" only when they say so); the scenes end where
+   the story ends (build checks the range; a :00 end gets its last shot 2–9 s longer by itself, not reported), never padded / cut to N; the card says the runtime.
    Full-AI -> `references/full-ai.md` (`$E8` = `.venv/Scripts/python.exe -m dvr_cowork ai`, `$Y` = `... -m dvr_cowork
    youtube`) for steps 2–4 and after (`$E8 init` pins the profile, its `reminder` goes to the user at once); nothing
    after this section applies. Footage types -> everything below.
@@ -83,7 +84,7 @@ Name + create the folders in one call: `scripts\new_video.py 1:fa:en:africa 2:f:
 today; all films of the day share the day project `vid_DDMMYY`; one film per channel per call), then the same with
 `--apply` (creates `<video>\audios` + `.work\doc_edit\<key>`, prints OK; a name shared by 2+ channels -> `<key>` =
 `<video>__Chann_N`, which doc-edit's `video_key` finds).
-Set `target: <minutes>` and `lang: en|es` in the source header (no `lang:` = en; es -> `_Screenplay_ES` /
+Set `target: <the user's words>` and `lang: en|es` in the source header (no `lang:` = en; es -> `_Screenplay_ES` /
 `_Timestamp_ES_VI` with `## Spanish`, production.md). Several films = write them one after another, each through steps 1–6,
 each film's summary (step 7) posted as it finishes, no wait for "ok". For every film:
 1. Read [storycraft.md](references/storycraft.md) and production.md. Format (user 2026-11-03; not given -> ask):
@@ -118,7 +119,7 @@ each film's summary (step 7) posted as it finishes, no wait for "ok". For every 
    summary again. The user then records the voice themselves; their "có mp3 rồi / voice xong" starts job D.
 
    ```
-   **<video>** · Chann_<n> · <type> · <target> min · <en|es> — <title>
+   **<video>** · Chann_<n> · <type> · <runtime mm:ss> (asked <target>) · <en|es> — <title>
    Intro 00:00–<00:30|01:30>: 2–3 lines (what is seen + the hook) · stories n × min
    Story 1 (mm:ss–mm:ss): 3–5 short beat lines (who, what happens, first attack at mm:ss, outcome)
    Sau đó: Story 2 <name> · Story 3 <name> · … · <lines> dòng (= mp3) · voice <x> % · MUST/PENDING: …
@@ -137,9 +138,15 @@ line/word count, voice share, MUST / PENDING scenes, planned vs conformed.
 
 ## Channel conventions (the plans encode them)
 
-- Narrator ≈ 150 wpm (measured, English; the Spanish voice is not measured yet: plan at 150, job A conform fixes the
-  timing, a measured value -> `--wpm`). Channel films: 2,850–3,450 words / 60 min ≈ 35–40 % voice; the validator warns
-  under 55 % — state the share, the cut map carries the rest. Only use timing-and-voice.md if the user wants another density.
+- Narrator rate: build plans at the measured rate of that language + channel voice (conformed films record it in the
+  duration manifest), else 150 wpm; `--wpm` overrides. Density = the pacing policy (plan_2, config `[pacing]`, the
+  build's `- Pacing` lines; gap = real speech end -> next start): intro 45–70 % voice, blocks ~8–18 s, gaps 2–5 s
+  (review > 8 s); opening to 05:00 45–70 %, gaps ≤ 6 s; body 30–75 % in local windows, blocks ~12–30 s, gaps ≤ 7 s
+  (scene `beat: action | transition | aftermath` ≤ 9–10 s). Build caps each gap there; leftover time becomes one rest
+  at the scene end that the report flags. A longer silent stretch only with scene `visual_only: <why>` (action that
+  tells itself, a reveal). Narration adds what the picture cannot (context, cause, stakes, meaning), never describes
+  the motion on screen. Fix every intro / opening REVIEW before the film counts as written (more or longer blocks on
+  the beat, re-pin, a shorter scene, or `visual_only`); body REVIEW: real holes only. Never add lines only for a number.
 - Intro 00:00–01:30 from 20 min (user 2026-11-06; under 20 min the same shape in 00:00–00:30: teasers to 00:25,
   5 s breath): doc-edit opens on black + a string riser into an impact (~0:01; not in the
   source); on the hit the first shot (an epic wide: place, sun, sky) and the strong intro track (tense, heavy drums);
@@ -147,9 +154,8 @@ line/word count, voice share, MUST / PENDING scenes, planned vs conformed.
   teasers at 136–150 % (last 2 intro shots calm) using other frames than their story shots, no kill; **01:15–01:30**
   breath; the music ends with the intro. To black on the last intro shot, 0.6 s black slug, Story 1's first shot
   fades in. doc-edit fits the real track later.
-- Ending: last line ends by ~59:32; ~8 s silent final wide; 59:40–60:00 end-screen zone of moving shots, fade out.
-- Other runtimes scale from the end: last line by target − 0:28 (`vend:`), end screen the last 20 s; words scale
-  with minutes (30 min ≈ 1,425–1,725 words; 10 min ≈ 480–580). Stories: `profile stories --minutes N`.
+- Ending, measured from the film's own end E (where the story ends, not N): last line ends by E − 0:28 (`vend:`),
+  ~8 s silent final wide, the last 20 s an end-screen zone of moving shots, fade out. Stories: `profile stories --minutes N`.
 - Plan tracks: A2 narrator, A3/A4 ambience, A5 natural, A6 music, A7/A8 SFX (Resolve timeline: A5→A6, A6→A7,
   A7/A8→A8/A9; A1 empty, user 2026-11-05).
 - Screenplay beats `**NNN · mm:ss.s–mm:ss.s**` + `*Narrator:*` lines are what doc-edit `story.py brief` reads.

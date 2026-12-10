@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from .core import (Stop, config, resolve_lock, event, frames, lock, object_hash, probe, prod, run,
                    read_json, video_path, write_json, day_project)
+from .. import duration
 from ..videokey import timeline_name
 from .pipeline import assert_voice_media, hook_window, ingested_media, intro_gap_f, subtitle_file
 from ..resolve_conn import connect
@@ -718,5 +719,8 @@ def render_status(video,resolve=None):
         if not m["video"] or not m["audio"] or abs(m["duration"]-result["runtime_s"])>.15:
             raise Stop("Rendered output is incomplete or has the wrong duration; not marked complete")
         result.update(status="VERIFIED",sha256=m["sha256"],duration=m["duration"])
+        if (prod(v)/"duration.json").is_file():  # natural duration manifest (films initialized from 2026-12-09)
+            d=duration.record(v,file=prod(v)/"duration.json",timeline_s=result["runtime_s"],rendered_s=m["duration"])
+            result["duration_check"]=duration.summary(d)
         write_json(receipt,result); event(v,"RENDERED",render_file=result["path"])
         return result

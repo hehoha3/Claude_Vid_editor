@@ -43,7 +43,8 @@ def read_durations(path: Path, n: int, errors: list[str]) -> list[float]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="One film output directory")
-    parser.add_argument("--target-minutes", type=float, required=True)
+    # the film's planned end (build_four_files: last scene end); --target-minutes = old name, same meaning
+    parser.add_argument("--runtime-minutes", "--target-minutes", dest="target_minutes", type=float, required=True)
     parser.add_argument("--wpm", type=float, default=125.0, help="Planning voice rate if no MP3 manifest")
     parser.add_argument("--durations-json", type=Path, help="Ordered MP3 durations in seconds")
     parser.add_argument("--allow-first-onset", type=float, default=0.6)
@@ -109,7 +110,7 @@ def main() -> int:
         if any(en[i][0] >= en[i + 1][0] for i in range(len(en) - 1)):
             fail(errors, f"{lang} onsets must be strictly increasing")
         if en[-1][0] >= args.target_minutes * 60:
-            fail(errors, "final onset is outside target runtime")
+            fail(errors, "final onset is outside the film runtime")
     for p, name in ((screenplay[0], "screenplay"), (visual[0], "visual plan")):
         body = p.read_text(encoding="utf-8")
         if "male" not in body.lower() or "female" not in body.lower() or "young" not in body.lower():
@@ -133,9 +134,7 @@ def main() -> int:
     else:
         voiced = words * 60 / args.wpm
         source = "estimated; MP3 not measured"
-    coverage = voiced / (args.target_minutes * 60)
-    if source != "invalid manifest" and coverage < .55:
-        warnings.append(f"voice covers about {coverage:.0%} of film at this rate; explicitly plan {args.target_minutes * 60 - voiced:.0f}s of varied picture/sound holds")
+    # voice density is the build's pacing report (dvr_cowork.pacing, per phase), not one whole-film share
     for warning in warnings:
         print("WARN:", warning, file=sys.stderr)
     for error in errors:
@@ -143,7 +142,7 @@ def main() -> int:
     if errors:
         return 1
     print(f"PASS: {len(voice)} transcript blocks = {len(en)} {code} onsets = {len(vi)} VI onsets")
-    print(f"Voice words: {words}; voice time: {voiced / 60:.1f} min ({source}); target: {args.target_minutes:.1f} min")
+    print(f"Voice words: {words}; voice time: {voiced / 60:.1f} min ({source}); runtime: {args.target_minutes:.1f} min")
     print(f"First onset: {en[0][0]:.1f}s; last onset: {en[-1][0]:.1f}s")
     return 0
 

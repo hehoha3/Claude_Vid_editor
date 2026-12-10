@@ -7,7 +7,9 @@ SCENES, per scene:
   @ 1.4 | 04:30 | 05:30 | Title
   key: value          see, animals, sound, fn, clips, gate, audio, need (MUST/ALT/PENDING ...),
                       lead (s before first voice), tail (hold weight after last line), vend (mm:ss voice end limit),
-                      music (intro per-second table), grid (bar start s + bar length s, intro only)
+                      music (intro per-second table), grid (bar start s + bar length s, intro only),
+                      beat (observation | action | transition | aftermath: pacing gap cap), visual_only (why a
+                      longer rest is right: approved, weighted rests kept)
   - dur | size | picture / observable action | A5 natural sound | why the viewer keeps watching | flags
                       dur in s or '*' (= rest of the scene span, once); flags: ! key shot, long (<= 12 s),
                       black, cb (callback: other frames of a used clip)
@@ -25,9 +27,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from dvr_cowork.vtypes import parse as parse_name, stories  # noqa: E402  story count by runtime (user 2026-11-12)
+from dvr_cowork import duration, pacing  # noqa: E402  natural duration + narration pacing (input/plan.md, plan_2.md)
+from dvr_cowork.timestamps import VO_START  # noqa: E402  vo-sync moves the first line here
+from dvr_cowork.videokey import channel_of  # noqa: E402
+from dvr_cowork.vtypes import MIN_MINUTES, parse as parse_name, stories  # noqa: E402  story count by runtime
 
-TARGET = 3600.0
+END = 3600.0  # the film's planned end = where its last scene ends (the story decides; META target: is nominal)
 LANGS = {"en": "English", "es": "Spanish"}  # narrator language (META lang:, user 2026-11-17)
 SHOT_MAX, LONG_MAX, SHOT_MIN = 8.0, 12.0, 0.8
 REST_LIST, REST_HOOK = 3.0, 6.0
@@ -103,8 +108,11 @@ def time_shots(sc, err):
         err.append(f"{sc['id']}: no shots")
 
 
-def time_voice(sc, first, err, warn=None, planned=True):
+def time_voice(sc, first, err, warn=None, planned=True, cap=None):
     """Onsets: pinned lines on their shot; the others share the spare time between anchors by weight.
+    cap(t, sc) (pacing policy, plan_2): weights shape the gaps, each at most the phase's preferred gap (a scene with
+    `visual_only: <why>` keeps its weighted rests); the rest of the spare time stays before the next anchor / scene
+    end, a visual-only rest the pacing report shows instead of narration spread thin.
     A pin is 'at or just after its shot': real audio may push it up to PIN_SLIP later (warning), more is an error.
     While planning, each pinned segment keeps HEADROOM of its voice time free so slower audio still fits."""
     warn = [] if warn is None else warn
@@ -137,7 +145,8 @@ def time_voice(sc, first, err, warn=None, planned=True):
         t = L[a]["fix"]
         for l, w in zip(seg, weights):
             l["t"] = t
-            t += l["d"] + max(spare, 0) * w / sum(weights)
+            g = max(spare, 0) * w / sum(weights)
+            t += l["d"] + (min(g, cap(t + l["d"], sc)) if cap and not sc.get("visual_only") else g)
     for prev, l in zip(L, L[1:]):  # real audio longer than planned: slide forward, never overlap
         need = prev["t"] + prev["d"] + MIN_GAP
         if l["t"] < need:
@@ -158,7 +167,7 @@ def rests(scenes, lines):
         if a > cur:
             free.append((cur, a))
         cur = max(cur, b)
-    free.append((cur, TARGET))
+    free.append((cur, END))
     for sc in scenes:
         sc["rests"] = []
         for a, b in free:
@@ -169,16 +178,21 @@ def rests(scenes, lines):
 
 
 def build(src_path, out, check=False):
-    global TARGET
+    global END
     meta, sec, scenes = parse(Path(src_path).read_text(encoding="utf-8"))
-    TARGET = float(meta.get("target", 60)) * 60
+    intent = duration.parse(meta.get("target", "60"))  # "60" / "1h" natural, "exact 60", "55-70", "max 70"
+    nominal, END = intent["nominal_s"] / 60, scenes[-1]["end"]
+    named = parse_name(Path(out).parent) if out else None  # films before the f_ / fa_ prefixes keep their count
+    floor = MIN_MINUTES * 60 if named and named["type"] else None
+    rng = {**intent, **duration.ranges(intent, floor_s=floor)}
     lang = meta.get("lang", "en").strip().lower()
     if lang not in LANGS:
         sys.exit(f"META lang: {lang!r} - use en or es")
     code, lang_name = lang.upper(), LANGS[lang]
     err, warn = [], []
     check = check or "--report" in sys.argv
-    wpm = float(sys.argv[sys.argv.index("--wpm") + 1]) if "--wpm" in sys.argv else 150.0
+    # --wpm, else measured films of this voice (channel), else config wpm_<lang>
+    wpm = float(sys.argv[sys.argv.index("--wpm") + 1]) if "--wpm" in sys.argv else duration.wpm(lang, channel_of(out))
     lines = [l for sc in scenes for l in sc["lines"]]
     for n, l in enumerate(lines, 1):
         l["n"] = n
@@ -201,26 +215,46 @@ def build(src_path, out, check=False):
             Path(src_path).with_name("durations.json").write_text(json.dumps(meas), encoding="utf-8")
         status = f"CONFORMED — onsets re-timed to the measured durations of 1.mp3 … {len(lines)}.mp3"
 
+    # Off a :00 end (user 2026-12-09, silent): the last scene's latest shot with room grows 2-9 s (duration.nudge)
+    last = scenes[-1]
+    fixed = sum(float(s["dur"]) for s in last["shots"] if s["dur"] != "*")
+    room = {i: (LONG_MAX if "long" in s["flags"] else SHOT_MAX) - (
+            last["end"] - last["start"] - fixed if s["dur"] == "*" else float(s["dur"]))
+            for i, s in enumerate(last["shots"]) if "black" not in s["flags"]}
+    if room and (k := duration.nudge(rng, END, meta.get("slug"), max(room.values()))):
+        s = last["shots"][max(room, key=lambda i: (room[i] >= k, i))]
+        if s["dur"] != "*":  # a '*' shot grows with the span by itself
+            s["dur"] = str(float(s["dur"]) + k)
+        last["end"] = END = END + k
+
+    # Pacing (plan_2): gaps capped per phase for new films; films already voiced (vo-sync) keep their timing
+    pol = pacing.policy()
+    pol = {**pol, "intro_s": max([sc["end"] for sc in scenes if sc["id"].startswith("0.")] or [pol["intro_s"]])}
+    pace = pacing.version_for(Path(out).parent if named else None, meta.get("pacing")) if pol["enabled"] else 0
+    cap = (lambda t, sc: pol["gaps"][pacing.zone(t, 0, float("inf"), pol, sc.get("beat"))][0]) if pace else None
+
     prev = 0.0
     for i, sc in enumerate(scenes):
         if abs(sc["start"] - prev) > 0.01:
             err.append(f"{sc['id']}: starts {stamp(sc['start'])}, previous ended {stamp(prev)}")
         prev = sc["end"]
         time_shots(sc, err)
-        time_voice(sc, i == 0, err, warn, planned=not meas)
+        time_voice(sc, i == 0, err, warn, planned=not meas, cap=cap)
         if sc["lines"] and sc["lines"][-1]["t"] + sc["lines"][-1]["d"] > (secs(sc["vend"]) if sc.get("vend") else sc["end"]) + 0.05:
             err.append(f"{sc['id']}: last voice block runs past the scene's voice end")
         if not sc.get("need"):
             warn.append(f"{sc['id']}: no footage status (need:)")
-    if abs(prev - TARGET) > 0.01:
-        err.append(f"scenes end at {stamp(prev)}, target {stamp(TARGET)}")
+    fit = duration.validate(rng, END)
+    if note := duration.advice(rng, fit):  # planned: the writer fixes the story; conformed: diagnostic only
+        (err if not fit["ok"] and not meas else warn).append(
+            f"runtime {duration.fmt(END)} for {intent['text']!r} ({intent['mode']}, acceptable "
+            f"{'-'.join(map(duration.fmt, rng['acceptable']))}): {note}")
     # story count from the runtime (user 2026-11-12, dvr_cowork.vtypes.stories): scene ids k.x, 0.x = intro
     ks = {int(sc["id"].split(".")[0]) for sc in scenes if sc["id"].split(".")[0].isdigit()} - {0}
-    named = parse_name(Path(out).parent) if out else None  # films before the f_ / fa_ prefixes keep their count
-    if named and named["type"] and 8 <= TARGET / 60 <= 180 and not meta.get("stories_reason"):
-        opts = [o["stories"] for o in stories(TARGET / 60)["options"]]
+    if named and named["type"] and 8 <= nominal <= 180 and not meta.get("stories_reason"):
+        opts = [o["stories"] for o in stories(nominal)["options"]]
         if len(ks) not in opts:
-            warn.append(f"{len(ks)} stories in {TARGET / 60:g} min; options {opts} (profile stories), "
+            warn.append(f"{len(ks)} stories in {nominal:g} min; options {opts} (profile stories), "
                         "or a `stories_reason:` header line")
     for a, b in zip(lines, lines[1:]):
         if a["t"] + a["d"] > b["t"] + 0.05:
@@ -242,14 +276,25 @@ def build(src_path, out, check=False):
     voiced = sum(l["d"] for l in lines)
     last_end = lines[-1]["t"] + lines[-1]["d"]
     allrests = [r for sc in scenes for r in sc["rests"]]
+    # projected pacing on the timeline clock (vo-sync moves the first line to VO_START); doc-edit re-measures real speech
+    sh = max(0.0, VO_START - lines[0]["t"])
+    vis = [[sc["start"] + sh, sc["end"] + sh, sc["visual_only"], "PENDING" in sc.get("need", "")]
+           for sc in scenes if sc.get("visual_only")]  # scene key `visual_only: <why>` = an approved rest
+    vis.append([END + sh - 28, END + sh, "channel ending: last line by E-0:28, final wide + end screen", False])
+    pr = pacing.report([(l["t"] + sh, l["t"] + l["d"] + sh) for l in lines], END + sh, {"pacing": {**pol, "intro_s": pol["intro_s"] + sh}},
+                       beats=[(sc["start"] + sh, sc["end"] + sh, sc.get("beat")) for sc in scenes], exceptions=vis,
+                       quality="PLANNED estimate" if not meas else "CONFORMED clip edges")
     qa = [f"- Status: **{status}**.",
+          f"- Runtime: {duration.fmt(END)} (asked {intent['text']!r}, {intent['mode']}: {fit['status']}; preferred "
+          f"{'-'.join(map(duration.fmt, rng['preferred']))}). Timing here is planned; the measured narrator and the cut decide.",
           f"- Scenes: {len(scenes)}, contiguous 00:00.0–{stamp(prev)}; every scene's shots add up to its span (checked to 0.05 s).",
           f"- Shots: {len(shots)}; median {sorted(s['dur'] for s in shots)[len(shots) // 2]:.1f} s; longest {longest['id']} {longest['dur']:.1f} s; "
           f"no shot over {SHOT_MAX:.0f} s unless marked long (≤ {LONG_MAX:.0f} s, continuous action); no repeated picture.",
-          f"- Voice: {len(lines)} blocks, {words} words, {voiced / 60:.1f} min ({voiced / TARGET:.0%} of runtime); "
+          f"- Voice: {len(lines)} blocks, {words} words, {voiced / 60:.1f} min ({voiced / END:.0%} of runtime); "
           f"{sum(1 for l in lines if l['pin'])} blocks pinned to picture; no overlaps; last block ends {stamp(last_end)}.",
           f"- Rests without narrator ≥ {REST_LIST:.0f} s: {len(allrests)}, total {sum(b - a for a, b, _ in allrests) / 60:.1f} min; "
-          f"each listed with its shots, sound and viewer hook (rests ≥ {REST_HOOK:.0f} s are checked for a hook)."]
+          f"each listed with its shots, sound and viewer hook (rests ≥ {REST_HOOK:.0f} s are checked for a hook).",
+          f"- Pacing (rules v{pace}): " + pacing.text(pr).replace("\n", "\n  ")]
     qa += [f"- WARN: {w}" for w in warn] or ["- Warnings: none."]
     report = "\n".join(qa)
     if "--report" in sys.argv:  # planning table: what a writer needs to place shots and hooks, nothing else
@@ -275,7 +320,7 @@ def build(src_path, out, check=False):
             if k == "line":
                 return stamp(lines[int(v) - 1]["t"])
             return {"budget": f"{words:,} words in {len(lines)} voice blocks ≈ {voiced / 60:.1f} min of voice "
-                              f"({voiced / TARGET:.0%} of runtime); the other {(TARGET - voiced) / 60:.1f} min are the picture-and-sound "
+                              f"({voiced / END:.0%} of runtime); the other {(END - voiced) / 60:.1f} min are the picture-and-sound "
                               f"passages listed under every scene",
                     "status": status, "lastend": stamp(last_end)}[k]
         return re.sub(r"\{\{(\w+)(?::([\w.-]+))?\}\}", rep, text)
@@ -355,7 +400,7 @@ def build(src_path, out, check=False):
            "| Status | Scenes |", "| --- | --- |"]
     for tag in ("MUST", "ALT", "PENDING"):
         vp.append(f"| {tag} | " + "; ".join(f"{sc['id']} {sc['need']}" for sc in scenes if tag in sc.get("need", "").split("—")[0]) + " |")
-    vp += ["", "## Cut map, every shot (00:00–60:00)", "",
+    vp += ["", f"## Cut map, every shot (00:00–{stamp(END)[:-2]})", "",
            "Flags: ! key shot (must exist), long = continuous take up to 12 s, cb = callback (other frames of a clip used earlier, never the same frames), black = black slug. "
            "Voice = narrator blocks heard over the shot (planned).", "",
            "| Shot | In | Out | Dur | Size | Picture / observable action | A5 natural sound | Voice | Flags |",
@@ -376,13 +421,19 @@ def build(src_path, out, check=False):
     print(report)
     # the skill's own contract check, run on what was just written
     cmd = [sys.executable, str(Path(__file__).with_name("validate_four_files.py")), str(out),
-           "--target-minutes", f"{TARGET / 60:g}", "--wpm", f"{wpm:g}"]
+           "--runtime-minutes", f"{END / 60:.6f}", "--wpm", f"{wpm:g}"]
     if meas:
         cmd += ["--durations-json", str(Path(src_path).with_name("durations.json"))]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     print("validator:", (r.stdout + r.stderr).strip().replace("\n", " | "))
     if r.returncode:
         sys.exit("validator failed")
+    if named:  # the video's duration manifest (doc-edit / done read it); measured MP3s also teach the voice's wpm
+        voice_s = sum(l["d"] for l in lines)
+        duration.record(Path(out).parent, intent, floor_s=floor, lang=lang, planned_s=END, wpm_used=wpm,
+                        estimated_narrator_s=None if meas else voice_s, narrator_s=voice_s if meas else None,
+                        narrator_wpm=round(words * 60 / voice_s, 1) if meas else None, pacing_version=pace,
+                        pacing={k: pr[k] for k in ("status", "quality", "flags")}, pacing_exceptions=vis)
 
 
 SELFTEST = """=== META

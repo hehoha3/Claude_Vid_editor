@@ -8,7 +8,8 @@ from .core import (Stop, atomic_text, digest, event, lock, numbered, object_hash
                    probe, prod, read_json, run, stamp, unchanged, video_path, write_json, day_project)
 from .story import build, load_plan, pinned_profile, prompt_text, region_locks
 from ..prompt_rules import PROMPT_FILES, txt_text, dur_s, shot_id, shot_size
-from ..vtypes import shot_media
+from .. import duration
+from ..vtypes import MIN_MINUTES, shot_media
 
 
 ROTATION=("migration","lost","predator","mother","throne")
@@ -42,13 +43,17 @@ def next_video(key, region="frozen", base="D:/", lang="en"):
             "next_archetype":ROTATION[(ROTATION.index(last)+1)%5] if last else ROTATION[0],"recent":recent}
 
 
-def initialize(video, minutes=None, title=None, region=None, profile="full_ai"):
+def initialize(video, minutes=None, title=None, region=None, profile="full_ai", duration_text=None):
+    """duration_text: the user's words ("1h", "exact 10m", "8-12m"); default natural `minutes`."""
     import math
     from ..profile import create
     v=video_path(video)
     source=prod(v)/"story.json"
     if source.exists():
         raise Stop(f"Already initialized: {source}")
+    intent=duration.parse(duration_text) if duration_text else None
+    if minutes is None and intent:
+        minutes=intent["nominal_s"]/60
     if minutes is not None and not math.isfinite(minutes):
         raise Stop("minutes must be a number")
     # Pins the profile first (video.project.json + .production/profile.lock.json): later profile edits never move this film.
@@ -57,7 +62,9 @@ def initialize(video, minutes=None, title=None, region=None, profile="full_ai"):
     for folder in ("audios","shots",".production"):
         (v/folder).mkdir(parents=True,exist_ok=True)
     # This is deliberately a contract, not a machine-generated imitation of an existing film.
-    write_json(source, {"schema":2,"title":title or v.name,"target_minutes":minutes,"fps":24,"wpm":155,
+    intent=intent or duration.parse(f"{minutes:g}m")
+    duration.record(v,intent,file=prod(v)/"duration.json",floor_s=MIN_MINUTES*60)
+    write_json(source, {"schema":2,"title":title or v.name,"target_minutes":minutes,"duration":intent["text"],"fps":24,"wpm":155,
         "premise":"", "central_question":"", "payoff":"", "characters":[],"environment":"","geography":"",
         "synthetic_disclosure":"An original AI-generated wildlife dramatization; not footage of a documented event.",
         "scenes":[]})
@@ -90,6 +97,10 @@ def conform(video):
             raise Stop("Audio problems:\n"+"\n".join(failures))
         new=build(v,[media[str(i)]["duration"] for i in paths])
         write_json(prod(v)/"voice_media.json",media)
+        if source.get("duration"):  # films pinned before 2026-12-09 have no request words: no manifest, old policy
+            duration.record(v,duration.parse(source["duration"]),file=prod(v)/"duration.json",floor_s=MIN_MINUTES*60,
+                            lang=source.get("lang","en"),planned_s=new["runtime_f"]/new["fps"],
+                            narrator_s=sum(m["duration"] for m in media.values()))
         event(v,"VOICE_CONFORMED",plan_hash=object_hash(new),source_hash=new["source_hash"],voice_blocks=len(media))
         return {"blocks":len(media),"occupancy":new["voice_occupancy"],"runtime_s":new["runtime_f"]/new["fps"]}
 

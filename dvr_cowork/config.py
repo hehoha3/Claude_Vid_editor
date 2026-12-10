@@ -46,6 +46,25 @@ DEFAULTS: dict = {
         "color_low_confidence": "Orange",
         "color_pushed": "Pink",
     },
+    # Natural duration policy (dvr_cowork.duration): an asked runtime is nominal; [duration] in config.toml overrides.
+    # wpm_* = planning narrator rate until the film's own / earlier films' measured MP3s replace it.
+    "duration": {
+        "preferred_min": 11 / 12, "preferred_max": 1.25,
+        "acceptable_min": 5 / 6, "acceptable_max": 1.5,
+        "exact_tolerance_s": 1.0,
+        "wpm_en": 150.0, "wpm_es": 150.0,
+    },
+    # Narration pacing (dvr_cowork.pacing, input/plan_2.md): diagnostic targets, never quotas. gaps = [preferred max,
+    # review threshold] s from the end of real speech to the next; coverage = [low, high, window s, step s].
+    "pacing": {
+        "enabled": True,  # rollback: false = build_four_files spreads rests evenly again (the report still runs)
+        "intro_s": 90.0, "opening_end_s": 300.0,
+        "gaps": {"cold_open": [8, 12], "intro": [5, 8], "opening": [6, 10], "body": [7, 12],
+                 "observation": [7, 12], "action": [10, 15], "transition": [9, 15], "aftermath": [10, 15],
+                 "outro": [8, 12]},
+        "coverage": {"intro": [0.45, 0.70, 30, 5], "opening": [0.45, 0.70, 60, 10], "body": [0.30, 0.75, 120, 15]},
+        "dense_gap_s": 1.5, "dense_run_s": 35.0,
+    },
     "paths": {
         "work_dir": ".work",
         "models_dir": ".models",
