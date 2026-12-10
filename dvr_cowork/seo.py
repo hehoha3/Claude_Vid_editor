@@ -1,18 +1,17 @@
 r"""YouTube SEO -> <video folder>\SEO.md, every video type (/doc-edit done writes it).
 
-    .venv/Scripts/python.exe -m dvr_cowork youtube seo <video folder> [--query Q ...]   facts + trend digest (vidIQ path)
-    .venv/Scripts/python.exe -m dvr_cowork youtube seo <video folder> --gemini          vidIQ not usable: Gemini draft
+    .venv/Scripts/python.exe -m dvr_cowork youtube seo <video folder> [--query Q ...]   facts + trend digest (Claude drafts)
+    .venv/Scripts/python.exe -m dvr_cowork youtube seo <video folder> --gemini          Gemini writes the draft instead
     .venv/Scripts/python.exe -m dvr_cowork youtube seo <video folder> --write           seo_draft.json -> SEO.md
     .venv/Scripts/python.exe -m dvr_cowork.seo --selftest
 
 1. Trends (footage types: this module, facts from .work/doc_edit/<video>/spec.txt; full-AI: fullai.seo): the most
    viewed long videos of 90 days for 3 queries (YouTube Data API search bucket, shared research cache 7 days) -> title
    patterns, view-weighted words, frequent tags. No transcript is read.
-2. Draft .work/doc_edit/<video>/seo_draft.json (user 2026-11-26: vidIQ first, Gemini when vidIQ has no credits):
-   vidIQ path = Claude writes it from the digest + vidIQ keyword_research / score_title numbers; --gemini = one
-   Gemini call (gemini-assist bridge, JSON, 5 title candidates, the first 3 used). Shape:
-   {"titles": ["" or {"text": "", "vidiq": 0}, ... first 3 used], "hook": "", "bullets": [""], "summary": "",
-    "chapters": [""], "tags": ["" or {"tag": "", "score": 0, "volume": 0, "competition": 0}], "hashtags": [""]}
+2. Draft .work/doc_edit/<video>/seo_draft.json: Claude writes it from the digest (default); --gemini = one Gemini
+   call (gemini-assist bridge, JSON, 5 title candidates, the first 3 used). Shape:
+   {"titles": ["", ... first 3 used], "hook": "", "bullets": [""], "summary": "", "chapters": [""], "tags": [""],
+    "hashtags": [""]}
 3. --write: titles framed (footage: WILD <REGION> | <middle> | Wildlife Documentary), description built by code
    (chapter times from the spec, fixed AI disclosure, subscribe line, hashtags), tags cut to 500 chars, FLAG lines
    (animal not in the cast, URL, < 3 chapters) -> <video>\SEO.md.
@@ -204,8 +203,8 @@ def trends(vdir, qs=None):
 
 
 def research(vdir, qs=None):
-    """vidIQ path (default, user 2026-11-26): film facts + trend digest for Claude, who adds vidIQ numbers and writes
-    seo_draft.json (~1k tokens). vidIQ out of credits / down -> gemini_draft instead."""
+    """Default: film facts + trend digest for Claude, who writes seo_draft.json (~1k tokens); gemini_draft = the
+    Gemini alternative."""
     vdir = Path(vdir)
     f, lang, film, digest, qs, units = trends(vdir, qs)
     frame = ("<REGIÓN> SALVAJE | <middle> | Documental de Vida Salvaje" if lang == "es"
@@ -216,11 +215,11 @@ def research(vdir, qs=None):
         + [film, f"TITLE FRAME (code adds it): {frame}; middle part <= 55 chars, no '|'",
            f"QUERIES: {'; '.join(qs)} ({units} API requests; 0 = cached {CACHE_DAYS} days)", "", digest,
            "", f"DRAFT -> {work_dir(vdir) / 'seo_draft.json'}, then: youtube seo \"{vdir}\" --write",
-           f"vidIQ not usable -> youtube seo \"{vdir}\" --gemini"])
+           f"Gemini draft instead -> youtube seo \"{vdir}\" --gemini"])
 
 
 def gemini_draft(vdir, qs=None):
-    """Fallback when vidIQ is out of credits / down (user 2026-11-26): one Gemini call -> seo_draft.json (5 title
+    """Gemini alternative to Claude's draft: one Gemini call -> seo_draft.json (5 title
     candidates, first 3 used; old draft -> seo_draft_prev.json). Claude checks the titles against the film after."""
     vdir = Path(vdir)
     draft = work_dir(vdir) / "seo_draft.json"
@@ -265,23 +264,17 @@ def _text(x, key):
 
 
 def write_md(vdir, titles, desc, tags, flags, lang):
-    """-> <video>\\SEO.md. titles / tags: str or dicts carrying the vidIQ numbers."""
+    """-> <video>\\SEO.md. titles: {"text"} dicts; tags: str (old drafts' {"tag"} dicts read too)."""
     keep = tag_budget([_text(t, "tag") for t in tags])
     if len(keep) < len({_text(t, "tag").strip().lower() for t in tags if _text(t, "tag").strip()}):
         flags.append(f"tags trimmed to {len(keep)} (500-char limit)")
-    rows = {_text(t, "tag").strip().lower(): t for t in tags if isinstance(t, dict)}
-    cols = list(dict.fromkeys(k for t in rows.values() for k in t if k != "tag"))
     chars = len(",".join(f'"{t}"' if " " in t else t for t in keep))  # YouTube's count, as tag_budget
     md = [f"# SEO {Path(vdir).name}", "",
           f"Ngôn ngữ: {lang} · Category: Pets & Animals · Altered or synthetic content: Yes", "",
           "## Titles (tốt nhất trước)", ""]
-    md += [f"{i}. {_text(t, 'text')}" + (f"  (vidIQ {t['vidiq']})" if isinstance(t, dict) and t.get("vidiq") is not None
-                                          else "") for i, t in enumerate(titles, 1)]
+    md += [f"{i}. {_text(t, 'text')}" for i, t in enumerate(titles, 1)]
     md += ["", "## Description", "", "```", desc, "```", "", f"## Tags ({len(keep)} tags, {chars}/500 ký tự)", "",
            "```", ", ".join(keep), "```"]
-    if cols:
-        md += ["", "| tag | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
-        md += [f"| {t} | " + " | ".join(str(rows[t].get(c, "")) for c in cols) + " |" for t in keep if t in rows]
     if flags:
         md += ["", "## FLAG", ""] + [f"- {x}" for x in flags]
     out = Path(vdir) / "SEO.md"  # derived from seo_draft.json: rewritten in place
@@ -292,8 +285,7 @@ def write_md(vdir, titles, desc, tags, flags, lang):
 def build(d, f, channel, lang="en"):
     """Claude's draft + spec facts -> (titles, description, tags, flags)."""
     flags, tx = [], TEXT[lang]
-    titles = [{"text": full_title(_text(t, "text"), f["region"], lang),
-               "vidiq": t.get("vidiq") if isinstance(t, dict) else None} for t in d["titles"][:3]]
+    titles = [{"text": full_title(_text(t, "text"), f["region"], lang)} for t in d["titles"][:3]]
     names = d.get("chapters", [])
     if len(names) != len(f["chapters"]):
         flags.append(f"chapter names {len(names)} != {len(f['chapters'])} chapters: generic names used for the rest")
@@ -354,11 +346,11 @@ def selftest():
     assert t == ["a b"], t  # duplicate dropped; "a b" = 5 + comma + 495 = 501 > 500 -> cut there
     assert full_title("WILD AMAZON | Who Hunts? | Wildlife Documentary", "amazon") == \
         full_title("Who Hunts?", "amazon") == "WILD AMAZON | Who Hunts? | Wildlife Documentary"
-    g = {"titles": [{"text": "Why the Jaguar Climbs", "vidiq": 71}, "The Lion Waits", "Where the River Goes"],
+    g = {"titles": [{"text": "Why the Jaguar Climbs"}, "The Lion Waits", "Where the River Goes"],
          "hook": "H.", "bullets": ["🐆 jaguar"], "summary": "S.", "chapters": ["Cold open", "The bank", "The forest"],
-         "tags": [{"tag": "Jaguar", "score": 80, "volume": 12000}, "amazon"], "hashtags": ["#WildAmazon", "bad tag", "#Jaguar"]}
+         "tags": [{"tag": "Jaguar"}, "amazon"], "hashtags": ["#WildAmazon", "bad tag", "#Jaguar"]}
     titles, desc, tags, flags = build(g, f, "Shadow Canopy")
-    assert titles[0] == {"text": "WILD AMAZON | Why the Jaguar Climbs | Wildlife Documentary", "vidiq": 71}, titles
+    assert titles[0] == {"text": "WILD AMAZON | Why the Jaguar Climbs | Wildlife Documentary"}, titles
     assert "00:00 Cold open\n01:34 The bank\n08:03 The forest" in desc, desc
     assert desc.endswith("#WildAmazon #Jaguar") and "Shadow Canopy" in desc
     assert flags == ["title 'WILD AMAZON | The Lion Waits | Wildlife Documentary' names lion: not in the cast"], flags
@@ -367,8 +359,8 @@ def selftest():
     with tempfile.TemporaryDirectory() as tmp:
         out = write_md(tmp, titles, desc, tags, flags, "en")
         md = out.read_text("utf-8")
-        assert "1. WILD AMAZON | Why the Jaguar Climbs | Wildlife Documentary  (vidIQ 71)\n2. WILD AMAZON | The Lion" in md
-        assert "```\njaguar, amazon\n```" in md and "| tag | score | volume |\n|---|---|---|\n| jaguar | 80 | 12000 |" in md, md
+        assert "1. WILD AMAZON | Why the Jaguar Climbs | Wildlife Documentary\n2. WILD AMAZON | The Lion" in md
+        assert "```\njaguar, amazon\n```" in md and "| tag |" not in md, md
         assert "## FLAG\n\n- title 'WILD AMAZON | The Lion Waits" in md
         write_md(tmp, titles, desc, ["x" * 499, "y"], [], "en")
         assert not (Path(tmp) / "SEO_prev.md").exists()  # video folder stays clean

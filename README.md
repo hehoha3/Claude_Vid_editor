@@ -326,7 +326,7 @@ dòng của file `transcript` là một file mp3, đặt tên theo số.
 |---|---|---|---|
 | 1 | `/doc-edit D:\Chann_1_ShadowCanopy\fa_amazon_051126_1` | Đặt giọng đọc + phụ đề, chọn footage cho từng câu, dựng intro + thân phim; `fa_`: viết câu lệnh cho các shot **THIẾU** của intro + story 1. Rồi dừng | `fa_`: tạo clip AI theo câu lệnh, lưu vào `shots\` đúng tên `shot_id`. Clip có logo: `/doc-edit logo` rồi `/doc-edit delogo` |
 | 2 | `fa_`: `/doc-edit after-gen-vid <video>`; không tạo clip / phim `f_`: `/doc-edit fill-THIEU <video>` | Đặt mỗi clip vào đúng chỗ của nó, lấp nốt chỗ THIẾU bằng footage có sẵn, chỉnh màu, kiểm tra khung hình. Rồi dừng | Xem phim trong Resolve, nói chỗ cần sửa |
-| 3 | `/doc-edit done <video>` | Ghi license nhạc, xuất `Done_<video>.mp4` (có `shots\intro.mp4` thì intro kênh được ghép trước phim), viết `SEO.md` (3 tiêu đề có điểm vidIQ, mô tả, tags) = xong video | Kiểm tra file phim |
+| 3 | `/doc-edit done <video>` | Ghi license nhạc, xuất `Done_<video>.mp4` (có `shots\intro.mp4` thì intro kênh được ghép trước phim), viết `SEO.md` (3 tiêu đề, mô tả, tags) = xong video | Kiểm tra file phim |
 
 Clip AI chỉ nằm trong 21 phút đầu (câu lệnh tạo clip chỉ cho đoạn này, sau đó toàn footage có sẵn) và chiếm tối đa
 20 % thời lượng hình; phim `f_` không dùng clip AI. Màu tự chỉnh lại khi cần: `/doc-edit color`.

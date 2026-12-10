@@ -423,14 +423,14 @@ class ProductionTests(unittest.TestCase):
         install(self.video)
         draft={"titles":["Snow Leopard Hunts a Mother Ibex | Wildlife Documentary",
                          "The Mountain Goat Who Would Not Fall | Wildlife Documentary","Wolves at the Ledge | Shadow Canopy"],
-               "hook":"H.","summary":"S.","tags":[{"tag":"snow leopard","score":70},"ibex"],"hashtags":["#Wildlife","bad tag"]}
-        draft["titles"][1]={"text":draft["titles"][1],"vidiq":64}
+               "hook":"H.","summary":"S.","tags":[{"tag":"snow leopard"},"ibex"],"hashtags":["#Wildlife","bad tag"]}
+        draft["titles"][1]={"text":draft["titles"][1]}
         out=seo.assemble(self.video,draft)
         md=(self.video/"SEO.md").read_text("utf-8")
-        self.assertIn("2. The Mountain Goat Who Would Not Fall | Wildlife Documentary  (vidIQ 64)",md)
+        self.assertIn("2. The Mountain Goat Who Would Not Fall | Wildlife Documentary\n",md)
         self.assertIn("Chapters\n00:00 Opening\n01:00 Fixture 2",md)
         self.assertIn("not actual event footage.\n\n#Wildlife\n```",md)
-        self.assertIn("```\nsnow leopard, ibex\n```",md);self.assertIn("| snow leopard | 70 |",md);self.assertIn("Ngôn ngữ: en",md)
+        self.assertIn("```\nsnow leopard, ibex\n```",md);self.assertNotIn("| tag |",md);self.assertIn("Ngôn ngữ: en",md)
         flags=[x for x in out.splitlines() if "FLAG" in x]
         self.assertEqual(len(flags),2,out)  # wolf + leopard are not in the ibex-only fixture cast; goat is fine
         st=core.read_json(core.prod(self.video)/"story.json");st["lang"]="es"

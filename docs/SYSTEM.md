@@ -16,7 +16,7 @@ Hãy hình dung một đoàn làm phim nhỏ, ai cũng có việc riêng:
 | **Người ghi chép** | Thư mục `.work\knowledge` | Nhớ các quyết định, quy tắc bạn đã dặn, video nào đang ở bước nào |
 | **Phòng dựng** | DaVinci Resolve | Nơi phim thật sự được ghép lại. Claude điều khiển Resolve qua "cửa sau" (scripting), không bấm chuột thay bạn |
 | **Trợ lý xem hình** | Gemini | Soi still (`frames --gemini`), chỉ dòng code cần đọc |
-| **Nghiên cứu SEO** | YouTube + vidIQ | Tìm video đang hot, điểm từ khoá / tiêu đề → `SEO.md` |
+| **Nghiên cứu SEO** | YouTube Data API | Tìm video đang hot, mẫu tiêu đề / tags nhiều view → `SEO.md` |
 
 **Vì sao làm vậy?** Claude giỏi suy nghĩ nhưng mỗi chữ nó đọc đều tốn tiền. Vì thế việc lặp lại, máy móc giao cho
 script; Claude chỉ đọc bản tóm tắt ngắn rồi ra quyết định. Kết quả là nhanh, rẻ, và Claude không phải xem lại từng
@@ -53,7 +53,7 @@ hầu như không cần gõ nó: Claude tự gọi.
           ├─► Gemini API (rẻ, chỉ đọc; dvr_cowork/gemini.py + gemini_bridge.py): `locate` (chỉ ra dòng code cần đọc);
           │     `vision` (`frames --gemini`: OK / FLAG từng still, Claude chỉ xem ảnh bị FLAG + ảnh đối chứng); Claude duyệt
           │     (prompt shot thiếu: Claude tự viết, 2026-11-02; VI của Timestamp: Claude tự viết, 2026-11-05)
-          ├─► YouTube Data API (chỉ đọc): tìm trend (title, từ khoá, tags nhiều view); vidIQ (MCP): điểm từ khoá / title
+          ├─► YouTube Data API (chỉ đọc): tìm trend (title, từ khoá, tags nhiều view)
           └─► PostgreSQL dvr_library (tuỳ chọn: bản sao để truy vấn)
 ```
 
@@ -228,8 +228,8 @@ audios/ (screenplay + timestamp EN/VI + mp3/1..n)
          → render Done_<video>.mp4 (preset "YouTube 1080 HEVC", tắt phụ đề). Resolve vẫn mở; bạn tự
          chuyển thư mục vào _done
    Song song (không cần Resolve): seo.py: spec.txt (# FILM, # BIBLE, # CAST) + YouTube search (video dài nhiều view
-           90 ngày) → vidIQ (keyword_research + score_title) → Claude viết seo_draft.json → `youtube seo --write` =
-           <video>\SEO.md: 3 title có điểm vidIQ, dạng "WILD <VÙNG> | ... | Wildlife Documentary" + description
+           90 ngày) → Claude viết seo_draft.json (hoặc `--gemini`) → `youtube seo --write` =
+           <video>\SEO.md: 3 title, dạng "WILD <VÙNG> | ... | Wildlife Documentary" + description
            (chapters, ghi rõ có AI) + tags (≤ 500 ký tự) = xong video
 ```
 Luồng trên là **footage / footage+AI** (`f_` bỏ qua missing.py và Case 1: plan.py không dùng clip AI); full-AI: mục 5.4. Trạng thái từng video (`.\dvr.cmd jobs status`) nằm trong `.work/automation/jobs.sqlite3`: Python tự ghi,
@@ -317,7 +317,7 @@ dài hơn mỗi story 5–12 phút (thường 6–10), Story 1 dài nhất; th�
   │                        hook 30 s (10-12 cut 2-4 s) → intro lên V1 → nhạc A7/A8 + gió A3/A4 + chim A5 → check
   │ ── dừng: bạn review (không chỉnh màu)
 /doc-edit done <video>   → ai done --apply: kiểm tra timeline thật → render (không ghi đè, _v2) → ai render-status
-/doc-edit seo <video>    → chỉ viết lại SEO.md (youtube seo → vidIQ → seo_draft.json → youtube seo --write)
+/doc-edit seo <video>    → chỉ viết lại SEO.md (youtube seo → seo_draft.json → youtube seo --write)
 ```
 Đổi phiên bản profile của phim đã ghim (ví dụ v2 → v3) chỉ khi `shots\` còn trống: `.\dvr.cmd profile migrate <video>
 [--to N] [--apply]` (giữ bản cũ `*.v<N>_<giờ>.json`), rồi `ai prompts --renumber`.
@@ -410,7 +410,7 @@ Ví dụ: `SELECT count(*) FROM clips WHERE tags->'species' ? 'lion' AND tags->>
 | Cache: Whisper, YOLO, vector caption, màu nền, LUFS, vector memory | Lần sau nhanh (plan ~20-60 s cho ~1000 shot) |
 | PostgreSQL cho câu hỏi xuyên video | Một câu SQL thay vì script quét JSON |
 | Preflight một lệnh; việc bị chặn không thử lại | Không mất lượt vô ích |
-| SEO: Python lọc trend + dựng description, Claude viết ~1k token draft theo điểm vidIQ (~35 credit / phim) | Title / tags theo số liệu thật; ~300 / 10.000 quota YouTube mỗi ngày, cache 7 ngày |
+| SEO: Python lọc trend + dựng description, Claude viết ~1k token draft từ trend digest | Title / tags theo video nhiều view thật; ~300 / 10.000 quota YouTube mỗi ngày, cache 7 ngày |
 | Dịch VI: Claude tự viết toàn bộ trong source (user 2026-11-05, không Gemini). Prompt: chỉ slot THIẾU của intro + story 1 (vài chục / phim thay vì ~375), Claude viết tay từng prompt; sau story 1 tự lấp bằng footage thay thế | Ít prompt hơn ~85 %, không cần generator |
 | Gemini `locate` (file lớn: Gemini chỉ ra khoảng dòng, Claude chỉ Read đoạn đó) và `vision` (`frames --gemini`: Claude chỉ xem still bị FLAG + ảnh đối chứng) | Token đọc code và ảnh |
 | Skill máy móc chạy `model: sonnet` (scan-source, tag-source, hide-logo, process-ai-video, thumbnail, research-youtube, /project-status, /sync-vo); skill cần phán đoán theo model của phiên | Rẻ hơn ở bước không cần suy luận |

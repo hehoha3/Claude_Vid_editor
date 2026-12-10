@@ -162,8 +162,7 @@ def rising(api, cfg, preset, days=10, n=20, ai=False, min_m=None):
     rank = {"observed": 0, "insufficient_history": 1, "invalid": 2, "raw": 1}
     items.sort(key=lambda x: (rank[x["evidence"]], -(x.get("vph") or 0), -(x["views"] or 0)))
     if not ok:
-        warn.append("VPH / growth need YouTube approval (config policy); sorted by raw views. Licensed provider "
-                    "numbers (vidIQ) only when the user asks.")
+        warn.append("VPH / growth need YouTube approval (config policy); sorted by raw views.")
     return summary("rising", api, cfg, items[:n], warn, found=len(set(ids)), preset=preset, days=days, min_minutes=min_m)
 
 
@@ -228,7 +227,7 @@ def outliers(api, cfg, wl, topic=None, days=30, n=10):
     else:
         items.sort(key=lambda x: -(x["views"] or 0))
         warn.append("outlier ratio needs YouTube approval (config policy): these are recent uploads by raw views, "
-                    "candidate_for_manual_review. vidIQ outliers (licensed provider) only when the user asks.")
+                    "candidate_for_manual_review.")
     return summary("outliers", api, cfg, items[:n], warn, found=len(items), watchlist=wl, topic=topic, days=days)
 
 

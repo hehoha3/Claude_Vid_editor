@@ -196,7 +196,7 @@ def main(argv=None):
     sub.add_parser("channels")
     q = sub.add_parser("seo")
     q.add_argument("video"); q.add_argument("--write", action="store_true"); q.add_argument("--query", action="append")
-    q.add_argument("--gemini", action="store_true", help="vidIQ not usable: Gemini writes seo_draft.json (footage types)")
+    q.add_argument("--gemini", action="store_true", help="Gemini writes seo_draft.json instead of Claude (footage types)")
     q = sub.add_parser("trends"); q.add_argument("channel"); q.add_argument("--query", action="append")
     q = sub.add_parser("reference"); q.add_argument("channel"); q.add_argument("url")
     a = ap.parse_args(argv)

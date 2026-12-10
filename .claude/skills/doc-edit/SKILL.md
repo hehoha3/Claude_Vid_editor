@@ -126,8 +126,8 @@ epic opener on the hit, teaser to ~1:30.
 | `/doc-edit ingest --fill [--sub mm:ss]` | `ingest` then `fill`, then stop for review | tagged, filed, THIẾU left, placed |
 | `/doc-edit place` | `references/place-fill.md` | backup, placed, deviation, gaps, audio, markers |
 | `/doc-edit color` ("đồng bộ màu") | load `/colorist`: `light.py plan` -> golden-grass preview -> `apply` (backup) -> frame check (Working rules) | spread before -> after, AI toned down, frames checked |
-| `/doc-edit done [<video> ...]` ("xong video") | `references/done.md`: A `ledger.py done <video>` (run_in_background; full-AI = `$E8 done --apply`): ledger, `audio_licenses.md` when missing (`--licenses` rewrites; alone: `ledger.py licenses <video>`), `shots\intro.mp4` -> `7. Open/vidK` + `master_channN_vidK`, render `Done_<video>.mp4` (a checked one is kept); B while it renders: `youtube seo` digest -> vidIQ keywords + title scores -> `seo_draft.json` -> `youtube seo --write` = `<video>\SEO.md` (3 titles, description, tags) | licenses (count), `master:` line, `render:` line (file checked: length = timeline, video + audio), SEO.md: 3 titles + vidIQ scores, tags count, FLAG |
-| `/doc-edit seo [<video>]` | B of `references/done.md` alone (no render) | SEO.md path, 3 titles + vidIQ scores, FLAG |
+| `/doc-edit done [<video> ...]` ("xong video") | `references/done.md`: A `ledger.py done <video>` (run_in_background; full-AI = `$E8 done --apply`): ledger, `audio_licenses.md` when missing (`--licenses` rewrites; alone: `ledger.py licenses <video>`), `shots\intro.mp4` -> `7. Open/vidK` + `master_channN_vidK`, render `Done_<video>.mp4` (a checked one is kept); B while it renders: `youtube seo` digest -> `seo_draft.json` -> `youtube seo --write` = `<video>\SEO.md` (3 titles, description, tags) | licenses (count), `master:` line, `render:` line (file checked: length = timeline, video + audio), SEO.md: 3 titles + vidIQ scores, tags count, FLAG |
+| `/doc-edit seo [<video>]` | B of `references/done.md` alone (no render) | SEO.md path, 3 titles, FLAG |
 | `/doc-edit status` | `state.py status` (files only) | the table |
 | `/doc-edit reframe [<video>]` | `references/reframe.md` | |
 

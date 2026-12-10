@@ -218,8 +218,8 @@ Chỉ làm khi bạn **đã xem xong và hài lòng**.
 | Render ra file mp4 + viết SEO | `/doc-edit done` (hoặc "xong video") |
 | Chỉ viết lại SEO | `/doc-edit seo` |
 
-- `done` = render thành `Done_<tên video>.mp4` + viết `SEO.md` trong thư mục video: 3 tiêu đề (điểm vidIQ, tốt
-  nhất trước), 1 mô tả có chapter, tags (điểm vidIQ). Xong bước này là xong video.
+- `done` = render thành `Done_<tên video>.mp4` + viết `SEO.md` trong thư mục video: 3 tiêu đề (tốt
+  nhất trước), 1 mô tả có chapter, tags. Xong bước này là xong video.
 
 Thumbnail: gõ `/thumbnail` kèm ảnh bạn có. Kết quả nằm ở `<video>\thumb\`.
 Ảnh bạn chọn đặt tên `done.*`.

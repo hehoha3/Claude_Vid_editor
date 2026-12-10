@@ -28,8 +28,7 @@ An existing source (`.production\story.json` = full-AI, `four_files.src.md` = fo
 2. **Trends, one research pack** (plan 2026-11-20: one collection per niche, no duplicate trend calls):
    full-AI = `$E8 next-video Chann_N --region <r> --lang <en|es>` + `$Y trends Chann_N` (shared research cache);
    footage types = `.venv/Scripts/python.exe -m dvr_cowork.youtube_research pack --preset <amazon|africa>-wildlife`
-   (reused 6 h: 0 requests; prints `pack_id`, ≤ 12 items). No vidIQ by default: one `vidiq_outliers` only when the user
-   asks or the pack has < 5 items (label it provider data; credit error -> one line, no retry). Read only the digests;
+   (reused 6 h: 0 requests; prints `pack_id`, ≤ 12 items). Read only the digests;
    trends steer species pairing, setting, title angle — never copy a plot, wording or footage. Note `pack_id` + the
    2–3 proof links in the film's handoff line, never the raw list.
 3. **Three options** per film, strongest by trend evidence; short text card each + one AskUserQuestion (free text =

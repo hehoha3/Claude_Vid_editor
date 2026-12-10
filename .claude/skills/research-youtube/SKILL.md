@@ -7,7 +7,7 @@ description: YouTube market research for wildlife documentaries - top (most view
 # research-youtube
 
 One engine, one CLI call per request (`$R` = `.venv/Scripts/python.exe -m dvr_cowork.youtube_research`); Python
-fetches, caches, filters and ranks; you read only its digest (≤ 12 rows). No vidIQ, browser, Gemini, MCP or subagent
+fetches, caches, filters and ranks; you read only its digest (≤ 12 rows). No browser, Gemini, MCP or subagent
 unless the user asks; never open a video. Read-only YouTube: nothing here uploads or edits.
 
 | User asks | Run |

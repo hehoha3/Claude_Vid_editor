@@ -27,20 +27,18 @@ Search reads title + description + tags, the click comes from the title: searche
 a promise the film breaks (it kills watch time).
 1. `$Y seo "<video>"` (`$Y` = `.venv/Scripts/python.exe -m dvr_cowork youtube`): film facts, title frame, trend digest.
    Under 10 videos -> again with `--query "<species> <prey>"`.
-2. vidIQ (MCP, ~35 credits): `vidiq_keyword_research` (`<main species> documentary`, then the region seed; Spanish
-   film `language` es) -> tag numbers; 5 candidate titles -> `vidiq_score_title` (`type` long) on each full title ->
-   keep the 3 best. No credits / error -> footage types `$Y seo "<video>" --gemini` (Gemini writes the draft), full-AI
-   Claude writes it; say "vidIQ không dùng được: Gemini".
+2. Claude writes the draft from the digest (title patterns, view-weighted words, frequent tags). Footage types may
+   use `$Y seo "<video>" --gemini` instead (Gemini writes the draft; Claude checks it).
 3. Draft at the digest's `DRAFT ->` path, in the narrator's language (`LANGUAGE: es` -> Latin-American Spanish):
-   `{"titles": [{"text": "", "vidiq": 0} x3 best first], "hook": "", "bullets": ["🐆 one per story"], "summary": "",
-   "chapters": ["one per digest chapter"], "tags": [{"tag": "", "score": 0, "volume": 0, "competition": 0}], "hashtags": ["#A", "#B", "#C"]}`
+   `{"titles": ["" x3 best first], "hook": "", "bullets": ["🐆 one per story"], "summary": "",
+   "chapters": ["one per digest chapter"], "tags": [""], "hashtags": ["#A", "#B", "#C"]}`
    - Titles: main species in the first 4 words, 3 different angles, middle part <= 55 chars (code adds the frame); no
      species, kill, fight or superlative the film does not show. Gemini drafts: drop / reorder the false ones.
    - Hook (the 2 lines above "more"): sentence 1 the main keyword, sentence 2 the film's question.
-   - Tags 25-30, lowercase: broad ones, every cast species + alias, low-competition vidIQ long-tail, fitting digest
+   - Tags 25-30, lowercase: broad ones, every cast species + alias, specific long-tail (species + action / place), fitting digest
      tags; never another channel's name or an absent animal.
 4. `$Y seo "<video>" --write` -> `<video>\SEO.md` (description, AI disclosure, tags cut to 500 chars by code). `FLAG`
    -> fix the draft, write again.
 
-Reply: licenses (count), `render:` line, `SEO.md` path + the 3 titles with vidIQ scores (one line why the first), tags
+Reply: licenses (count), `render:` line, `SEO.md` path + the 3 titles (one line why the first), tags
 count, FLAG left, the overwrite question.

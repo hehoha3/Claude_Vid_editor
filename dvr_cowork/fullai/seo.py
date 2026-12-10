@@ -1,6 +1,6 @@
 """Full-AI SEO: cached trend search -> compact digest for Claude -> deterministic <video>/SEO.md (dvr_cowork.seo.write_md).
 
-`dvr_cowork youtube seo <video>` prints film facts + trend digest (~1k tokens). Claude adds vidIQ numbers and writes
+`dvr_cowork youtube seo <video>` prints film facts + trend digest (~1k tokens). Claude writes
 .production/seo_draft.json (3 full titles best first, hook, summary, tags, hashtags, optional chapter names; schema in
 dvr_cowork.seo). `youtube seo <video> --write` builds the description (chapters from plan.json, the story's AI
 disclosure), trims tags to 500 chars and flags animals the film doesn't have. No Gemini.
@@ -148,7 +148,7 @@ def assemble(video,d=None):
     s,species,chapters=film(v)
     d=d or read_json(prod(v)/"seo_draft.json")
     if len(d.get("titles",[]))!=3 or not d.get("hook") or not d.get("tags"): raise Stop("Draft needs 3 titles, hook, tags")
-    titles=[{"text":full_title(_text(t,"text")),"vidiq":t.get("vidiq") if isinstance(t,dict) else None} for t in d["titles"]]
+    titles=[{"text":full_title(_text(t,"text"))} for t in d["titles"]]
     lang=s.get("lang","en")  # Spanish narrator -> Spanish metadata (user 2026-11-17); scene titles are English
     if lang=="es" and not d.get("chapters"): raise Stop(f"Spanish film: give all {len(chapters)} chapter names in Spanish")
     names=d.get("chapters") or [n for _,n in chapters]

@@ -7,7 +7,7 @@
 
 story.json ≈ 90 % of the cost; each round trip re-reads the conversation: batch independent calls, write the story
 once, fix with small Edits, never pull big files into context. Read this file once; never open sibling story.json files, `dvr_cowork/fullai/tests/*.json`
-or the four generated Markdown files (review the source + build summary). vidIQ ≤ one call per run, no balance checks.
+or the four generated Markdown files (review the source + build summary).
 Web search only for one specific factual claim you keep; otherwise narrate observable behaviour, story-framed time.
 
 ## Concept (SKILL.md "Start of a new film": type -> trends -> 3 options -> changes?)
@@ -16,15 +16,14 @@ Web search only for one specific factual claim you keep; otherwise narrate obser
   `a_<lang>_<region>_DDMMYY_N`, `next_archetype`, recent titles / casts; skips `_pushed`; zero / several channel
   folders -> ask) + `$Y trends Chann_N [--query "..."]` (most viewed 4–20 min mountain predator / prey videos of 90
   days by raw views, title patterns, tags; 2 requests per new query, 0 cached 7 days in the shared research cache).
-  No vidIQ by default: one `vidiq_outliers` (long-form) only when the user asks or the digest has < 5 titles; credit /
-  auth error -> one line, YouTube alone; YouTube API fails (revoked token: `$Y remove Chann_N` then
+  YouTube API fails (revoked token: `$Y remove Chann_N` then
   `$Y login --key Chann_N`; quota / budget STOP) -> stop, report. Options avoid the archetype / cast of `recent` unless trends
   clearly favour it (say so).
 - Folder: a given `<video>\audios` = `<video>`; use it if it is `next_video` or an `a_<lang>_<region>_DDMMYY_N` folder
   (old: `<region>_…`, `vid_DDMMYY_N`) without `.production\story.json` (pre-made: `next_video` shows N+1); else ask.
   Never reuse a folder with a source.
 - **Adapt a link** (`/create-doc-mov Chann_N <youtube_url>`): one turn `next-video` + `$Y reference Chann_N <url>`
-  (1 unit; no captions) + `vidiq_video_transcript` (≈5 credits). Summary ≤ 6 lines: archetype, protagonist /
+  (1 unit; no captions: title, description + its chapters, tags). Summary ≤ 6 lines: archetype, protagonist /
   antagonist side, tension mechanics (dual peril, clock, chokepoint, reversal, hook angle), beat order. No 3-option
   step; "changes?" carries cast + runtime. Keep archetype + tension mechanics; replace geography, season, event chain,
   set pieces, escape method, all wording, title; no next scene a reference viewer could predict, no names, signature
