@@ -2,6 +2,8 @@
 
   dvr ai <cmd> <video>         full-AI engine, 8-180 min (dvr_cowork.fullai.cli; `dvr ai -h` lists its steps)
   dvr profile detect|context|backfill|list ...   which type a video is, the step's numbers + reference
+  dvr duration parse "khoảng 1 tiếng" | show <video>   natural duration policy + the video's duration manifest
+  dvr pacing <video> [--timeline]   narrator gaps / coverage per phase (vo-sync speech, A2 read back)
   dvr youtube login|remove|channels|seo|trends|reference ...
   dvr jobs status|decide|check|fill-report|reject|metrics ...
   dvr doctor
@@ -477,7 +479,8 @@ def build_parser():
 
 
 # One CLI (user 2026-11-05): `python -m dvr_cowork <group> ...` runs the sub-tool, everything else is a Resolve tool.
-GROUPS = {"ai": ".fullai.cli", "profile": ".profile", "youtube": ".youtube", "jobs": ".jobs", "impact": ".impact"}
+GROUPS = {"ai": ".fullai.cli", "profile": ".profile", "youtube": ".youtube", "jobs": ".jobs", "impact": ".impact",
+          "duration": ".duration", "pacing": ".pacing"}
 
 
 def main(argv=None):

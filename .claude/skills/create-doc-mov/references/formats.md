@@ -18,7 +18,7 @@ transcript.md holds the Spanish lines; Visual_Edit_Plan stays `_EN` (its prose a
 Use:
 
 - Title, target and central question/answer.
-- Runtime map with intro, each story and ending; times span the full target without overlaps.
+- Runtime map with intro, each story and ending; times span the whole film (its own end, not the asked number) without overlaps.
 - Geography and production premise: observed footage vs illustrative reconstruction.
 - Research anchors with working primary-source URLs and limitations.
 - **Animal bible**: ID, species, adult male/female/unknown, young category/sex if known, identity markers, permitted continuity, one-line metaphor.

@@ -21,9 +21,9 @@ REGION_ALIASES = {"himalaya": "frozen", "congo": "amazon", "jungle": "amazon", "
                   "savannah": "africa", "desert": "africa", "snow": "frozen", "ice": "frozen", "polar": "frozen"}
 AI_MAX = {"footage": 0.0, "footage_ai": 0.20, "full_ai": 1.0}  # share of the footage time (plan.py)
 MIN_MINUTES, MAX_MINUTES = 8, 180
-TOLERANCE_MIN = 3  # user 2026-11-12: "20p" = 17-23 min, "1h" = 57-63 min: the story decides inside it
+TOLERANCE_MIN = 3  # legacy (films pinned before 2026-12-09): "20p" = 17-23 min; new films: dvr_cowork.duration
 # Story math (user 2026-11-12): one story only up to 15 min; 2+ stories 5-12 min each, aim 8.5 (6-10 typical);
-# Story 1 the longest (x1.3, <= 15). Intro 30 s under 20 min, 1:30 from 20 min; the last line ends by target - 0:28.
+# Story 1 the longest (x1.3, <= 15). Intro 30 s under 20 min, 1:30 from 20 min; the last line ends ~0:28 before the end.
 LONG_FROM_MIN, INTRO_SHORT_S, INTRO_LONG_S, END_S = 20, 30, 90, 28
 INTRO_TOLERANCE = 0.2  # user 2026-11-23: intro ~30 s = 24-36 s, ~1:30 = 72-108 s; the narration / story decides
 ONE_STORY_MAX, STORY_MIN, STORY_MAX, STORY_AIM, STORY1_GAIN, STORY1_MAX = 15.0, 5.0, 12.0, 8.5, 1.3, 15.0
@@ -99,7 +99,8 @@ def split_minutes(body, n) -> list[float]:
 
 
 def runtime_range(asked) -> tuple[float, float]:
-    """The minutes a film may really run when the user asks `asked` (+-3 min, inside 8-180)."""
+    """Legacy window (+-3 min, inside 8-180) of full-AI films pinned before 2026-12-09 (no `duration` in story.json);
+    every other film: dvr_cowork.duration (natural policy)."""
     a = float(asked)
     return max(MIN_MINUTES, a - TOLERANCE_MIN), min(MAX_MINUTES, a + TOLERANCE_MIN)
 
@@ -116,7 +117,10 @@ def stories(minutes, n=None) -> dict:
     best = sorted(ok, key=lambda k: (abs(body / k - STORY_AIM), k))
     pick = [n] if n else sorted(best[:3])
     i = intro_s(m)
-    return {"minutes": m, "range": runtime_range(m), "intro_s": i,
+    from .duration import parse, ranges  # natural policy (input/plan.md): N is nominal, the story decides
+    r = ranges(parse(f"{m:g}m"), floor_s=MIN_MINUTES * 60)
+    return {"minutes": m, "preferred": [round(x / 60, 2) for x in r["preferred"]],
+            "range": [round(x / 60, 2) for x in r["acceptable"]], "intro_s": i,
             "intro_range": (round(i * (1 - INTRO_TOLERANCE)), round(i * (1 + INTRO_TOLERANCE))), "end_s": END_S,
             "body_min": round(body, 1),
             "recommended": best[0],
@@ -146,6 +150,7 @@ def selftest():
     assert runtime_range(20) == (17, 23) and runtime_range(60) == (57, 63) and runtime_range(8) == (8, 11)
     assert runtime_range(180) == (177, 180)
     assert stories(15)["intro_range"] == (24, 36) and stories(60)["intro_range"] == (72, 108)
+    assert stories(60)["range"] == [50, 90] and stories(60)["preferred"] == [55, 75] and stories(8)["range"][0] == 8
     print("vtypes selftest ok")
 
 

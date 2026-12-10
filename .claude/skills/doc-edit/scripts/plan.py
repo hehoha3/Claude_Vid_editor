@@ -1964,6 +1964,11 @@ def main(folder, sem=True):
     region = spec_region(spec.read_text("utf-8"))
     end = end or vo[-1][1] + 2.0
     assert end > vo[-1][1], f"END {tc(end)} is before the last sentence ends ({tc(vo[-1][1])})"
+    from dvr_cowork import duration  # off a :00 film end (user 2026-12-09, silent): the last slot grows 2-9 s
+    if (dm := duration.path(video)).is_file():  # films built since the natural duration policy
+        intro_mp4 = video / "shots" / ledger.INTRO_FILE  # rendered before the film (master): counts in its length
+        pre = duration.media_s(intro_mp4) if intro_mp4.is_file() else 0.0  # ponytail: an intro.mp4 made after plan is unseen
+        end += duration.nudge(json.loads(dm.read_text("utf-8")), pre + end, video.name)
     meta = spec_meta(spec.read_text("utf-8"), end, intro)
     set_biome(region, meta, spec.read_text("utf-8"))
     cut = [f"STORY {k} at {tc(t)}" for k, t in meta["stories"] if any(a < t < b for a, b in vo)]

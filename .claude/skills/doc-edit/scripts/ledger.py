@@ -535,20 +535,27 @@ def master_timeline(project, vdir, body_name):
 
 def render_problem(path, want_s):
     """User 2026-11-25 (a 1 h film went up as 13 min): a Done file is good only when ffprobe reads it, it has
-    video + audio and its length is the timeline's (+-1 s). -> None when fine, else the reason."""
+    video + audio and its length is the timeline's (+-1 s). -> (None when fine else the reason, ffprobe seconds)."""
     import subprocess
     try:
         r = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type",
                                        "-of", "json", str(path)], capture_output=True, text=True, timeout=120).stdout)
         have = float(r["format"]["duration"])
     except (OSError, ValueError, KeyError, subprocess.SubprocessError):
-        return "ffprobe cannot read it (broken / partial file)"
+        return "ffprobe cannot read it (broken / partial file)", None
     kinds = {s.get("codec_type") for s in r.get("streams", [])}
     if not {"video", "audio"} <= kinds:
-        return f"streams {sorted(kinds)}, video + audio needed"
+        return f"streams {sorted(kinds)}, video + audio needed", have
     if abs(have - want_s) > 1.0:
-        return f"{have:.1f}s, timeline is {want_s:.1f}s (partial or stale render)"
-    return None
+        return f"{have:.1f}s, timeline is {want_s:.1f}s (partial or stale render)", have
+    return None, have
+
+
+def duration_check(out_dir, want, have):
+    """Real timeline + render length -> the video's duration manifest (natural duration policy); one line out."""
+    from dvr_cowork import duration
+    m = duration.record(Path(out_dir), timeline_s=want, rendered_s=have)
+    print("duration: " + duration.summary(m))
 
 
 def render_done(project, out_dir, timeline=None, name=None, nested=None):
@@ -561,12 +568,14 @@ def render_done(project, out_dir, timeline=None, name=None, nested=None):
     timeline = timeline or os.environ.get("DVR_TIMELINE")
     if not tl:
         raise SystemExit(f'no timeline "{timeline}" to render: nothing changed')
-    want = (tl.GetEndFrame() - tl.GetStartFrame()) / timeline_fps(tl, project)
+    from dvr_cowork.duration import seconds
+    want = seconds(tl.GetEndFrame() - tl.GetStartFrame(), timeline_fps(tl, project))  # frames, never timecode digits
     out = Path(out_dir) / f"{name}.mp4"
     if out.exists():
-        bad = render_problem(out, want)
+        bad, have = render_problem(out, want)
         if not bad:
             print(f"render: {name}.mp4 already in {out_dir} and checked ({want:.0f}s, video + audio), not rendered again")
+            duration_check(out_dir, want, have)
             return
         n, dst = 1, out.with_name(f"{name}_bad.mp4")  # never deleted here: renamed, the user deletes it
         while dst.exists():
@@ -610,9 +619,10 @@ def render_done(project, out_dir, timeline=None, name=None, nested=None):
             project.SetCurrentTimeline(cur)
     if st.get("JobStatus") != "Complete":
         raise SystemExit(f"render {name} failed ({st}); a partial {out.name} may be left: the next done checks it")
-    bad = render_problem(out, want)
+    bad, have = render_problem(out, want)
     if bad:
         raise SystemExit(f"render {out} looks wrong: {bad}")
+    duration_check(out_dir, want, have)
     print(f"render: {out} ({codec}, timeline {timeline}, {st.get('TimeTakenToRenderInMs', 0) // 1000}s; "
           f"checked {want:.0f}s, video + audio)")
 
@@ -673,6 +683,13 @@ def done(video, ws=None, proj=None, timeline=None, relicense=False):
         licenses(project, vdir)
     else:
         print(f"licenses: {vdir / 'audio_licenses.md'} kept (--licenses rewrites it)")
+    try:  # narration pacing of A2 read back (plan_2): diagnostic only, the render goes on
+        from dvr_cowork import pacing
+        from dvr_cowork.resolve_ops import video_timeline
+        if body := video_timeline(project):
+            print(pacing.text(pacing.video_report(vdir, project, body), vdir.name))
+    except Exception as e:  # noqa: BLE001  a missing vo-sync job / API hiccup must never stop a done
+        print(f"pacing: UNKNOWN, not measured ({e})")
     m = master_timeline(project, vdir, timeline or os.environ.get("DVR_TIMELINE"))  # shots\intro.mp4 -> master
     render_done(project, vdir, m[0] if m else timeline, f"Done_{vdir.name}", m[1] if m else None)
     finish(vdir, m[0] if m else timeline)

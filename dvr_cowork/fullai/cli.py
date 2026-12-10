@@ -13,6 +13,7 @@ def parser():
     q=sub.add_parser("init");q.add_argument("video");q.add_argument("--minutes",type=float,help="default: the profile's")
     q.add_argument("--title");q.add_argument("--region",help="frozen | amazon | africa (default: the folder name's, else frozen)")
     q.add_argument("--type",default="full_ai",help="profile or alias (full-AI)")
+    q.add_argument("--duration",help='user words: "1h" natural (default), "exact 10m", "8-12m", "max 15m"')
     q=sub.add_parser("voice-ready",help="conform -> A2 + SRT -> prompts in one call");q.add_argument("video")
     q.add_argument("--apply",action="store_true")
     q=sub.add_parser("shots-ready",help="ingest -> body on V1/A1 -> hook contact sheets");q.add_argument("video")
@@ -40,7 +41,7 @@ def main(argv=None):
     try:
         from . import pipeline,story
         cmd=args.command
-        if cmd=="init": result=pipeline.initialize(args.video,args.minutes,args.title,args.region,args.type)
+        if cmd=="init": result=pipeline.initialize(args.video,args.minutes,args.title,args.region,args.type,args.duration)
         elif cmd=="next-video": result=pipeline.next_video(args.channel,args.region,lang=args.lang)
         elif cmd=="build":
             with pipeline.lock(prod(args.video)/"files.lock"):

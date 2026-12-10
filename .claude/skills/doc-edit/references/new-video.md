@@ -51,6 +51,9 @@ imports into `4. Audio/Narrator`, backs up the video timeline, lays file n on A2
 stdout (`report.md` only for flagged rows): `pushed` (file n runs into n+1: timestamps or take need a look),
 `boundary_uncertain` (old style: listen), `head_trimmed` / `tail_trimmed` (harmless). A2 not empty / locked, no
 the timeline, bad timestamp line -> it stops: report it; never `--force-clear` without the user's yes.
+Then `.venv/Scripts/python.exe -m dvr_cowork pacing <video> --timeline` (read-only: real speech on A2, gaps /
+coverage per phase; again after `intro` and in `done`): BLOCK (clip missing / cut / overlap) -> report, stop; intro
+or opening REVIEW -> name the beats in the reply; never move, stretch or regenerate voice on your own.
 
 ### B. Plan (foreground; one agent per video)
 

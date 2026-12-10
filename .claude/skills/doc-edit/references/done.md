@@ -14,7 +14,9 @@ A = `references/full-ai.md` (`$E8 done --apply`), B as below. Project / channel 
 3. `<video>\shots\intro.mp4` -> `7. Open/vidK` + timeline `master_channN_vidK` (intro + nested `channN_vidK`, rebuilt
    when stale, never edited by hand) is rendered; no intro file -> `channN_vidK`.
 4. The 4 black fades checked (`NOT SET` -> say so), subtitles off, preset "YouTube 1080 HEVC" -> `Done_<video>.mp4`.
-5. Render check (ffprobe: video + audio, length = timeline +-1 s). A passing existing file is kept ("render lại" = the
+5. Render check (ffprobe: video + audio, length = timeline frames / fps +-1 s), then one `duration:` line (timeline +
+   render into the duration manifest vs the asked range, + the `NARRATION PACING` lines of A2 read back; an
+   out-of-range exception or a pacing BLOCK = say it, never re-cut on your own; a :00 end is moved off by plan.py's END, silently). A passing existing file is kept ("render lại" = the
    user moves it first); a failing one -> `Done_<video>_bad[N].mp4` + the user's Remove-Item command, then rendered; a
    fresh render that fails stops that video.
 Then `hide_logo.py --pending`; copies listed -> ask only "Bạn có muốn ghi đè các file trong folder _nologo lên các

@@ -30,8 +30,9 @@ Web search only for one specific factual claim you keep; otherwise narrate obser
   set pieces, escape method, all wording, title; no next scene a reference viewer could predict, no names, signature
   lines or distinctive images. Record `"reference_url"` + one-line `"adaptation_note"`. No transcript -> summarise
   title / description / tags, offer that the user pastes it; never invent its plot.
-- **Runtime** = the user's minutes ± 3 (8–180; "20p" = any target 17–23 the story fills naturally): `range` of
-  `python -m dvr_cowork profile stories --minutes N`, then that target's stories (one story up to 15 min, else 5–12 min
+- **Runtime** = nominal (8–180; `$E8 init --duration "<the user's words>"` records it: "1h" = 50–90 min accepted,
+  `exact` / a range / `max` only when said): `preferred` / `range` of `python -m dvr_cowork profile stories --minutes N`,
+  then its stories (one story up to 15 min, else 5–12 min
   each, Story 1 longest; hook 30 s under 20 min, 90 s from 20 min). Turns (new obstacle, changed tactic, shrinking
   clock, reversal, decisive attempt) ~one per 1.5–2 min: 4–5 ≈ 8–9 min, 6 ≈ 10–11, 7–8 ≈ 12–15. Never stretch a
   5-turn story: a longer film gets more stories.
@@ -187,7 +188,8 @@ Top fields:
 | schema | 2 |
 | title, premise, central_question, payoff | Original film concept and visible outcome |
 | archetype | `migration`, `lost`, `predator`, `mother` or `throne` (Story craft); ignored by the compiler, read for rotation |
-| target_minutes | 8–180 (the user's; the film's pinned profile); includes the hook + first setup |
+| target_minutes | 8–180 (the user's, nominal; the film's pinned profile); includes the hook + first setup |
+| duration | the user's words (`init` writes them); the total must land in its range; absent = films before 2026-12-09, ± 3 min |
 | fps | Default 24; match Resolve before placement |
 | wpm | 155 (real narrator measured 157; `init` writes it) |
 | resolve_project | Leave unset: the day project `vid_DDMMYY_N` of the folder name `<region>_DDMMYY_N` (`core.day_project`), shared with every channel's film of that day, footage+AI included |

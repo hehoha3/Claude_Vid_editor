@@ -2,7 +2,7 @@
 
 ## First calculate a film budget
 
-Set target seconds T, measured or estimated words per minute R, voice word count W, planned nonvoice holds H and transitions X. Estimate V = 60W/R and check T ≈ V + H + X. At 60:00 with R = 125:
+Runtime T is not a quota: the asked N is nominal (`dvr_cowork duration parse`), T comes out of the story. With words per minute R (the measured voice; build picks it), voice word count W, nonvoice holds H and transitions X: V = 60W/R and T ≈ V + H + X; check T lands in the preferred range, else change the story (a beat more / less), never filler. At 60:00 with R = 125:
 
 | W | Approximate spoken duration | Picture/sound time left |
 | --- | ---: | ---: |

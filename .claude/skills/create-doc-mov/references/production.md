@@ -9,7 +9,7 @@ Sections start with `=== NAME`:
 
 | Section | Content |
 | --- | --- |
-| META | `slug: Africa_Who_Drinks_Last`, `title: …`, optional `target: 60` (minutes), `lang: en` or `lang: es` (narrator language; no line = en) |
+| META | `slug: Africa_Who_Drinks_Last`, `title: …`, optional `target: 60` (the user's words, nominal: `1h`, `exact 60`, `55-70`, `max 70`; dvr_cowork.duration), `lang: en` or `lang: es` (narrator language; no line = en) |
 | BIBLE | the animal bible table (copied into both plans; must contain male/female/young + metaphor) |
 | SP_HEAD / SP_TAIL | screenplay prose before / after the timed beats (question, runtime map, research, alternates, mix gates) |
 | VP_HEAD / VP_TAIL | plan prose (thesis, intro rules, track map / sourcing log, final gates, conform, planned-vs-fixed) |
@@ -28,6 +28,8 @@ sound: A3/A4, A5, A6 plan                   fn: story function
 clips / gate / audio: sourcing requirement, continuity gate, audio + fallback
 need: MUST — … PENDING — …                  (any of MUST, ALT, PENDING before the first "—")
 lead: 2   tail: 1.2   vend: 59:32           (seconds before first line, weight after last line, voice end limit)
+beat: action   visual_only: the chase tells it   (pacing: observation | action | transition | aftermath sets the
+                                            gap cap; visual_only = an approved longer rest, reason required)
 music: …  grid: 15 2                        (intro only: per-second music text, or beat grid start + bar length)
 - 5.0 | LW | a V-wake slides toward the bank | faint water hiss | the viewer knows, the herd does not | !
 - * | W | the river surface smoothing over | lapping | |
@@ -46,7 +48,8 @@ anchors. Pin only lines that describe a visible event (reveal, strike, miss, sto
 
 ## Gates (errors stop the build; `--check` runs them without writing)
 
-- scenes contiguous from 0 to the target; shots of each scene add up to its span (±0.05 s);
+- scenes contiguous from 0; their end is the film's runtime, inside the `target:` range (planned: error outside,
+  conformed: warning + diagnostic; a :00 end: the last scene's last shot with room grows 2–9 s, silently); shots of each scene add up to its span (±0.05 s);
 - shot 0.8–8 s (`long` ≤ 12 s, `black` ≥ 0.5 s) — longer shots are where a timeline turns static;
 - no two shots with the same action text — repeated footage is not allowed as filler (callbacks are new frames);
 - voice blocks never overlap and never cross the scene's end / `vend`. A pin means "at or just after its shot": longer
