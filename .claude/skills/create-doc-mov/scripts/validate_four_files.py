@@ -43,8 +43,7 @@ def read_durations(path: Path, n: int, errors: list[str]) -> list[float]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="One film output directory")
-    # the film's planned end (build_four_files: last scene end); --target-minutes = old name, same meaning
-    parser.add_argument("--runtime-minutes", "--target-minutes", dest="target_minutes", type=float, required=True)
+    parser.add_argument("--target-minutes", type=float, required=True, help="the film's runtime (build: its last scene end)")
     parser.add_argument("--wpm", type=float, default=125.0, help="Planning voice rate if no MP3 manifest")
     parser.add_argument("--durations-json", type=Path, help="Ordered MP3 durations in seconds")
     parser.add_argument("--allow-first-onset", type=float, default=0.6)

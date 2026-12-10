@@ -278,14 +278,16 @@ class ProductionTests(unittest.TestCase):
         v=sorted(tl.items["video",1],key=lambda i:i.start);cut=86400+pipeline.hook_window(plan)[1]
         k=next(j for j,i in enumerate(v) if i.start==cut)
         self.assertEqual(result["black_fades"],"black fades: 8 checked, 8 set")  # 4 on V1 + their A1 (user 2026-11-06)
-        want=[{"FadeIn":24,"FadeOut":0},{"FadeIn":0,"FadeOut":36},{"FadeIn":60,"FadeOut":0},{"FadeIn":0,"FadeOut":72}]
-        self.assertEqual([v[0].GetFades(),v[k-1].GetFades(),v[k].GetFades(),v[-1].GetFades()],want)
-        a1={(i.start,i.end):i for i in tl.items["audio",1]}
-        self.assertEqual([a1[x.start,x.end].GetFades() for x in (v[0],v[k-1],v[k],v[-1])],want)
-        v[k].fades={};v[-1].fades={"FadeIn":0,"FadeOut":96}  # a lost fade comes back; the user's longer fade stays
+        want=[[24,0],[0,36],[60,0],[0,72]]  # V1: Fusion comp fades (scripted SetFades on video is lost at a reopen)
+        self.assertEqual([x.fade() for x in (v[0],v[k-1],v[k],v[-1])],want)
+        self.assertTrue(all(x.GetFades()=={} for x in v))
+        a1={(i.start,i.end):i for i in tl.items["audio",1]}  # A1: plain SetFades (it persists)
+        self.assertEqual([list(a1[x.start,x.end].GetFades().values()) for x in (v[0],v[k-1],v[k],v[-1])],want)
+        again=resolve_ops.apply(self.video,"shots",r)  # idempotent
+        self.assertEqual((again["placed"],again["black_fades"]),(0,"black fades: 8 checked, 0 set"))
+        del v[k].comps["BlackFade"];v[-1].fades={"FadeIn":0,"FadeOut":96}  # a lost comp comes back; a longer hand fade stays
         again=resolve_ops.apply(self.video,"shots",r)
-        self.assertEqual((again["placed"],again["black_fades"],v[k].GetFades()["FadeIn"],v[-1].GetFades()["FadeOut"]),
-                         (0,"black fades: 8 checked, 1 set",60,96))
+        self.assertEqual((again["black_fades"],v[k].fade(),v[-1].fade()),("black fades: 8 checked, 1 set",[60,0],[0,72]))
         self.assertEqual(resolve_ops.check(self.video,r)["runtime_s"],660)
         tl.items["video",1][-1].properties["ZoomX"]=1.03
         self.assertEqual(resolve_ops.check(self.video,r)["runtime_s"],660)

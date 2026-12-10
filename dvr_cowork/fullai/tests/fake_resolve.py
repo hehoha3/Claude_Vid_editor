@@ -5,9 +5,34 @@ class Clip:
     def GetClipProperty(self,key): return {"File Path":self.path,"FPS":str(self.fps)}.get(key,"")
 
 
+class Comp:  # Fusion comp of an item: the black fade's data and Gain keyframes (resolve_ops.fusion_fade)
+    def __init__(self,item): self.item,self.data,self.tools=item,{},{"MediaIn":Tool(),"MediaOut":Tool()}
+    def GetAttrs(self): return {"COMPN_RenderStart":0.0,"COMPN_RenderEnd":float(self.item.end-self.item.start-1)}
+    def FindTool(self,name): return self.tools.get(name)
+    def FindToolByID(self,tid): return self.tools.get(tid)
+    def AddTool(self,tid,*a): t=Tool();self.tools[tid]=t;t.comp=self;return t
+    def BezierSpline(self,*a): return {}
+    def GetData(self,k): return self.data.get(k)
+    def SetData(self,k,v): self.data[k]=dict(enumerate(v,1))  # Resolve hands a Lua table back
+
+
+class Tool:
+    def SetAttrs(self,a):
+        name=a.get("TOOLS_Name")
+        if name: self.comp.tools[name]=self
+    def ConnectInput(self,*a): return True
+
+
 class Item:
-    def __init__(self,clip,start,end,offset):
-        self.clip,self.start,self.end,self.offset=clip,start,end,offset;self.properties={}
+    def __init__(self,clip,start,end,offset,kind="video"):
+        self.clip,self.start,self.end,self.offset,self.kind=clip,start,end,offset,kind;self.properties={};self.comps={}
+    def GetDuration(self): return self.end-self.start
+    def GetFusionCompByName(self,n): return self.comps.get(n)
+    def GetFusionCompCount(self): return len(self.comps)
+    def GetFusionCompNameList(self): return list(self.comps)
+    def AddFusionComp(self): c=Comp(self);self.comps[f"Composition {len(self.comps)+1}"]=c;return c
+    def RenameFusionCompByName(self,a,b): self.comps[b]=self.comps.pop(a);return True
+    def fade(self): return list((self.comps["BlackFade"].data.get("BlackFade") or {}).values()) if "BlackFade" in self.comps else [0,0]
     def GetStart(self): return self.start
     def GetEnd(self): return self.end
     def GetLeftOffset(self): return self.offset
@@ -17,7 +42,7 @@ class Item:
     def SetProperty(self,k,v): self.properties[k]=v;return True
     def SetFades(self,fades): self.fades=dict(fades);return True
     def GetFades(self): return dict(getattr(self,"fades",{}))
-    def GetType(self): return "transition" if getattr(self,"transition",False) else "clip"
+    def GetType(self): return "transition" if getattr(self,"transition",False) else self.kind
     def SetSpeed(self,o):  # assumed: no ripple, record start kept, length = source length / speed (verify live)
         self.speed=o["Percentage"]/100;self.end=self.start+round((self.end-self.start)/self.speed);return True
 
@@ -77,7 +102,7 @@ class Pool:
             n=op["endFrame"]-op["startFrame"]+(self.project.end_mode=="inclusive")
             source_fps=float(op["mediaPoolItem"].GetClipProperty("FPS"))
             duration=round(n*24/source_fps)
-            i=Item(op["mediaPoolItem"],op["recordFrame"],op["recordFrame"]+duration,op["startFrame"])
+            i=Item(op["mediaPoolItem"],op["recordFrame"],op["recordFrame"]+duration,op["startFrame"],kind)
             for old in t.GetItemListInTrack(kind,op["trackIndex"]):
                 assert not (old.start<i.end and i.start<old.end),"Unexpected overwrite"
             t.items.setdefault((kind,op["trackIndex"]),[]).append(i);out.append(i)

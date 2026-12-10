@@ -28,7 +28,7 @@ sound: A3/A4, A5, A6 plan                   fn: story function
 clips / gate / audio: sourcing requirement, continuity gate, audio + fallback
 need: MUST — … PENDING — …                  (any of MUST, ALT, PENDING before the first "—")
 lead: 2   tail: 1.2   vend: 59:32           (seconds before first line, weight after last line, voice end limit)
-beat: action   visual_only: the chase tells it   (pacing: observation | action | transition | aftermath sets the
+beat: action   visual_only: the chase tells it   (pacing: action | transition | aftermath sets the
                                             gap cap; visual_only = an approved longer rest, reason required)
 music: …  grid: 15 2                        (intro only: per-second music text, or beat grid start + bar length)
 - 5.0 | LW | a V-wake slides toward the bank | faint water hiss | the viewer knows, the herd does not | !
