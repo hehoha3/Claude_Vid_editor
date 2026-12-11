@@ -9,7 +9,7 @@ One timeline per video: channN_vidK in bin Chann_N/6. Timeline of the day projec
 and "Open" are gone, old ledgers keep their open_clips bans).
 
 spec.txt lives in .work/doc_edit/<video>/ (video = parent of the audios folder). Format:
-    # END 29:50                optional timeline end; default = end of last sentence + 2 s
+    # END 29:50                optional timeline end; default = end of last sentence + 2 s, max + TAIL_MAX (film_end)
     # INTRO 0:20               intro length 0:15-0:30, chosen per video (side-shot rules start after it); default 0:15
     # REGION africa            footage of this region only (scan_source.REGION); /doc-edit <audios> <region> writes it.
                                no line = amazon (every video before 2026-10-20)
@@ -379,6 +379,14 @@ def seq(d):
     stalk -> lunge -> miss), cut where the parts meet; no clip long enough -> K separate picks as without 'same'."""
     m = re.fullmatch(r"(\*|[\d.]+)x(\d+)(\s+same)?", d)
     return (m[1], int(m[2]), bool(m[3])) if m else (d, 1, False)
+
+
+TAIL_MAX = 8.0  # after the last narrator word only 1-2 V1 shots, then the film ends (user 2026-12-11)
+
+
+def film_end(end, vo):
+    """Timeline end: '# END' (None = last sentence end + 2 s), never more than TAIL_MAX past the last sentence."""
+    return min(end or vo[-1][1] + 2.0, vo[-1][1] + TAIL_MAX)
 
 
 def build(starts, end, blocks, intro=INTRO_MIN):
@@ -1976,7 +1984,7 @@ def main(folder, sem=True):
     assert spec.exists(), f"write {spec} first"
     end, intro, blocks = parse_spec(spec.read_text("utf-8"))
     region = spec_region(spec.read_text("utf-8"))
-    end = end or vo[-1][1] + 2.0
+    end = film_end(end, vo)
     assert end > vo[-1][1], f"END {tc(end)} is before the last sentence ends ({tc(vo[-1][1])})"
     from dvr_cowork import duration  # off a :00 film end (user 2026-12-09, silent): the last slot grows 2-9 s
     if (dm := duration.path(video)).is_file():  # films built since the natural duration policy
@@ -2173,6 +2181,7 @@ def selftest():
                              "* | b | any | sp=none | \n## 2\n2 | c | ai | pin=none | A8=branch\n* | d | GFX | | A7=off\n")
     s = build([0.0, 8.0], end, blocks)
     assert [x["dur"] for x in s] == [3, 5, 2, 10] and s[3]["start"] == 10
+    assert film_end(None, [(0, 10)]) == 12 and film_end(99, [(0, 10)]) == 10 + TAIL_MAX and film_end(15, [(0, 10)]) == 15
     from types import SimpleNamespace as C
     assert estimate_vo([C(t=0.0, text="a b c d e"), C(t=1.0, text="x"), C(t=9.0, text="one two")]) == \
         [(0.0, 0.7), (1.0, 1.5), (9.0, 9.8)]  # 5 words capped before the next cue; 1 word -> 0.5 s min
