@@ -283,7 +283,7 @@ def expand(text, starts, vo, end=None):
     assert covered == set(range(1, n + 1)), \
         f"beats must cover sentences 1-{n}: missing {sorted(set(range(1, n + 1)) - covered)[:30]}, extra {sorted(covered - set(range(1, n + 1)))[:10]}"
     m = re.search(r"^\s*#\s*END\s+([\d:.]+)", text, re.M)
-    end = end or (plan.parse_clock(m[1]) if m else vo[-1][1] + 2.0)
+    end = plan.film_end(end or (plan.parse_clock(m[1]) if m else None), vo)
     bounds = [0.0] + starts[1:] + [end]
     out, sm = [], {"shots": 0, "side": 0, "side_s": 0.0, "foot_s": 0.0, "a7": 0, "off": 0, "hit": 0, "whoosh": 0,
                    "riser": 0, "a6": 0, "turns": 0, "emo": {}, "repeat": []}

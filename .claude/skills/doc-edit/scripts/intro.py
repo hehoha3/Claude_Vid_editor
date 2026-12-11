@@ -200,7 +200,7 @@ def story1(vdir):
     cues, vo, _ = plan.narration(folder)
     spec = (ROOT / ".work" / "doc_edit" / video_key(vdir) / "spec.txt").read_text("utf-8")
     end, intro, blocks = plan.parse_spec(spec)
-    slots = plan.build([c.t for c in cues], end or vo[-1][1] + 2.0, blocks, intro)
+    slots = plan.build([c.t for c in cues], plan.film_end(end, vo), blocks, intro)
     f = next(s for s in slots if not s.get("intro"))
     return intro if f["filter"].get("sp") == ["none"] else f["start"]
 
