@@ -6,9 +6,17 @@ audio_bin = "4. Audio/Narrator"  # bin (path) the narration is imported into
 audio_track = 2               # A2 = Narrator Voice
 backup_timeline = true        # duplicate the timeline before changing it (<timeline>_bak_YYYYMMDD_HHMMSS)
 save_project = true
+frame_timeout_s = 8           # `frames`: a still slower than this (or failed) stops the run (circuit breaker)
 # Only if Resolve is installed somewhere unusual:
 # script_api = 'C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\Developer\Scripting'
 # script_lib = 'C:\Program Files\Blackmagic Design\DaVinci Resolve\fusionscript.dll'
+
+[cache]  # dvr_cowork.media_cache: local copies of NAS media the plans place (Resolve reads them, not the NAS)
+root = 'D:\MediaCache'
+nas = ["Z:"]
+quota_gb = 600
+reserve_free_gb = 100
+readers = 2                   # parallel NAS reads while staging
 
 [whisper]
 model = "small.en"            # English narration. Faster: "base.en". Other languages: "small" + language
@@ -42,4 +50,4 @@ audio_lib = 'D:\Audio_lib'    # Epidemic Sound / Suno downloads on THIS machine 
 # Channel folders, one sub folder per video (D:\Chann_shadowCanopy\demo_4\audios ...). Every folder matching a glob is
 # a workspace with its own clip ledger (.work/doc_edit/ledgers/<workspace>.json): a new channel = create the folder.
 globs = ['D:\Chann_*']
-recent = 6                    # a new video never reuses clips on Edit/Open of the last N videos of its workspace
+recent = 3                    # (user 2026-12-11: 6 -> 3, frozen library used up) a new video never reuses clips on Edit/Open of the last N videos of its workspace

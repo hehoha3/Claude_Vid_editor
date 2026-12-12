@@ -246,11 +246,11 @@ def build(src_path, out, check=False):
     fit = duration.validate(rng, END)
     if note := duration.advice(rng, fit):  # planned: the writer fixes the story; conformed: diagnostic only
         (err if not fit["ok"] and not meas else warn).append(
-            f"runtime {duration.fmt(END)} for {intent['text']!r} ({intent['mode']}, acceptable "
-            f"{'-'.join(map(duration.fmt, rng['acceptable']))}): {note}")
+            f"runtime {duration.fmt(END)} for {intent['text']!r} ({intent['mode']}, range "
+            f"{'-'.join(map(duration.fmt, rng['range']))}): {note}")
     # story count from the runtime (user 2026-11-12, dvr_cowork.vtypes.stories): scene ids k.x, 0.x = intro
     ks = {int(sc["id"].split(".")[0]) for sc in scenes if sc["id"].split(".")[0].isdigit()} - {0}
-    if named and named["type"] and 8 <= nominal <= 180 and not meta.get("stories_reason"):
+    if named and named["type"] and nominal >= MIN_MINUTES and not meta.get("stories_reason"):
         opts = [o["stories"] for o in stories(nominal)["options"]]
         if len(ks) not in opts:
             warn.append(f"{len(ks)} stories in {nominal:g} min; options {opts} (profile stories), "
@@ -283,8 +283,8 @@ def build(src_path, out, check=False):
                        beats=[(sc["start"], sc["end"], sc.get("beat")) for sc in scenes],
                        quality="PLANNED estimate" if not meas else "CONFORMED clip edges")
     qa = [f"- Status: **{status}**.",
-          f"- Runtime: {duration.fmt(END)} (asked {intent['text']!r}, {intent['mode']}: {fit['status']}; preferred "
-          f"{'-'.join(map(duration.fmt, rng['preferred']))}). Timing here is planned; the measured narrator and the cut decide.",
+          f"- Runtime: {duration.fmt(END)} (asked {intent['text']!r}, {intent['mode']}: {fit['status']}; range "
+          f"{'-'.join(map(duration.fmt, rng['range']))}). Timing here is planned; the measured narrator and the cut decide.",
           f"- Scenes: {len(scenes)}, contiguous 00:00.0–{stamp(prev)}; every scene's shots add up to its span (checked to 0.05 s).",
           f"- Shots: {len(shots)}; median {sorted(s['dur'] for s in shots)[len(shots) // 2]:.1f} s; longest {longest['id']} {longest['dur']:.1f} s; "
           f"no shot over {SHOT_MAX:.0f} s unless marked long (≤ {LONG_MAX:.0f} s, continuous action); no repeated picture.",

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
 from dvr_cowork.resolve_conn import connect  # noqa: E402
 from dvr_cowork.config import load_config  # noqa: E402
+from dvr_cowork.resolve_ops import file_path  # noqa: E402
 
 TIMELINE = "the video timeline channN_vidK"  # DVR_TIMELINE, else the open one
 WORK = ROOT / ".work" / "hide_logo"
@@ -174,7 +175,7 @@ def timeline_files(name=None):
     out = []
     for it in tl.GetItemListInTrack("video", 1) or []:
         if mp := it.GetMediaPoolItem():
-            out.append((mp.GetClipProperty("File Path"), (it.GetStart() - t0) / fps, (it.GetEnd() - t0) / fps))
+            out.append((file_path(mp), (it.GetStart() - t0) / fps, (it.GetEnd() - t0) / fps))
     return tl.GetName(), out
 
 
@@ -294,7 +295,7 @@ def edit_timeline():
 
 def clip_path(it):
     mpi = it.GetMediaPoolItem()
-    return os.path.normcase(mpi.GetClipProperty("File Path") or "") if mpi else ""
+    return os.path.normcase(file_path(mpi))
 
 
 def mark(files_out):
@@ -474,7 +475,7 @@ def one_clip(name, corner=None, endpart=False, head=False, manual=None, known=No
         it = next((i for i in items if Path(name).stem.lower() in i.GetName().lower()), None)
         if it is None:
             sys.exit(f"'{name}' is not a file and not on V1 of '{TIMELINE}'")
-        src = it.GetMediaPoolItem().GetClipProperty("File Path")
+        src = file_path(it.GetMediaPoolItem())
     mpi = it.GetMediaPoolItem() if it else None
     src = original_of(src)
     h2, w2 = H // 2, W // 2
@@ -539,7 +540,7 @@ def at_clip(tc, corner=None):
     for it in tl.GetItemListInTrack("video", 1):
         if not (it.GetStart() <= fr + pad and it.GetEnd() > fr - pad) or not it.GetMediaPoolItem():
             continue
-        src = original_of(it.GetMediaPoolItem().GetClipProperty("File Path"))
+        src = original_of(file_path(it.GetMediaPoolItem()))
         med, per = sample(src)
         if per is None:
             continue
@@ -567,18 +568,20 @@ def at_clip(tc, corner=None):
     one_clip(part[1], corner, endpart=not part[2], head=part[2])
 
 
-def _relink(project, paths, target):
-    """Media pool items whose FULL path is one of `paths` -> `target` (all bins). Never match by file name:
-    shot_NNN.mp4 exists in many folders."""
-    paths = {os.path.normcase(str(x)) for x in paths}
+def _relink(project, pairs):
+    """pairs: [((path, path), target)]. Media pool items whose FULL path is one of a pair's paths -> its target, one
+    walk of all bins. Never match by file name: shot_NNN.mp4 exists in many folders."""
+    want = {os.path.normcase(str(x)): str(t) for ps, t in pairs for x in ps}
     def walk(f):
         yield from f.GetClipList() or []
         for s in f.GetSubFolderList() or []:
             yield from walk(s)
-    hits = [c for c in walk(project.GetMediaPool().GetRootFolder())
-            if os.path.normcase(c.GetClipProperty("File Path") or "") in paths
-            and os.path.normcase(c.GetClipProperty("File Path")) != os.path.normcase(str(target))]
-    return sum(bool(c.ReplaceClip(str(target))) for c in hits)
+    n = 0
+    for c in walk(project.GetMediaPool().GetRootFolder()):
+        p = os.path.normcase(file_path(c))
+        if p in want and p != os.path.normcase(want[p]):
+            n += bool(c.ReplaceClip(want[p]))
+    return n
 
 
 def _move_id(ss, orig, old_id):
@@ -619,8 +622,8 @@ def relink_pending():
     """Open project: originals -> their logo-free copy; replaced copies -> the original again (after a Resolve quit)."""
     project = connect().GetProjectManager().GetCurrentProject()
     m, back = manifest(), (json.loads(OVERWRITTEN.read_text("utf-8")) if OVERWRITTEN.exists() else {})
-    n = sum(_relink(project, {c, o}, c) for c, o in m.items() if Path(c).exists())
-    k = sum(_relink(project, {c, o}, o) for c, o in back.items() if Path(o).exists())
+    n = _relink(project, [((c, o), c) for c, o in m.items() if Path(c).exists()])
+    k = _relink(project, [((c, o), o) for c, o in back.items() if Path(o).exists()])
     OVERWRITTEN.unlink(missing_ok=True)
     print(f"relinked {n} item(s) to {len(m)} logo-free copies, {k} item(s) back to {len(back)} overwritten originals")
 
@@ -697,7 +700,7 @@ def overwrite_all():
                if t.GetName() == cur), None)
     if tl:
         project.SetCurrentTimeline(tl)
-    n = sum(_relink(project, {c, o}, o) for c, o, _ in done)
+    n = _relink(project, [((c, o), o) for c, o, _ in done])
     print(f"overwritten {len(done)}/{len(jobs)} originals | relinked {n} media pool item(s) | "
           f"project '{name}' reopened on '{cur}'" + end)
     # the reopen drops V1 fades set by the API: put back the 4 black fades of every video of this project

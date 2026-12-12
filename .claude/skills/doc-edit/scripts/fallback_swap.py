@@ -17,7 +17,7 @@ from dvr_cowork.config import load_config  # noqa: E402
 from dvr_cowork.resolve_conn import connect  # noqa: E402
 from dvr_cowork.videokey import day_project, video_key  # noqa: E402
 from dvr_cowork.resolve_ops import (_norm, open_bin_path, backup_timeline, clip_fps, find_bin, get_project,  # noqa: E402
-                                    pool_root, use_channel, video_timeline)
+                                    import_path, place_exact, pool_root, use_channel, video_timeline)
 
 VIDEO = sys.argv[1]
 _r = next((a[8:] for a in sys.argv if a.startswith("--range=")), "00:00-08:00").split("-")
@@ -112,53 +112,37 @@ def main(apply):
     project.SetCurrentTimeline(tl)
     print(f"backup: {tl.GetName()}_bak_fbspecies_{stamp}")
     have = place.bin_index(root)
-    done = fail = a1_n = 0
+    done = fail = 0
+    todo = []
     for ti, path, a, b, c, sin, n, open_ok in picks:
         ra, rb = int(ti.GetStart()), int(ti.GetEnd())
         it = have.get(_norm(c["abs"]))
         if not it:
             mp.SetCurrentFolder(place.ensure_bin(mp, place.video_bin({"path": c["abs"], "source": c["source"]})))
-            got = mp.ImportMedia([c["abs"]]) or []
+            got = mp.ImportMedia([import_path(c["abs"])]) or []
             it = have[_norm(c["abs"])] = got[0] if got else None
         if not it:
             print(f"FAILED import {c['abs']}"); fail += 1; continue
         old_a1 = [x for x in tl.GetItemListInTrack("audio", 1) or [] if int(x.GetStart()) >= ra and int(x.GetEnd()) <= rb]
         tl.DeleteClips([ti] + old_a1, False)
-        new = put(mp, tl, it, 1, ra, rb - ra, sin, fps)
+        todo.append((it, ra, rb, a, c, sin, n, open_ok))
+    v1 = place_exact(project, tl, [(it, 1, 1, ra, rb - ra, sin) for it, ra, rb, _, _, sin, _, _ in todo], fps)
+    a1 = []
+    for (it, ra, rb, a, c, sin, n, open_ok), new in zip(todo, v1):
         if not new:
             print(f"FAILED place {Path(c['abs']).name} at {a:.2f}s (slot now empty, backup has the old shot)"); fail += 1; continue
         new.SetClipColor(COLOR)
         if n:
             new.SetProperty("ZoomX", 1.15) and new.SetProperty("ZoomY", 1.15)
         if place.a1_ok({"source": c["source"], "open_ok": open_ok}, p):  # intro + story 1 of a footage+AI film
-            au = put(mp, tl, it, 2, ra, rb - ra, sin, fps)
-            a1_n += bool(au and au.SetProperty("AudioVolume", place.A1_DB))
+            a1.append((it, 2, 1, ra, rb - ra, sin))
         done += 1
+    a1_n = sum(bool(au and au.SetProperty("AudioVolume", place.A1_DB)) for au in place_exact(project, tl, a1, fps))
     if orig:
         project.SetCurrentTimeline(orig)
     pm.SaveProject()
     print(f"swapped {done}, failed {fail}, A1 AI audio {a1_n} at {place.A1_DB} dB, color {COLOR}")
     print(place.black_fades(VIDEO))
-
-
-
-
-def put(mp, tl, it, media, rec, n, sin, fps):
-    """n timeline frames at rec (absolute) from source second sin; conformed fps measured and corrected (as place.put)."""
-    cf = clip_fps(it, fps)
-    a, k = round(sin * cf), round(n * cf / fps)
-    for _ in range(3):
-        res = mp.AppendToTimeline([{"mediaPoolItem": it, "startFrame": a, "endFrame": a + k, "mediaType": media,
-                                    "trackIndex": 1, "recordFrame": rec}])
-        ti = res[0] if res else None
-        if not ti or ti.GetEnd() is None:   # Resolve returns an empty item when it cannot place the clip
-            return None
-        d = int(ti.GetEnd()) - int(ti.GetStart())
-        if d == n:
-            return ti
-        tl.DeleteClips([ti], False)
-        k += round((n - d) * cf / fps) or (1 if n > d else -1)
-    return None
 
 
 if __name__ == "__main__":

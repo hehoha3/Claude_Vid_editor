@@ -13,7 +13,6 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]  # the workspace root (.secrets, .work)
 # The 1h engine's writer lock (dvr_cowork.jobs): 1h and 8p never write to the one Resolve at the same time.
-WRITER = ROOT / ".work" / "automation" / "resolve_writer.lock"
 
 
 class Stop(RuntimeError):
@@ -106,10 +105,13 @@ def lock(path):
 
 @contextlib.contextmanager
 def resolve_lock():
-    """Global Resolve writer lock; the .who note is what dvr_cowork.jobs prints when it finds the lock taken."""
-    with lock(WRITER):
-        WRITER.with_suffix(".who").write_text(f"pid {os.getpid()} dvr_cowork ai", "utf-8")
-        yield
+    """The one Resolve lock (dvr_cowork.jobs.resolve_lock), held for the rest of the process."""
+    from .. import jobs
+    try:
+        jobs.resolve_lock()
+    except RuntimeError as e:
+        raise Stop(str(e)) from e
+    yield
 
 
 def config():

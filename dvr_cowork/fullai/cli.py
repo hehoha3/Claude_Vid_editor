@@ -8,7 +8,7 @@ from ..resolve_conn import ResolveConnectionError
 
 
 def parser():
-    p=argparse.ArgumentParser(prog="dvr_cowork ai",description="full-AI 8-180p (any region): voice -> prompts -> shots -> review -> done")
+    p=argparse.ArgumentParser(prog="dvr_cowork ai",description="full-AI >= 25p (any region): voice -> prompts -> shots -> review -> done")
     sub=p.add_subparsers(dest="command",required=True)
     q=sub.add_parser("init");q.add_argument("video");q.add_argument("--minutes",type=float,help="default: the profile's")
     q.add_argument("--title");q.add_argument("--region",help="frozen | amazon | africa (default: the folder name's, else frozen)")

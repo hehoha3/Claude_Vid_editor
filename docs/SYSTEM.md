@@ -80,8 +80,8 @@ hầu như không cần gõ nó: Claude tự gọi.
 | `.claude/settings.json` | Quyền chung (hỏi trước `place.py`, `--replace`, `grade.py apply`...; cấm SendKeys) + hook in handoff | có |
 | `.claude/settings.local.json` | Quyền riêng từng người | không |
 | `dvr_cowork/` | Engine Python duy nhất, một CLI `python -m dvr_cowork` (`.\dvr.cmd`): kết nối Resolve, vo-sync, `info/at/find/offline/frames/backups`, `backup_timeline`; `jobs.py` (trạng thái từng video, khoá ghi Resolve), `profile.py` (loại + vùng của video), `prompt_rules.py` (luật prompt chung), `youtube.py` (login / remove / channels, chỉ đọc, không upload), `seo.py` (SEO.md mọi loại; full-AI qua `fullai/seo.py`), `vtypes.py` (loại, vùng, số story, `shots\`) | có |
-| `dvr_cowork/fullai/` | Engine full-AI 8-180p (`.\dvr.cmd ai ...`): story → voice → prompts → shots → hook → âm thanh → render; `config.toml` riêng (gain, bộ khoá prompt theo vùng); `tests/` (mock Resolve) | có |
-| `config/profiles/` | Profile có phiên bản: `footage.v1`, `footage_ai.v1`, `full_ai.v1` (8-180p, từ 2026-11-12); `footage_ai_long`, `full_ai_mountain` chỉ cho phim cũ đã ghim; `ocean_long` (tắt). Loại / vùng / số story: `dvr_cowork/vtypes.py` | có |
+| `dvr_cowork/fullai/` | Engine full-AI >= 25p (`.\dvr.cmd ai ...`): story → voice → prompts → shots → hook → âm thanh → render; `config.toml` riêng (gain, bộ khoá prompt theo vùng); `tests/` (mock Resolve) | có |
+| `config/profiles/` | Profile có phiên bản: `footage.v1`, `footage_ai.v1`, `full_ai.v1` (>= 25p, từ 2026-11-12); `footage_ai_long`, `full_ai_mountain` chỉ cho phim cũ đã ghim; `ocean_long` (tắt). Loại / vùng / số story: `dvr_cowork/vtypes.py` | có |
 | `.secrets/youtube/` | `client_secret.json`, `channels.json` (Chann_N → channel ID), `tokens/` | không |
 | `.work/automation/jobs.sqlite3` | Trạng thái video, quyết định Case 1 / 2, log ghi Resolve (SQLite, tự tạo) | không |
 | `.work/gemini/`, `.work/seo/cache/` | Cache + log token Gemini; kết quả tìm trend YouTube (7 ngày) | không |
@@ -301,10 +301,10 @@ ngày không trùng; intro.py chọn cùng lúc với nhạc, code `dvr_cowork/i
 + nhạc intro mạnh (A7); narrator từ 0:03.6; intro 30 s (phim dưới 20 phút) hoặc 1:30 (từ 20 phút). Phim chưa có impact
 (intro_music.json cũ) giữ shot mở đầu từ 0:00. Full-AI không có: hook 30 s bắt đầu từ 0:00.
 
-Số story theo thời lượng (`dvr_cowork/vtypes.py`, `.\dvr.cmd profile stories --minutes N`): đến 15 phút 1 story được,
-dài hơn mỗi story 5–12 phút (thường 6–10), Story 1 dài nhất; thời lượng thật được lệch ±3 phút (`runtime_range`).
+Số story theo thời lượng (`dvr_cowork/vtypes.py`, `.\dvr.cmd profile stories --minutes N`): từ 2 story,
+mỗi story 5–12 phút (thường 6–10), Story 1 dài nhất; phim >= 25 phút, thời lượng thật trong khoảng N × 5/6 đến N × 1.5 (`dvr_cowork/duration.py`).
 
-### 5.4 Full-AI 8-180p (`dvr_cowork/fullai`)
+### 5.4 Full-AI >= 25p (`dvr_cowork/fullai`)
 
 ```
 /create-doc-mov Chann_N  → ai next-video (a_<vùng>_DDMMYY_N) → ai init --region (ghim profile) → story.json → build

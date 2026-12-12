@@ -62,7 +62,7 @@ Chọn loại nào?
 - `footage` → không cần tự tạo clip AI. **Dễ nhất, nên bắt đầu bằng loại này.**
 - `footage+AI` → thêm 1 bước tạo clip AI (xem Bước 4).
 
-> Thiếu thông tin (loại, vùng, số phút) thì Claude sẽ hỏi lại. Phim thực tế sẽ dài ±3 phút so với số bạn chọn
+> Thiếu thông tin (loại, vùng, số phút) thì Claude sẽ hỏi lại. Phim tối thiểu 25 phút, không giới hạn trên; thực tế nằm trong khoảng số bạn chọn × 5/6 đến × 1.5 (1h → 50–90p)
 > (ví dụ "15p" ra 12–18 phút) vì Claude kết thúc ở chỗ câu chuyện tự nhiên.
 
 ### 1.2 Claude sẽ hỏi bạn 2 lần

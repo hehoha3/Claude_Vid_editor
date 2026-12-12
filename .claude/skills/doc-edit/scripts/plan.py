@@ -1912,10 +1912,10 @@ def open_bin(video):
     try:
         from dvr_cowork.config import load_config
         from dvr_cowork.resolve_conn import connect
-        from dvr_cowork.resolve_ops import find_bin, open_bin_path, pool_root, use_channel
+        from dvr_cowork.resolve_ops import file_path, find_bin, open_bin_path, pool_root, use_channel
         from dvr_cowork.videokey import timeline_name
         use_channel(video)
-        pr = connect(load_config()).GetProjectManager().GetCurrentProject()
+        pr = connect(load_config(), lock=False).GetProjectManager().GetCurrentProject()
         if not pr or not same_project(pr.GetName(), video):
             return set(), f"7. Open: not read (Resolve project {pr and pr.GetName()!r} is not {video.name!r})"
         name = open_bin_path(timeline_name(video))
@@ -1924,7 +1924,7 @@ def open_bin(video):
         while stack:
             f = stack.pop()
             stack += f.GetSubFolderList() or []
-            out |= {str(Path(c.GetClipProperty("File Path"))).lower() for c in f.GetClipList() or []
+            out |= {str(Path(file_path(c))).lower() for c in f.GetClipList() or []
                     if "Video" in str(c.GetClipProperty("Type"))}
     except Exception as e:  # noqa: BLE001  Resolve closed: plan still works, says so
         return set(), f"7. Open: not read ({e})"

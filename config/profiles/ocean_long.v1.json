@@ -7,7 +7,7 @@
   "engine_id": "ocean_long",
   "default_region": null,
   "regions": [],
-  "runtime": {"default_minutes": 120, "min_minutes": 60, "max_minutes": 180},
+  "runtime": {"default_minutes": 120, "min_minutes": 25, "max_minutes": null},
   "missing_before_enable": ["chapter schema", "footage roots", "audio roots", "compiler", "validators",
                             "research cache (documents + factual claims)"],
   "capabilities": {"footage_scan": false, "footage_tag": false, "library_match": false,

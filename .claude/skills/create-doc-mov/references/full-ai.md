@@ -1,4 +1,4 @@
-# create-doc-mov · full-AI 8-180p (a_ folders; any region: frozen = snow / ice / high mountains; amazon, africa once their prompt locks exist)
+# create-doc-mov · full-AI >= 25p (a_ folders; any region: frozen = snow / ice / high mountains; amazon, africa once their prompt locks exist)
 
 `$E8` = `.venv/Scripts/python.exe -m dvr_cowork ai <cmd>`, `$Y` = `.venv/Scripts/python.exe -m dvr_cowork youtube <cmd>`
 (workspace root). No footage flow (four_files.src.md, build_four_files.py, formats (1) / (2)).
@@ -29,10 +29,10 @@ Web search only for one specific factual claim you keep; otherwise narrate obser
   set pieces, escape method, all wording, title; no next scene a reference viewer could predict, no names, signature
   lines or distinctive images. Record `"reference_url"` + one-line `"adaptation_note"`. No transcript -> summarise
   title / description / tags, offer that the user pastes it; never invent its plot.
-- **Runtime** = nominal (8–180; `$E8 init --duration "<the user's words>"` records it: "1h" = 50–90 min accepted,
-  `exact` / a range / `max` only when said): `preferred` / `range` of `python -m dvr_cowork profile stories --minutes N`,
-  then its stories (one story up to 15 min, else 5–12 min
-  each, Story 1 longest; hook 30 s under 20 min, 90 s from 20 min). Turns (new obstacle, changed tactic, shrinking
+- **Runtime** = nominal (>= 25; `$E8 init --duration "<the user's words>"` records it: "1h" = 50–90 min accepted,
+  `exact` / a range / `max` only when said): `range` of `python -m dvr_cowork profile stories --minutes N`,
+  then its stories (2+ stories, 5–12 min
+  each, Story 1 longest; hook 90 s). Turns (new obstacle, changed tactic, shrinking
   clock, reversal, decisive attempt) ~one per 1.5–2 min: 4–5 ≈ 8–9 min, 6 ≈ 10–11, 7–8 ≈ 12–15. Never stretch a
   5-turn story: a longer film gets more stories.
 - Cards + "changes?": cast as two sides with exact counts (protagonist: ibex mother + one kid; antagonist: one snow
@@ -72,7 +72,7 @@ Web search only for one specific factual claim you keep; otherwise narrate obser
    ```
    **<video>** · Chann_<n> · full-AI · <m:ss> — <title>
    Archetype + motive / dual peril / clock / chokepoint / reversal (one line each)
-   hook (00:00–00:30, or –01:30 from 20 min) · setup · per story: each passage one line (mm:ss) · ending
+   hook (00:00–01:30) · setup · per story: each passage one line (mm:ss) · ending
    Story-1 DNA: first clash mm:ss · passages n (reversal each) · contact none
    Build: runtime · voice blocks (= mp3) · words · occupancy · prompts
    File: [screenplay] · [transcript] · [timestamp] · [visual_plan] · voice -> <video>\voice\1.mp3…N.mp3
@@ -188,7 +188,7 @@ Top fields:
 | title, premise, central_question, payoff | Original film concept and visible outcome |
 | archetype | `migration`, `lost`, `predator`, `mother` or `throne` (Story craft); ignored by the compiler, read for rotation |
 | target_minutes | 8–180 (the user's, nominal; the film's pinned profile); includes the hook + first setup |
-| duration | the user's words (`init` writes them); the total must land in its range; absent = films before 2026-12-09, ± 3 min |
+| duration | the user's words (`init` writes them); the total must land in its range; absent = `target_minutes` as nominal |
 | fps | Default 24; match Resolve before placement |
 | wpm | 155 (real narrator measured 157; `init` writes it) |
 | resolve_project | Leave unset: the day project `vid_DDMMYY_N` of the folder name `<region>_DDMMYY_N` (`core.day_project`), shared with every channel's film of that day, footage+AI included |

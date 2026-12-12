@@ -77,32 +77,31 @@ def parse(text) -> dict:
 
 
 def ranges(intent, cfg=None, floor_s=None) -> dict:
-    """{preferred: [lo, hi], acceptable: [lo, hi]} in seconds. floor_s: the pipeline's shortest film (8 min), applied
+    """{range: [lo, hi]} in seconds ("1h" = 50-90 min). floor_s: the pipeline's shortest film (8 min), applied
     to the policy's own lower bound only (a user's explicit minimum stays theirs)."""
     c, n = (cfg or load_config())["duration"], intent["nominal_s"]
     if intent["mode"] == "exact":
-        a = p = (n, n)
+        r = (n, n)
     elif intent["mode"] == "range":
-        a = p = (intent["min_s"], intent["max_s"])
+        r = (intent["min_s"], intent["max_s"])
     else:
         lo, hi = intent.get("min_s"), intent.get("max_s")
-        a0 = lo if lo is not None else max(n * c["acceptable_min"], floor_s or 0)
-        a = (a0, hi if hi is not None else max(n * c["acceptable_max"], a0))
-        p = (min(max(n * c["preferred_min"], a[0]), a[1]), max(min(n * c["preferred_max"], a[1]), a[0]))
-    return {"preferred": [round(x, 1) for x in p], "acceptable": [round(x, 1) for x in a]}
+        lo = lo if lo is not None else max(n * c["min"], floor_s or 0)
+        r = (lo, hi if hi is not None else max(n * c["max"], lo))
+    return {"range": [round(x, 1) for x in r]}
 
 
 def validate(d, actual_s, cfg=None) -> dict:
-    """d = a manifest (or intent + ranges). status: exact | preferred | acceptable | short | long; round_minute: a
+    """d = a manifest (or intent + ranges). status: exact | ok | short | long; round_minute: a
     non-exact film that still ends on :00 (nudge() could not move it; kept in the manifest, not reported)."""
     tol = (cfg or load_config())["duration"]["exact_tolerance_s"]
     s, n = float(actual_s), d["nominal_s"]
-    (pl, ph), (al, ah) = d["preferred"], d["acceptable"]
+    lo, hi = d["range"]
     if d["mode"] == "exact":
         st = "exact" if abs(s - n) <= tol else "short" if s < n else "long"
     else:
-        st = "preferred" if pl <= s <= ph else "acceptable" if al <= s <= ah else "short" if s < al else "long"
-    out = {"actual_s": round(s, 2), "status": st, "ok": st in ("exact", "preferred", "acceptable")}
+        st = "ok" if lo <= s <= hi else "short" if s < lo else "long"
+    out = {"actual_s": round(s, 2), "status": st, "ok": st in ("exact", "ok")}
     if d["mode"] != "exact" and is_round(s):
         out["round_minute"] = True
     return out
@@ -110,7 +109,7 @@ def validate(d, actual_s, cfg=None) -> dict:
 
 def advice(d, v) -> str | None:
     """One diagnostic line for an out-of-range film; None when nothing to say. Never pads or cuts."""
-    s, (al, ah) = v["actual_s"], d["acceptable"]
+    s, (al, ah) = v["actual_s"], d["range"]
     if v["status"] == "short":
         return (f"{fmt(s)} is {fmt(max(al, d['nominal_s']) - s if d['mode'] == 'exact' else al - s)} short: add a story "
                 "beat or let action peaks / natural rests breathe; never black, freeze frames, repeats or a slower narrator")
@@ -129,11 +128,11 @@ def is_round(s) -> bool:
 def nudge(d, end_s, seed, room_s=math.inf) -> float:
     """Seconds (0 = none) to add to the last shot so a film does not end on :00 (user 2026-12-09: done silently).
     2-9 s (less when the shot has less room) from the film's seed (deterministic: a resume picks the same; films differ, no fixed offset), inside the
-    shot's room and the acceptable max; exact films and films not on :00 get 0. d None = no recorded request."""
+    shot's room and the range max; exact films and films not on :00 get 0. d None = no recorded request."""
     if (d and d.get("mode") == "exact") or not is_round(end_s):
         return 0.0
-    if d and d.get("acceptable"):
-        room_s = min(room_s, d["acceptable"][1] - end_s)
+    if d and d.get("range"):
+        room_s = min(room_s, d["range"][1] - end_s)
     k = 2 + zlib.crc32(str(seed).encode()) % 8
     k = k if room_s >= k else math.floor(room_s)
     return float(k) if k >= 1 and not is_round(end_s + k) else 0.0  # little room: 1 s still clears an exact :00
@@ -186,7 +185,7 @@ def record(video, intent=None, file=None, floor_s=None, **fields) -> dict:
                  **ranges(intent, floor_s=floor_s), policy_version=POLICY_VERSION)
     m.update({k: round(v, 2) if isinstance(v, float) else v for k, v in fields.items() if v is not None})
     of = next((k for k in ("rendered_s", "timeline_s", "planned_s") if m.get(k)), None)
-    if of and m.get("acceptable"):
+    if of and m.get("range"):
         v = validate(m, m[of])
         m["validation"] = {**v, "of": of}
         notes = [advice(m, v)]
@@ -202,8 +201,7 @@ def record(video, intent=None, file=None, floor_s=None, **fields) -> dict:
 def summary(m) -> str:
     got = " · ".join(f"{k} {fmt(m[k + '_s'])}" for k in ("planned", "narrator", "timeline", "rendered") if m.get(k + "_s"))
     v = m.get("validation") or {}
-    rng = f"preferred {'-'.join(map(fmt, m['preferred']))} · acceptable {'-'.join(map(fmt, m['acceptable']))}" \
-        if m.get("acceptable") else "no request recorded"
+    rng = f"range {'-'.join(map(fmt, m['range']))}" if m.get("range") else "no request recorded"
     return (f"{m.get('video_id')} {m.get('mode', '?')} \"{m.get('request', '')}\": {got or 'nothing measured'} -> "
             f"{v.get('status', '-')} ({rng})" + (f"\n  exception: {m['exception']}" if m.get("exception") else ""))
 
@@ -231,9 +229,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == "parse":
         i = parse(a.text)
-        r = ranges(i)
-        print(f"{i['mode']} {fmt(i['nominal_s'])} | preferred {'-'.join(map(fmt, r['preferred']))} | "
-              f"acceptable {'-'.join(map(fmt, r['acceptable']))}")
+        print(f"{i['mode']} {fmt(i['nominal_s'])} | range {'-'.join(map(fmt, ranges(i)['range']))}")
         return 0
     p = path(a.video)
     if not p.is_file():

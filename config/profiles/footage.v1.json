@@ -3,7 +3,7 @@
   "profile_id": "footage",
   "profile_version": 1,
   "enabled": true,
-  "label": "footage 8-180p (no AI)",
+  "label": "footage >= 25p (no AI)",
   "engine_id": "footage_long",
   "default_region": null,
   "regions": [
@@ -13,8 +13,8 @@
   ],
   "runtime": {
     "default_minutes": 60,
-    "min_minutes": 8,
-    "max_minutes": 180
+    "min_minutes": 25,
+    "max_minutes": null
   },
   "note": "user 2026-11-12: real footage only (vtypes.AI_MAX 0): no prompts; THIẾU -> fill-THIEU / fallback-species. frozen footage = Z:\\AI Document.",
   "capabilities": {

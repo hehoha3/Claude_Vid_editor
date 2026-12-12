@@ -283,7 +283,7 @@ def timeline_files(video, intro_end=INTRO_END):
     """{"clips": {file path}, "open15": {file path on 0:00-15:00}, "intro": {file path before intro_end}} of the video
     timeline of project <video>; loads the project if another one is open."""
     from dvr_cowork.resolve_conn import connect
-    from dvr_cowork.resolve_ops import timeline_fps
+    from dvr_cowork.resolve_ops import file_path, timeline_fps
     pm = connect(load_config()).GetProjectManager()
     project, back = _current(pm), None
     if not project or project.GetName().lower() != video.lower():  # None = Resolve on the Project Manager
@@ -293,18 +293,15 @@ def timeline_files(video, intro_end=INTRO_END):
         if not project:
             back and pm.LoadProject(back)
             raise SystemExit(f'Resolve project "{video}" not found in the current project library; nothing recorded')
-    cur, out = project.GetCurrentTimeline(), {}
-    for t in _tls(project):  # a timeline not loaded yet returns no items: make it current first
-        project.SetCurrentTimeline(t)
+    out = {}
+    for t in _tls(project):  # items read without making it current (Resolve 21.1, checked 2026-12-11)
         fps, t0 = timeline_fps(t, project), int(t.GetStartFrame())
-        items = [(ti.GetMediaPoolItem().GetClipProperty("File Path"), (int(ti.GetStart()) - t0) / fps)
+        items = [(file_path(ti.GetMediaPoolItem()), (int(ti.GetStart()) - t0) / fps)
                  for k in range(1, int(t.GetTrackCount("video")) + 1)
                  for ti in t.GetItemListInTrack("video", k) or [] if ti.GetMediaPoolItem()]
         out["clips"] = {p for p, _ in items}
         out["open15"] = {p for p, s in items if s < OPEN15}
         out["intro"] = {p for p, s in items if s < intro_end}  # the real intro, hand edits included (intro_week)
-    if cur:
-        project.SetCurrentTimeline(cur)
     if back:
         pm.LoadProject(back)
     return out
@@ -447,7 +444,7 @@ def licenses(project, vdir, fname="audio_licenses.md"):
         for k in range(1, int(t.GetTrackCount("audio")) + 1):
             for ti in t.GetItemListInTrack("audio", k) or []:
                 if mp := ti.GetMediaPoolItem():
-                    used.setdefault(mp.GetClipProperty("File Path"), {}).setdefault(t.GetName(), []).append(
+                    used.setdefault(file_path(mp), {}).setdefault(t.GetName(), []).append(
                         ((ti.GetStart() - t0) / fps, (ti.GetEnd() - t0) / fps))
     if cur:
         project.SetCurrentTimeline(cur)
@@ -521,6 +518,7 @@ def master_timeline(project, vdir, body_name):
         if timeline_fps(tl, project) != timeline_fps(body, project):
             raise SystemExit(f"{name}: fps differs from {body_name}: set the project frame rate, nothing rendered")
         project.SetCurrentTimeline(tl)
+        assert project.GetCurrentTimeline().GetUniqueId() == tl.GetUniqueId(), f'"{name}" is not current: nothing appended'
         assert mp.AppendToTimeline([{"mediaPoolItem": clip}, {"mediaPoolItem": body.GetMediaPoolItem()}]), \
             f'append intro + {body_name} to "{name}" failed: nothing rendered'
         v1 = tl.GetItemListInTrack("video", 1) or []
@@ -670,15 +668,15 @@ def done(video, ws=None, proj=None, timeline=None, relicense=False):
     from dvr_cowork.resolve_ops import use_channel
     vdir = find_video(video, ws)
     proj = proj or _proj(vdir)
-    check(video, ws, proj)  # final ledger record of the video timeline; sets channel + timeline
-    use_channel(vdir)
     pm = connect(load_config()).GetProjectManager()
     project = _current(pm)
-    if not project or project.GetName().lower() != proj.lower():
+    if not project or project.GetName().lower() != proj.lower():  # loaded once, before check() reads it (was 3 loads)
         assert not project or pm.SaveProject(), f'could not save open project "{project.GetName()}": nothing changed'
         project = pm.LoadProject(proj)
         if not project:
             raise SystemExit(f'Resolve project "{proj}" not found: nothing changed')
+    check(video, ws, proj)  # final ledger record of the video timeline; sets channel + timeline
+    use_channel(vdir)
     if relicense or not (vdir / "audio_licenses.md").exists():  # user 2026-11-09: an existing one is kept
         licenses(project, vdir)
     else:

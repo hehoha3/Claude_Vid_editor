@@ -1,6 +1,6 @@
 ---
 name: create-doc-mov
-description: "The only narration writer, 8-180 min films of three types (footage f_, footage+AI fa_, full-AI a_) and any region (amazon / africa / frozen): footage types = the four files (Screenplay, transcript.md, Timestamp_EN_VI or _ES_VI, Visual_Edit_Plan) in <video>\\audios, narrator English (en) or Spanish (es) (write, upgrade, re-time to 1..N.mp3); full-AI = story.json + four files (`dvr_cowork ai`). Use for /create-doc-mov, \"viết kịch bản phim mới\", \"tạo Screenplay / transcript / Timestamp\", \"căn lại timestamp theo mp3\", or a wildlife YouTube link to adapt."
+description: "The only narration writer, >= 25 min films of three types (footage f_, footage+AI fa_, full-AI a_) and any region (amazon / africa / frozen): footage types = the four files (Screenplay, transcript.md, Timestamp_EN_VI or _ES_VI, Visual_Edit_Plan) in <video>\\audios, narrator English (en) or Spanish (es) (write, upgrade, re-time to 1..N.mp3); full-AI = story.json + four files (`dvr_cowork ai`). Use for /create-doc-mov, \"viết kịch bản phim mới\", \"tạo Screenplay / transcript / Timestamp\", \"căn lại timestamp theo mp3\", or a wildlife YouTube link to adapt."
 ---
 
 # create-doc-mov
@@ -15,11 +15,10 @@ An existing source (`.production\story.json` = full-AI, `four_files.src.md` = fo
    (user 2026-11-24): a film's four files PASS -> post its summary (step 7) and start the next film at once.
 1. **Type + region + minutes + narrator language** (user 2026-11-12; language 2026-11-17): type `footage` (f_, real
    footage only) / `footage+AI` (fa_, AI <= 20 %, intro + story 1 only) / `full-AI` (a_); region amazon (jungle, Congo too) / africa (desert,
-   savanna) / frozen (snow, ice, high mountains, polar; old name himalaya); runtime 8–180 min, the user's choice;
+   savanna) / frozen (snow, ice, high mountains, polar; old name himalaya); runtime >= 25 min, the user's choice;
    narrator `en` (English) or `es` (Spanish), only these two. Whatever the user's words leave open (language included:
    never assume en) -> one AskUserQuestion for it, never re-asked per phase. Any type with any region. Then `.venv/Scripts/python.exe -m
-   dvr_cowork profile stories --minutes N` = the story options (count + minutes each, intro 0:30 under 20 min / 1:30
-   from 20 min), `preferred` / `range` (natural policy, 2026-12-09: N is nominal, "1h" = 55–75 / 50–90 min). `target:`
+   dvr_cowork profile stories --minutes N` = the story options (count + minutes each, intro 1:30), `range` (natural policy: N is nominal, "1h" = 50–90 min, "2h" = 100–180 min). `target:`
    = the user's words as said ("60", "1h"; "exact 60", "55-70", "max 70" only when they say so); the scenes end where
    the story ends (build checks the range; a :00 end gets its last shot 2–9 s longer by itself, not reported), never padded / cut to N; the card says the runtime.
    Full-AI -> `references/full-ai.md` (`$E8` = `.venv/Scripts/python.exe -m dvr_cowork ai`, `$Y` = `... -m dvr_cowork
@@ -89,9 +88,8 @@ each film's summary (step 7) posted as it finishes, no wait for "ok". For every 
 1. Read [storycraft.md](references/storycraft.md) and production.md. Format (user 2026-11-03; not given -> ask):
    **(1) central question** (each story answers a part) or **(2) multi-story** (linked or not, each its own question +
    ending). Story count and minutes = the option picked from `profile stories` (scene ids `k.x` = story k, `0.x`
-   intro; build warns on another count unless a `stories_reason:` header line says why). Intro ~00:30 under
-   20 min, ~01:30 from 20 min, ± 20 % (24–36 s / 72–108 s; user 2026-11-23: the narration decides). Story 1 the longest, fast action within its first 30 s, first attack by ~03:00
-   (~01:30 under 20 min); intro + Story 1 mostly strong motion shots; no slow motion in shot text (feeds AI prompts),
+   intro; build warns on another count unless a `stories_reason:` header line says why). Intro ~01:30,
+   ± 20 % (72–108 s; user 2026-11-23: the narration decides). Story 1 the longest, fast action within its first 30 s, first attack by ~03:00; intro + Story 1 mostly strong motion shots; no slow motion in shot text (feeds AI prompts),
    animals always moving (storycraft.md "Motion"). footage (f_): every shot must exist in the library (no AI).
 2. Research: `check_refs.py` every DOI (and `--abstract` when a sentence carries a number). Say only what the source
    supports; write each source's limit in SP_HEAD. No thoughts, kinship, kills or "deciding" without evidence.
@@ -146,8 +144,7 @@ line/word count, voice share, MUST / PENDING scenes, planned vs conformed.
   tells itself, a reveal). Narration adds what the picture cannot (context, cause, stakes, meaning), never describes
   the motion on screen. Fix every intro / opening REVIEW before the film counts as written (more or longer blocks on
   the beat, re-pin, a shorter scene, or `visual_only`); body REVIEW: real holes only. Never add lines only for a number.
-- Intro 00:00–01:30 from 20 min (user 2026-11-06; under 20 min the same shape in 00:00–00:30: teasers to 00:25,
-  5 s breath): doc-edit opens on black + a string riser into an impact (~0:01; not in the
+- Intro 00:00–01:30 (user 2026-11-06): doc-edit opens on black + a string riser into an impact (~0:01; not in the
   source); on the hit the first shot (an epic wide: place, sun, sky) and the strong intro track (tense, heavy drums);
   the narrator from 00:03.6 (the source's first line at 00:00.6, vo-sync shifts it); **00:03.6–01:15** action
   teasers at 136–150 % (last 2 intro shots calm) using other frames than their story shots, no kill; **01:15–01:30**

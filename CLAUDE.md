@@ -7,8 +7,8 @@ scripts/narration or generate footage; AI video prompts only via `/doc-edit`. `/
 `<video>\thumb\` (else `D:\Thumbs\<stem>\`): new files only, never overwrite the source or touch `_done`;
 `thumb\done.*` = the user's pick.
 
-**One engine** `.venv/Scripts/python.exe -m dvr_cowork`, three video types, any runtime 8-180 min (the user picks; it is
-nominal: the story + measured narrator decide, "1h" = 55-75 preferred / 50-90 accepted, never padded / cut to a number;
+**One engine** `.venv/Scripts/python.exe -m dvr_cowork`, three video types, any runtime >= 25 min (the user picks; it is
+nominal: the story + measured narrator decide, "1h" = 50-90 min (nominal x 5/6-1.5, "2h" = 100-180), never padded / cut to a number;
 exact / a range / max only in the user's words; `dvr_cowork duration parse|show`, manifest per video):
 - **footage** (`f_`): real footage only; doc-edit flow without prompts (THIẾU -> fill-THIEU / fallback-species).
 - **footage+AI** (`fa_`): footage library + AI clips <= 20 % of the footage time, only in the intro + story 1 (real
@@ -17,8 +17,8 @@ exact / a range / max only in the user's words; `dvr_cowork duration parse|show`
 - **full-AI** (`a_`): every shot generated; `dvr_cowork ai <cmd>`; doc-edit `references/full-ai.md` (no color).
 - Folder `D:\Chann_N_<Name>\<f|fa|a>_<en|es>_<region>_DDMMYY_N` (lang = narrator; e.g. `fa_en_africa_151126_1`, `a_es_frozen_151126_2`); names without prefix / lang are older
   films. Type = `dvr_cowork profile detect <video>` (prefix, else the descriptor / files); `profile context <video>
-  --phase <step>` = that step's numbers + the one reference to read. Stories = `profile stories --minutes N` (1 story
-  only up to 15 min, else 5-12 min each, Story 1 longest; intro ~0:30 under 20 min, ~1:30 from 20 min, +-20 % = 24-36 s / 72-108 s, `vtypes.INTRO_TOLERANCE`).
+  --phase <step>` = that step's numbers + the one reference to read. Stories = `profile stories --minutes N` (2+ stories,
+  5-12 min each, Story 1 longest; intro ~1:30, +-20 % = 72-108 s, `vtypes.INTRO_TOLERANCE`).
 - Region: `amazon` (Amazon, Congo jungle), `africa` (savanna, desert), `frozen` (snow, ice, high mountains, polar; old
   name `himalaya`; footage `Z:\AI Document` = real footage despite the name), `ocean` (disabled). Registry: `dvr_cowork/vtypes.py`. Full-AI amazon /
   africa have no prompt locks yet: `prompts` stops -> remind the user.

@@ -32,7 +32,7 @@ class ProfileTests(unittest.TestCase):
     def tearDown(self): self.v2.stop(); self.temp.cleanup()
 
     def test_migrate_v2_to_v3_only_without_shots(self):
-        dvr_profile.create(self.video, "full_ai_mountain", region="himalaya", minutes=8, title="T")
+        dvr_profile.create(self.video, "full_ai_mountain", region="himalaya", minutes=25, title="T")
         dry = dvr_profile.migrate(self.video, 3)
         self.assertTrue(dry["dry_run"]); self.assertEqual(dvr_profile.pinned(self.video)[0]["profile_version"], 2)
         (self.video / "shots").mkdir(); (self.video / "shots" / "1.mp4").write_bytes(b"x")
@@ -48,8 +48,8 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(dvr_profile.load("full_ai_mountain")["intro"]["mode"], "cuts_from_body")
         self.assertEqual(sorted(p.name for p in dvr_profile.PROFILES.glob("full_ai_mountain.*")),
                          ["full_ai_mountain.v1.json", "full_ai_mountain.v2.json", "full_ai_mountain.v3.json"])  # v1/v2 = pinned films
-        self.assertEqual(dvr_profile.load("full_ai_mountain")["runtime"]["max_minutes"], 15)
-        self.assertEqual(dvr_profile.load("footage_ai_long")["runtime"]["max_minutes"], 180)
+        self.assertIsNone(dvr_profile.load("full_ai_mountain")["runtime"]["max_minutes"])
+        self.assertIsNone(dvr_profile.load("footage_ai_long")["runtime"]["max_minutes"])
         self.assertEqual(dvr_profile.load("footage_ai_long")["engine_id"], "footage_long")
         with self.assertRaisesRegex(core.Stop, "disabled"): dvr_profile.load("ocean")
         with self.assertRaisesRegex(core.Stop, "Unknown profile"): dvr_profile.load("full AI ocean")
@@ -57,7 +57,7 @@ class ProfileTests(unittest.TestCase):
     def test_descriptor_pins_snapshot_and_workspace_edits_do_not_move_the_film(self):
         work = self.root / "profiles"; shutil.copytree(dvr_profile.PROFILES, work)
         with patch.object(dvr_profile, "PROFILES", work):
-            d = dvr_profile.create(self.video, "full_ai_mountain", minutes=10)
+            d = dvr_profile.create(self.video, "full_ai_mountain", minutes=30)
             self.assertEqual((d["channel_key"], d["video_id"], d["region_id"]), ("Chann_3", "Chann_3__vid_041126_1", "frozen"))
             f = work / "full_ai_mountain.v2.json"; p = json.loads(f.read_text("utf-8"))
             p["body"]["shot_max_s"] = 12; f.write_text(json.dumps(p), "utf-8")
@@ -112,14 +112,14 @@ class ProfileTests(unittest.TestCase):
     # --- v2 compile -------------------------------------------------------------------------------------------------
     def test_v2_runtime_window_and_body_contract(self):
         p = v2_profile()
-        for minutes in (8, 10, 15):
+        for minutes in (25, 30):
             plan = story.compile_story(source(minutes), None, p)
             hook = plan["slots"][0]
             self.assertEqual((hook["id"], hook["end_f"]), ("HOOK", 720))
-            self.assertEqual(plan["runtime_f"], minutes * 1440)
+            self.assertTrue(minutes * 1440 < plan["runtime_f"] <= minutes * 1440 + 9 * 24)  # off a :00 end
             self.assertTrue(all(144 <= s["end_f"] - s["start_f"] <= 216 for s in plan["slots"][1:]))
             self.assertIn("2–4s from reviewed body sources", story.documents(plan)["visual_plan.md"])
-        with self.assertRaisesRegex(core.Stop, "target_minutes 8–15"): story.compile_story(source(16), None, p)
+        with self.assertRaisesRegex(core.Stop, "target_minutes 25–open"): story.compile_story(source(16), None, p)
         s = source(); s["scenes"][0]["shots"] = [{"duration_s": 6}] * 5
         with self.assertRaisesRegex(core.Stop, "voice only"): story.compile_story(s, None, p)
 

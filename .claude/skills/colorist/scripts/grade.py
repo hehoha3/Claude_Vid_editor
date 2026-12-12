@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(ROOT), str(ROOT / ".claude/skills/doc-edit/scripts"),
                 str(ROOT / ".claude/skills/scan-source/scripts")]
 import make_luts as ml  # noqa: E402
+from dvr_cowork.resolve_ops import import_path  # noqa: E402
 
 FR = ROOT / ".work" / "grade" / "frames"
 W, H = 160, 90
@@ -148,7 +149,7 @@ def grab(c):
     if not p.exists():
         fr = []
         for q in (0.25, 0.75):
-            r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{c['in'] + q * c['dur']:.3f}", "-i", c["path"],
+            r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{c['in'] + q * c['dur']:.3f}", "-i", import_path(c["path"]),
                                 "-frames:v", "1", "-vf", f"scale={W}:{H}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                                capture_output=True)
             if len(r.stdout) == W * H * 3:
@@ -162,7 +163,7 @@ def grab(c):
 def timeline():
     from dvr_cowork.config import load_config
     from dvr_cowork.resolve_conn import connect
-    from dvr_cowork.resolve_ops import clip_fps, get_project, timeline_fps, video_timeline
+    from dvr_cowork.resolve_ops import clip_fps, file_path, get_project, timeline_fps, video_timeline
     pm, project = get_project(connect(load_config()))
     tl = video_timeline(project)  # DVR_TIMELINE, else the open channN_vidK
     assert tl, "video timeline channN_vidK not found: open it or set DVR_TIMELINE (Master is never touched)"
@@ -171,7 +172,7 @@ def timeline():
     for it in sorted(tl.GetItemListInTrack("video", 1) or [], key=lambda t: t.GetStart()):
         mp = it.GetMediaPoolItem()
         if mp:
-            rows.append({"it": it, "start": int(it.GetStart()) - t0, "path": mp.GetClipProperty("File Path"),
+            rows.append({"it": it, "start": int(it.GetStart()) - t0, "path": file_path(mp),
                          "in": it.GetLeftOffset() / clip_fps(mp, fps), "dur": it.GetDuration() / fps})
     return pm, project, tl, rows
 

@@ -119,7 +119,7 @@ def letterbox(area, sw, sh):
 def main(video, apply, fill_only=False):
     from dvr_cowork.config import load_config
     from dvr_cowork.resolve_conn import connect
-    from dvr_cowork.resolve_ops import clip_fps, get_project, timeline_fps, use_video, video_timeline
+    from dvr_cowork.resolve_ops import clip_fps, file_path, get_project, timeline_fps, use_video, video_timeline
     import plan as P
     import yolo
 
@@ -141,7 +141,7 @@ def main(video, apply, fill_only=False):
         mp = it.GetMediaPoolItem()
         if not mp:
             continue
-        p = mp.GetClipProperty("File Path")
+        p = file_path(mp)
         sw, sh = (int(x) for x in mp.GetClipProperty("Resolution").split("x"))
         cf = clip_fps(mp, fps)
         a = it.GetLeftOffset() / cf
@@ -206,8 +206,8 @@ def main(video, apply, fill_only=False):
     for r, z, pan, tilt, why in sorted(fills + creative, key=lambda o: o[0]["it"].GetStart()):
         print(f"  {tcs(r)} {why:6} zoom {z:.2f} x {pan:+.0f} y {tilt:+.0f}  {Path(r['path']).name[:45]} "
               f"{r['sw']}x{r['sh']}  {r['slot'].get('need', '')[:50]}")
-    if not apply:
-        print("dry-run: nothing changed (--apply to set)")
+    if not apply or not fills + creative:
+        print("dry-run: nothing changed (--apply to set)" if fills + creative else "nothing to set: no backup made")
         return
     bak = f"{tl.GetName()}_bak_reframe_{dt.datetime.now():%Y%m%d_%H%M%S}"
     from dvr_cowork.resolve_ops import backup_timeline

@@ -260,7 +260,7 @@ def grab(r):
     if not p.exists():
         fr = []
         for q in (0.2, 0.5, 0.8):
-            o = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{r['in'] + q * r['dur']:.3f}", "-i", r["path"], "-frames:v",
+            o = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{r['in'] + q * r['dur']:.3f}", "-i", G.import_path(r["path"]), "-frames:v",
                                 "1", "-vf", f"scale={W}:{H}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
             if len(o.stdout) == W * H * 3:
                 fr.append(np.frombuffer(o.stdout, np.uint8).reshape(H, W, 3))

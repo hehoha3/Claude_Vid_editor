@@ -15,7 +15,7 @@ from dvr_cowork import duration as D
 from dvr_cowork.config import ROOT
 
 BUILD = ROOT / ".claude" / "skills" / "create-doc-mov" / "scripts" / "build_four_files.py"
-CFG = {"duration": {"preferred_min": 11 / 12, "preferred_max": 1.25, "acceptable_min": 5 / 6, "acceptable_max": 1.5,
+CFG = {"duration": {"min": 5 / 6, "max": 1.5,
                     "exact_tolerance_s": 1.0, "wpm_en": 150.0, "wpm_es": 140.0}}
 
 
@@ -29,10 +29,9 @@ class Policy(unittest.TestCase):
         for m in (5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 37.5):
             r = rng(f"{m:g}m")
             self.assertEqual(r["mode"], "natural")
-            self.assertEqual(r["preferred"], [round(m * 60 * 11 / 12, 1), round(m * 60 * 1.25, 1)], m)
-            self.assertEqual(r["acceptable"], [round(m * 60 * 5 / 6, 1), round(m * 60 * 1.5, 1)], m)
-        self.assertEqual(rng("10m")["acceptable"], [500.0, 900.0])  # 8m20s-15m
-        self.assertEqual(rng("120m")["acceptable"], [6000.0, 10800.0])  # 100m-180m
+            self.assertEqual(r["range"], [round(m * 60 * 5 / 6, 1), round(m * 60 * 1.5, 1)], m)
+        self.assertEqual(rng("10m")["range"], [500.0, 900.0])  # 8m20s-15m
+        self.assertEqual(rng("120m")["range"], [6000.0, 10800.0])  # 100m-180m
 
     def test_words_are_nominal(self):
         for t in ("1h", "60m", "60", "about one hour", "khoảng 1 tiếng", "60 phút", "60p", "1 giờ"):
@@ -46,23 +45,23 @@ class Policy(unittest.TestCase):
     def test_exact_range_and_bounds(self):
         for t in ("exact 60m", "exactly 1 hour", "đúng 60 phút", "chính xác 1 tiếng"):
             r = rng(t)
-            self.assertEqual((r["mode"], r["acceptable"]), ("exact", [3600, 3600]), t)
+            self.assertEqual((r["mode"], r["range"]), ("exact", [3600, 3600]), t)
         for t in ("55-70m", "55 to 70 minutes", "từ 55 đến 70 phút"):
             r = rng(t)
-            self.assertEqual((r["mode"], r["acceptable"], r["preferred"]), ("range", [3300, 4200], [3300, 4200]), t)
+            self.assertEqual((r["mode"], r["range"]), ("range", [3300, 4200]), t)
         r = rng("about 1 hour, max 70m")  # the user's bound beats the policy's 90 min
-        self.assertEqual((r["acceptable"], r["preferred"]), ([3000.0, 4200], [3300.0, 4200]))
+        self.assertEqual(r["range"], [3000.0, 4200])
         r = rng("at least 50 phút")
-        self.assertEqual((r["nominal_s"], r["acceptable"][0]), (3000, 3000))
+        self.assertEqual((r["nominal_s"], r["range"][0]), (3000, 3000))
         r = rng("ít nhất 65 phút, khoảng 1 tiếng")
-        self.assertEqual(r["acceptable"][0], 3900)
-        self.assertEqual(rng("8m", floor_s=480)["acceptable"][0], 480)  # pipeline floor: films are 8-180 min
-        self.assertEqual(rng("8m")["acceptable"][0], 400)
+        self.assertEqual(r["range"][0], 3900)
+        self.assertEqual(rng("8m", floor_s=480)["range"][0], 480)  # pipeline floor
+        self.assertEqual(rng("8m")["range"][0], 400)
 
     def test_validate_in_and_out_and_round_minute(self):
         r = rng("60m")
-        self.assertEqual(D.validate(r, 53 * 60 + 17, CFG)["status"], "acceptable")
-        self.assertEqual(D.validate(r, 64 * 60 + 42, CFG)["status"], "preferred")
+        self.assertEqual(D.validate(r, 53 * 60 + 17, CFG)["status"], "ok")
+        self.assertEqual(D.validate(r, 64 * 60 + 42, CFG)["status"], "ok")
         v = D.validate(r, 45 * 60, CFG)
         self.assertEqual((v["status"], v["ok"]), ("short", False))
         self.assertIn("never black", D.advice(r, v))
@@ -121,9 +120,9 @@ class Manifest(unittest.TestCase):
         self.assertNotEqual(D.path("fa_en_africa_091299_1"), D.path("fa_es_africa_091299_2"))
         self.assertEqual((a["mode"], b["mode"]), ("natural", "exact"))
         # a new session / later step: measures only, the recorded request and ranges never move
-        with patch.object(D, "load_config", return_value={"duration": {**CFG["duration"], "acceptable_max": 2.0}}):
+        with patch.object(D, "load_config", return_value={"duration": {**CFG["duration"], "max": 2.0}}):
             a2 = D.record("fa_en_africa_091299_1", timeline_s=3557.0, rendered_s=3557.2)
-        self.assertEqual((a2["acceptable"], a2["policy_version"], a2["planned_s"]), (a["acceptable"], 1, 3550.0))
+        self.assertEqual((a2["range"], a2["policy_version"], a2["planned_s"]), (a["range"], 1, 3550.0))
         self.assertEqual(a2["validation"]["of"], "rendered_s")
         self.assertEqual(json.loads(D.path("fa_es_africa_091299_2").read_text("utf-8"))["mode"], "exact")
 
@@ -189,74 +188,72 @@ class CreateDocMovBuild(unittest.TestCase):
         return r, json.loads(man.read_text("utf-8")), v
 
     def test_story_end_is_not_forced_to_the_request(self):
-        r, m, v = self.run_build(587, "10")  # 09:47 for "10 minutes": the old build demanded 10:00 exactly
+        r, m, v = self.run_build(1787, "30")  # 29:47 for "30 minutes": the old build demanded 30:00 exactly
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertIn("Runtime: 00:09:47", r.stdout)
+        self.assertIn("Runtime: 00:29:47", r.stdout)
         self.assertEqual((m["planned_s"], m["mode"], m["video_type"], m["validation"]["status"]),
-                         (587.0, "natural", "footage", "preferred"))
-        self.assertIn("(00:00–09:47)", next(v.glob("audios/*_Visual_Edit_Plan_EN.md")).read_text("utf-8"))
-        r, m, _ = self.run_build(587, "10", durations=12.5)  # measured narrator longer than the estimate
+                         (1787.0, "natural", "footage", "ok"))
+        self.assertIn("(00:00–29:47)", next(v.glob("audios/*_Visual_Edit_Plan_EN.md")).read_text("utf-8"))
+        r, m, _ = self.run_build(1787, "30", durations=12.5)  # measured narrator longer than the estimate
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(m["narrator_s"], 12.5 * 20)
+        self.assertEqual(m["narrator_s"], 12.5 * 60)
         self.assertTrue(m["estimated_narrator_s"] and m["narrator_wpm"])
-        r, m, _ = self.run_build(587, "10", durations=6.0)  # and shorter
-        self.assertEqual((r.returncode, m["narrator_s"]), (0, 120.0))
+        r, m, _ = self.run_build(1787, "30", durations=6.0)  # and shorter
+        self.assertEqual((r.returncode, m["narrator_s"]), (0, 360.0))
 
     def test_out_of_range_planned_error_conformed_warning(self):
-        r, _, _ = self.run_build(587, "20")
+        r, _, _ = self.run_build(1787, "60")
         self.assertEqual(r.returncode, 1)
         self.assertIn("short", r.stderr)
-        r, m, _ = self.run_build(587, "20", durations=10.0)
+        r, m, _ = self.run_build(1787, "60", durations=10.0)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("WARN: runtime 00:09:47", r.stdout)
+        self.assertIn("WARN: runtime 00:29:47", r.stdout)
         self.assertEqual(m["validation"]["status"], "short")
         self.assertIn("never black", m["exception"])
 
     def test_round_minute_and_exact(self):
-        r, m, v = self.run_build(600, "10")  # ends 10:00 as written: the last shot grows 2-9 s, nothing reported
+        r, m, v = self.run_build(1800, "30")  # ends 30:00 as written: the last shot grows 2-9 s, nothing reported
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue(602 <= m["planned_s"] <= 609 and m["exception"] is None, m)
+        self.assertTrue(1802 <= m["planned_s"] <= 1809 and m["exception"] is None, m)
         self.assertNotIn("minute", r.stdout + r.stderr)
         ts = next(v.glob("audios/*_Visual_Edit_Plan_EN.md")).read_text("utf-8")
         self.assertIn(f"(00:00–{int(m['planned_s']) // 60:02d}:{int(m['planned_s']) % 60:02d})", ts)
-        r2, m2, _ = self.run_build(600, "10")  # rebuilt (resume / conform): the same end
+        r2, m2, _ = self.run_build(1800, "30")  # rebuilt (resume / conform): the same end
         self.assertEqual(m2["planned_s"], m["planned_s"])
-        r, m, _ = self.run_build(600, "exact 10", name="fa_es_frozen_091299_2", lang="es")
+        r, m, _ = self.run_build(1800, "exact 30", name="fa_es_frozen_091299_2", lang="es")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((m["mode"], m["lang"], m["video_type"], m["exception"]), ("exact", "es", "footage_ai", None))
-        r, _, _ = self.run_build(587, "exact 10", name="fa_es_frozen_091299_2", lang="es")
+        r, _, _ = self.run_build(1787, "exact 30", name="fa_es_frozen_091299_2", lang="es")
         self.assertEqual(r.returncode, 1)
 
 
 class FullAI(unittest.TestCase):
-    def test_story_window_new_policy_legacy_kept(self):
+    def test_story_window_natural_policy(self):
         from dvr_cowork.fullai import core, story
         from dvr_cowork import profile
         from dvr_cowork.fullai.tests.fixtures import source as fsource
-        v2, s = profile.load("full_ai_mountain", 2), fsource(12)  # the fixture film is a v2 one
-        s["target_minutes"] = 8  # legacy films (no duration words): 8 +-3 -> 12 min is refused as before
-        with self.assertRaisesRegex(core.Stop, "allowed 8–11 min"):
+        v2 = profile.load("full_ai_mountain", 2)  # the fixture film is a v2 one
+        s = {**fsource(40), "target_minutes": 25}  # no duration words: target_minutes is nominal, 25 -> 25-37.5 min
+        with self.assertRaisesRegex(core.Stop, "allowed 25–37.5 min"):
             story.compile_story(s, None, v2)
-        s["duration"] = "8m"  # natural policy: 8 min may run to 12; 12:00 is its max, so it stays (no room)
-        self.assertEqual(story.compile_story(s, None, v2)["runtime_f"], 12 * 60 * 24)
-        s = {**fsource(11), "target_minutes": 8, "duration": "8m"}  # 11:00 on the dot -> the last shot grows
+        s = {**fsource(25), "duration": "25m"}  # 25:00 on the dot -> the last shot grows
         p = story.compile_story(s, None, v2)
-        self.assertTrue(11 * 60 * 24 < p["runtime_f"] <= 11 * 60 * 24 + 9 * 24 and not D.is_round(p["runtime_f"] / 24))
+        self.assertTrue(25 * 60 * 24 < p["runtime_f"] <= 25 * 60 * 24 + 9 * 24 and not D.is_round(p["runtime_f"] / 24))
         self.assertEqual(p["slots"][-1]["end_f"], p["runtime_f"])
         self.assertEqual(p["scenes"][-1]["end_f"], p["runtime_f"])
-        s["duration"] = "exact 8m"
-        with self.assertRaisesRegex(core.Stop, "allowed 8–8 min"):
+        s["duration"] = "exact 30m"
+        with self.assertRaisesRegex(core.Stop, "allowed 30–30 min"):
             story.compile_story(s, None, v2)
 
     def test_init_records_the_request(self):
         from dvr_cowork.fullai import pipeline
         with tempfile.TemporaryDirectory() as d:
             v = Path(d) / "Chann_3_x" / "a_en_frozen_091299_1"
-            pipeline.initialize(v, None, None, None, "full_ai", "exact 10m")
+            pipeline.initialize(v, None, None, None, "full_ai", "exact 30m")
             st = json.loads((v / ".production" / "story.json").read_text("utf-8"))
             m = json.loads((v / ".production" / "duration.json").read_text("utf-8"))
-            self.assertEqual((st["target_minutes"], st["duration"]), (10, "exact 10m"))
-            self.assertEqual((m["mode"], m["acceptable"], m["video_type"]), ("exact", [600, 600], "full_ai"))
+            self.assertEqual((st["target_minutes"], st["duration"]), (30, "exact 30m"))
+            self.assertEqual((m["mode"], m["range"], m["video_type"]), ("exact", [1800, 1800], "full_ai"))
             self.assertEqual(D.path(v), v / ".production" / "duration.json")
 
 
@@ -273,7 +270,7 @@ class DocEditDone(unittest.TestCase):
             D.record("f_en_africa_091299_5", D.parse("1h"))
             ledger.duration_check("f_en_africa_091299_5", 3197.0, 3197.3)
             m = json.loads(D.path("f_en_africa_091299_5").read_text("utf-8"))
-            self.assertEqual((m["timeline_s"], m["rendered_s"], m["validation"]["status"]), (3197.0, 3197.3, "acceptable"))
+            self.assertEqual((m["timeline_s"], m["rendered_s"], m["validation"]["status"]), (3197.0, 3197.3, "ok"))
 
 
 if __name__ == "__main__":
