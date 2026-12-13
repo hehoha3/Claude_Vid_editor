@@ -15,7 +15,7 @@ from black; story 1's bed pre-laps the black before story 1 on A5 (prelap()).
 --intro: only 0:00 -> the plan's intro end, on V1 / A1 / A3-A9 + its markers; that range must be empty (an intro
 re-cut, or the videos placed with --skip-intro).
 Every run: audio at 0:00 fades in EDGE_IN, at the video end out EDGE_OUT (not A2); then black_fades() sets the 4 V1
-black fades (from black at 0:00 + story 1, to black at the intro end + the end) as Fusion comps (resolve_ops.apply_fades).
+black fades (from black at 0:00 + story 1, to black at the intro end + the end) as fade handles (resolve_ops.apply_fades).
 Multi-channel project: plan.json's video_dir D:/Chann_N_*/... -> bins and timeline channN_vidK inside bin Chann_N (resolve_ops).
 Audio rules: A3/A4 entry = bed change, the bed alternates A3/A4 with BED_OVERLAP crossfades until the next change;
 A5 / A7 run from their slot until the next entry on that track, 'off', or the timeline end (looped by
@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT))
 from dvr_cowork.config import load_config  # noqa: E402
 from dvr_cowork.resolve_conn import connect  # noqa: E402
 from dvr_cowork.videokey import video_key  # noqa: E402
-from dvr_cowork.resolve_ops import (_norm, audio_bin, clip_fps, ensure_audio_track, ensure_bin, find_bin, pool_root, use_channel,  # noqa: E402
+from dvr_cowork.resolve_ops import (_norm, audio_bin, clip_fps, ensure_audio_track, ensure_bin, file_path, find_bin, import_path, pool_root, use_channel,  # noqa: E402
                                     find_timeline, get_project, timeline_fps, timeline_label, video_timeline, open_bin_path)
 
 # starting levels (integrated LUFS per clip); final mix is done by ear in Fairlight
@@ -120,7 +120,7 @@ def rebin():
     def walk(folder):
         nonlocal n
         for c in folder.GetClipList() or []:
-            p = c.GetClipProperty("File Path") or ""
+            p = file_path(c)
             if not p or c.GetClipProperty("Type") in ("Timeline", "Compound", "Audio"):
                 continue
             n += 1
@@ -290,7 +290,7 @@ def edge_fades(tl, t0, fps, end):
 def black_fades(video):
     """The 4 black fades on V1 of <video>'s timeline channN_vidK (user rule): from black on the first shot + story 1's first shot, to
     black on the last intro shot + the last shot (intro ones: plan.json fade_in / fade_out, else 2.5 / 1.5 s). Only a
-    missing / shorter fade is set (a Fusion comp: resolve_ops.apply_fades, it survives a project reopen), read back
+    missing / shorter fade is set (a fade handle: resolve_ops.apply_fades), read back
     and saved. Called at the end of every main() run, by after_gen.py last, by ledger.render_done before every render
     and by hide_logo --overwrite-all. -> line."""
     from dvr_cowork.resolve_ops import CHANNEL_ENV, apply_fades, story_start, v1_clips
@@ -321,8 +321,7 @@ def black_fades(video):
             want += [(v[k - 1], 0, cap(v[k - 1], slot.get(int(v[k - 1].GetStart()) - t0, {}).get("fade_out") or 1.5)),
                      (v[k], cap(v[k], slot.get(int(v[k].GetStart()) - t0, {}).get("fade_in") or 2.5), 0)]
         fixed, bad = apply_fades(want, t0, fps)
-        if fixed:
-            pm.SaveProject()
+        pm.SaveProject()  # user 2026-12-12: always saved after the fades (last step of after-gen-vid)
         if cur:
             pr.SetCurrentTimeline(cur)
         return f"black fades {video}: {len(want)} checked, {fixed} re-set" + (f", NOT SET at {bad}" if bad else "")
@@ -333,7 +332,7 @@ def black_fades(video):
             os.environ[CHANNEL_ENV] = env
 
 
-def prelap(tl, mp, t0, fps, body):
+def prelap(project, tl, t0, fps, body):
     """Intro placed (--intro or a full place): story 1's bed (its A3/A4 piece at the body start, frame `body`) is heard through the black before it
     (plan.py GAP_BLACK): a slice of the same file's end on A5 from PRELAP s before the black to PRELAP s into the bed,
     fading in / out PRELAP (the bed itself fades in 4 s from the body start), at the bed's volume. -> summary."""
@@ -353,9 +352,10 @@ def prelap(tl, mp, t0, fps, body):
     if k > total - round(0.2 * cf):
         return "pre-lap: bed file too short, skipped"
     s_end = total - round(0.2 * cf)  # the file's end: the A3 piece plays its start, no doubled birds
-    res = mp.AppendToTimeline([{"mediaPoolItem": it, "startFrame": s_end - k, "endFrame": s_end, "mediaType": 2,
+    from dvr_cowork.resolve_ops import append
+    res = append(project, tl, [{"mediaPoolItem": it, "startFrame": s_end - k, "endFrame": s_end, "mediaType": 2,
                                 "trackIndex": 5, "recordFrame": t0 + a}])
-    if not res:
+    if not res[0]:
         return "pre-lap: AppendToTimeline failed"
     res[0].SetFades({"FadeIn": p, "FadeOut": p})
     res[0].SetProperty("AudioVolume", bed.GetProperty("AudioVolume"))
@@ -480,7 +480,7 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
         for p in sorted(paths):
             items[_norm(p)] = seen[top].get(_norm(p)) if name == ob else items.get(_norm(p)) or seen[top].get(_norm(p))
             if not items[_norm(p)]:
-                new.append(os.path.normpath(p))
+                new.append(import_path(p))  # its local media_cache copy when staged
         if new:
             mp.SetCurrentFolder(b)
             for it in mp.ImportMedia(new) or []:
@@ -490,62 +490,49 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
     if need.get(ob):  # user 2026-11-05: clips place.py files into "7. Open/vidK" are not the user's own opening
         mark_open_placed(work, need[ob])  # clips: plan.py open_bin() gives them no priority
 
-    failed = []
-
-    def put(path, media, track, rec, n, src_in):
-        """Place exactly n timeline frames. endFrame is exclusive; clips at another fps are conformed with
-        rounding, so measure the placed length and re-place with a corrected source length (max 3 tries)."""
-        it = items.get(_norm(path))
-        if not it:
-            failed.append(Path(path).name); return None
-        cf = clip_fps(it, fps)
-        a, k = round(src_in * cf), round(n * cf / fps)
-        for _ in range(3):
-            res = mp.AppendToTimeline([{"mediaPoolItem": it, "startFrame": a, "endFrame": a + k,
-                                        "mediaType": media, "trackIndex": track, "recordFrame": t0 + rec}])
-            ti = res[0] if res else None
-            if not ti:
-                break
-            d = int(ti.GetEnd()) - int(ti.GetStart())
-            if d == n:
-                return ti
-            tl.DeleteClips([ti], False)
-            k += round((n - d) * cf / fps) or (1 if n > d else -1)
-        failed.append(Path(path).name)
-        return None
-
-    dev = v1 = a1 = 0
+    # every clip in one batched, guarded placement (resolve_ops.place_exact: exact length, fps conform corrected)
+    failed, reqs, kinds = [], [], []
     for s in vids:
-        a, b = f(s["start"]), fe(s)
-        if a1_ok(s, plan) and free(a1_used, a, b):  # own audio on A1 (intro + story 1), lowered
-            n0 = len(failed)
-            au = put(s["path"], 2, 1, a, b - a, s["src_in"])
-            if au:
-                a1 += bool(au.SetProperty("AudioVolume", A1_DB))
-            else:
-                del failed[n0:]
-        if a1_only:
+        it, a, b = items.get(_norm(s["path"])), f(s["start"]), fe(s)
+        if not it:
+            failed += [] if a1_only else [Path(s["path"]).name]
             continue
-        ti = put(s["path"], 1, 1, a, b - a, s["src_in"])
-        if ti:
+        if a1_ok(s, plan) and free(a1_used, a, b):  # own audio on A1 (intro + story 1), lowered
+            reqs.append((it, 2, 1, t0 + a, b - a, s["src_in"])); kinds.append(("a1", s))
+        if not a1_only:
+            reqs.append((it, 1, 1, t0 + a, b - a, s["src_in"])); kinds.append(("v1", s))
+    for e in events:  # (track, start, length, path, src_in, *rest)
+        it = items.get(_norm(e[3]))
+        if not it:
+            failed.append(Path(e[3]).name)
+            continue
+        reqs.append((it, 2, e[0], t0 + f(e[1]), f(e[1] + e[2]) - f(e[1]), e[4])); kinds.append(("ev", e))
+    from dvr_cowork.resolve_ops import place_exact
+    got = place_exact(project, tl, reqs, fps)
+
+    cache_p = work.parent / "loudness.json"
+    cache = json.loads(cache_p.read_text("utf-8")) if cache_p.exists() else {}
+    dev = v1 = a1 = vol_fail = 0
+    for (kind, s), ti in zip(kinds, got):
+        if kind == "a1":  # a missing A1 piece is no failure (the shot itself is on V1)
+            a1 += bool(ti and ti.SetProperty("AudioVolume", A1_DB))
+            continue
+        if not ti:
+            failed.append(Path(s["path"] if kind == "v1" else s[3]).name)
+            continue
+        if kind == "v1":
             v1 += 1
             # plan.py vary(): speed keeps the item length and in-point (ripple off), zoom = punch-in crop
             if s.get("speed", 1) != 1 and not ti.SetSpeed({"Percentage": round(s["speed"] * 100, 2), "RippleTimeline": False}):
                 print(f"warning: speed {s['speed']} not set on slot {s['slot']}")
             if s.get("zoom", 1) != 1 and not (ti.SetProperty("ZoomX", s["zoom"]) and ti.SetProperty("ZoomY", s["zoom"])):
                 print(f"warning: zoom {s['zoom']} not set on slot {s['slot']}")
-            dev = max(dev, abs(int(ti.GetStart()) - t0 - a))
+            dev = max(dev, abs(int(ti.GetStart()) - t0 - f(s["start"])))
             if s["status"] in ("WEAK", "FALLBACK"):
                 ti.SetClipColor("Yellow" if s["status"] == "WEAK" else "Cyan")
-
-    cache_p = work.parent / "loudness.json"
-    cache = json.loads(cache_p.read_text("utf-8")) if cache_p.exists() else {}
-    vol_fail = 0
-    for tr, start, ln, path, src_in, *rest in events:  # rest: (fade in, fade out) s [, track whose level it takes]
-        fade, lvl = (rest[:1], rest[1] if len(rest) > 1 else tr)
-        ti = put(path, 2, tr, f(start), f(start + ln) - f(start), src_in)
-        if not ti:
             continue
+        tr, start, ln, path, src_in, *rest = s  # rest: (fade in, fade out) s [, track whose level it takes]
+        fade, lvl = (rest[:1], rest[1] if len(rest) > 1 else tr)
         fd = 0 if intro_only and tr == 7 else round(min(FADE[tr], ln / 2) * rate)  # intro music: own start / end
         fi, fo = (round(x * rate) for x in fade[0]) if fade else (fd, fd)  # intro pieces: bar joints + tail fade
         if fi or fo:
@@ -569,7 +556,7 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
             tl.AddMarker(a, MARK[s["status"]], f"{s['status']} #{s['slot']}", (s["need"] + why)[:240], b - a,
                          f"doc_edit:slot{s['slot']}")
     if intro_only or (events and intro_music):  # --intro, or a full place with intro.py's music pieces
-        print(prelap(tl, mp, t0, fps, f(intro_end(plan))))
+        print(prelap(project, tl, t0, fps, f(intro_end(plan))))
     print(f"edge fades (from / to black): {edge_fades(tl, t0, fps, f(plan['end']))} items")
     pm.SaveProject()
     from dvr_cowork.resolve_ops import CHANNEL_ENV, channel_bin

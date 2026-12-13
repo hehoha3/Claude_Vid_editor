@@ -275,7 +275,9 @@ def audio_bin(track):
 
 
 def _norm(p):
-    return os.path.normcase(os.path.normpath(os.path.abspath(p))) if p else ""
+    """Comparable path; a media_cache copy compares as its NAS file."""
+    from .media_cache import source
+    return os.path.normcase(os.path.normpath(os.path.abspath(source(p)))) if p else ""
 
 
 def find_clip(folder, path):
@@ -304,15 +306,10 @@ def timeline_fps(tl, project):
 A2_DB = 3.0  # user 2026-11-30: narrator clip gain on A2 (they liked the A2 fader at +3.0 on chann1_vid2)
 
 
-FADE_COMP = "BlackFade"  # the Fusion comp (and its BrightnessContrast tool) that dips a V1 shot to / from black
-
-
 def apply_fades(want, t0, fps):
-    """Black fades, never transitions (user 2026-11-23). want = [(item, fade_in, fade_out)] in timeline frames; only a
-    missing / shorter fade is raised (a longer hand-made one stays). Audio items: SetFades (it persists). Video items:
-    Resolve 21.1 drops every scripted SetFades on video at the next project reopen (tested 2026-12-10: plain, float,
-    with a property / clip-color touch, a timeline switch: all lost; hand-made UI fades stay), so the picture dips in
-    a Fusion comp FADE_COMP on the item, whose Gain keyframes persist. -> (set, [not set at s])."""
+    """Black fades as fade handles (SetFades), never transitions (user 2026-11-23) and never Fusion comps (user
+    2026-12-12). want = [(item, fade_in, fade_out)] in timeline frames; only a missing / shorter fade is raised (a
+    longer hand-made one stays), then read back. -> (set, [not set at s])."""
     fixed, bad = 0, []
     def fades(it):
         g = it.GetFades() or {}
@@ -320,56 +317,14 @@ def apply_fades(want, t0, fps):
 
     for it, fi, fo in want:
         old = fades(it)
-        if it.GetType() == "video":  # a hand-made fade as long covers it; else the comp carries the fade
-            done = fusion_fade(it, fi if fi > old[0] else 0, fo if fo > old[1] else 0)
-        else:
-            new, done = (max(old[0], fi), max(old[1], fo)), False
-            if new != old:
-                it.SetFades({"FadeIn": new[0], "FadeOut": new[1]})
-                done = True if fades(it) == new else None
-        fixed += bool(done)
-        if done is None:
-            bad.append(f"{(int(it.GetStart()) - t0) / fps:.1f}s")
+        new = (max(old[0], fi), max(old[1], fo))
+        if new != old:
+            it.SetFades({"FadeIn": new[0], "FadeOut": new[1]})
+            if fades(it) == new:
+                fixed += 1
+            else:
+                bad.append(f"{(int(it.GetStart()) - t0) / fps:.1f}s")
     return fixed, bad
-
-
-def fusion_fade(it, fi, fo):
-    """Fade (timeline frames) in / out of black inside the item's FADE_COMP comp: BrightnessContrast Gain keyframes
-    0 -> 1 / 1 -> 0. Raise-only, idempotent (the comp keeps [in, out] as data). An item carrying another comp is never
-    touched (its active comp is someone's work). -> True set, False nothing to do, None not set."""
-    comp = it.GetFusionCompByName(FADE_COMP)
-    if comp is None:
-        if not (fi or fo):
-            return False
-        if it.GetFusionCompCount():
-            return None
-        comp = it.AddFusionComp()
-        if not comp or not it.RenameFusionCompByName(it.GetFusionCompNameList()[-1], FADE_COMP):
-            return None
-    pair = lambda d: [int(d[1]), int(d[2])] if isinstance(d, dict) else [int(x) for x in d or (0, 0)]  # noqa: E731  Lua table
-    old = pair(comp.GetData(FADE_COMP))
-    new = [max(old[0], fi), max(old[1], fo)]
-    if new == old and comp.FindTool(FADE_COMP):
-        return False
-    tool = comp.FindTool(FADE_COMP)
-    if not tool:
-        tool = comp.AddTool("BrightnessContrast", -32768, -32768)
-        tool.SetAttrs({"TOOLS_Name": FADE_COMP})
-        tool.ConnectInput("Input", comp.FindToolByID("MediaIn"))
-        comp.FindToolByID("MediaOut").ConnectInput("Input", tool)
-    a = comp.GetAttrs()
-    s0, s1 = a["COMPN_RenderStart"], a["COMPN_RenderEnd"]  # the shot's first / last frame, at the source rate
-    k = (s1 - s0 + 1) / int(it.GetDuration())  # comp frames per timeline frame (a 30 fps clip on a 24 fps timeline)
-    keys = {s0: 0.0 if new[0] else 1.0, s1: 0.0 if new[1] else 1.0}
-    if new[0]:
-        keys[s0 + round(new[0] * k)] = 1.0
-    if new[1]:
-        keys[s1 - round(new[1] * k)] = 1.0
-    tool.Gain = comp.BezierSpline({})
-    for t, v in sorted(keys.items()):
-        tool.Gain[t] = v
-    comp.SetData(FADE_COMP, new)
-    return True if pair(comp.GetData(FADE_COMP)) == new else None
 
 
 def v1_clips(tl):
@@ -419,10 +374,86 @@ def ensure_audio_track(tl, idx, channels, log):
     return created
 
 
+def guard(project, tl):
+    """Timeline identity guard: AppendToTimeline and still export act on the CURRENT timeline of the CURRENT project,
+    so refuse unless that is `tl` of `project` (unique ids) and, when the run names its video (DVR_TIMELINE), that
+    video's timeline. Catches the user / MCP / another script switching mid-run: nothing is written then."""
+    from .resolve_conn import APP
+    live = APP.GetProjectManager().GetCurrentProject() if APP else project
+    cur = live.GetCurrentTimeline() if live else None
+    want = os.environ.get(TIMELINE_ENV)
+    if not (live and live.GetUniqueId() == project.GetUniqueId() and cur and cur.GetUniqueId() == tl.GetUniqueId()
+            and (not want or tl.GetName() == want)):
+        raise OpsError(f'timeline guard: Resolve is on "{live.GetName() if live else None}/'
+                       f'{cur.GetName() if cur else None}", this run writes "{project.GetName()}/{tl.GetName()}"'
+                       + (f" ({want})" if want else "") + ": nothing written")
+
+
+def append(project, tl, infos, chunk=50):
+    """AppendToTimeline in chunks of `chunk`, guarded per chunk. -> items aligned with infos (None = not placed).
+    A short result (which item is which unknown) is reconciled from the tracks, never retried blind."""
+    mp, out = project.GetMediaPool(), []
+    for i in range(0, len(infos), chunk):
+        part = infos[i:i + chunk]
+        guard(project, tl)
+        got = mp.AppendToTimeline(part) or []
+        out += got if len(got) == len(part) else _reconcile(tl, part)
+    return out
+
+
+def _reconcile(tl, part):
+    """The items Resolve really placed for `part`: the one on its track starting at its record frame, else None."""
+    kind = lambda c: ("video" if c.get("mediaType") == 1 else "audio", int(c.get("trackIndex", 1)))  # noqa: E731
+    on = {(k, int(ti.GetStart())): ti for k in {kind(c) for c in part} for ti in tl.GetItemListInTrack(*k) or []}
+    return [on.get((kind(c), int(c["recordFrame"]))) for c in part]
+
+
+def place_exact(project, tl, reqs, fps, chunk=50):
+    """reqs: (mediaPoolItem, mediaType, track, record frame (absolute), n timeline frames, source in s). Every item
+    exactly n frames: a clip at another fps conforms with rounding, so each batch is read back and only the items
+    measured wrong (known state) are deleted and re-placed with a corrected source length, 3 rounds; endFrame is
+    exclusive. -> items aligned with reqs, None = not placed."""
+    out, todo = [None] * len(reqs), []
+    for j, (it, _, _, _, n, sin) in enumerate(reqs):
+        cf = clip_fps(it, fps)
+        todo.append((j, round(sin * cf), round(n * cf / fps), cf))
+    for _ in range(3):
+        if not todo:
+            break
+        got = append(project, tl, [{"mediaPoolItem": reqs[j][0], "startFrame": a, "endFrame": a + k, "mediaType": reqs[j][1],
+                                    "trackIndex": reqs[j][2], "recordFrame": reqs[j][3]} for j, a, k, _ in todo], chunk)
+        wrong, again = [], []
+        for (j, a, k, cf), ti in zip(todo, got):
+            if not ti or ti.GetEnd() is None:  # Resolve returns an empty item when it cannot place the clip
+                continue
+            n, d = reqs[j][4], int(ti.GetEnd()) - int(ti.GetStart())
+            if d == n:
+                out[j] = ti
+                continue
+            wrong.append(ti)
+            again.append((j, a, k + (round((n - d) * cf / fps) or (1 if n > d else -1)), cf))
+        if wrong:
+            tl.DeleteClips(wrong, False)
+        todo = again
+    return out
+
+
+def file_path(mpi):
+    """A media pool item's file as plans, ledgers and the library know it: a media_cache copy reads as its NAS file."""
+    from .media_cache import source
+    return source(mpi.GetClipProperty("File Path") or "") if mpi else ""
+
+
+def import_path(p):
+    """What to import for library file p: its media_cache copy when staged (Resolve then never reads the NAS), else p."""
+    from .media_cache import local
+    return os.path.normpath(local(p) or p)
+
+
 def _item_path(ti):
     try:
         mpi = ti.GetMediaPoolItem()
-        return mpi.GetClipProperty("File Path") if mpi else ""
+        return file_path(mpi)
     except Exception:  # noqa: BLE001
         return ""
 
@@ -523,21 +554,13 @@ def apply_plan(resolve, plan, cfg, log=print, dry_run=False, force_clear=False,
         result["removed"] = len(to_del)
         log(f"removed {len(to_del)} old item(s) from A{track}")
 
-    # one AppendToTimeline per segment -> exact item <-> segment mapping
+    # batched AppendToTimeline, item <-> segment mapping kept (layout keeps the segment order). endFrame passed as last
+    # frame: inclusive or exclusive, the item is at most 1 frame of tail-silence shorter; _verify() reports it.
     placed = []
-    for it, src in zip(items, seg_audio):  # layout keeps the segment order
-        info = {
-            "mediaPoolItem": found[_norm(src)],
-            "startFrame": int(it["src_in_f"]),
-            # endFrame passed as last frame; whether Resolve treats it inclusive or exclusive,
-            # the item is at most 1 frame of tail-silence shorter. verify() reports the result.
-            "endFrame": int(it["src_out_f"]) - 1,
-            "mediaType": 2,
-            "trackIndex": track,
-            "recordFrame": tl_start + int(it["rec_f"]),
-        }
-        res = media_pool.AppendToTimeline([info])
-        ti = res[0] if res else None
+    got = append(project, tl, [{"mediaPoolItem": found[_norm(src)], "startFrame": int(it["src_in_f"]),
+                                "endFrame": int(it["src_out_f"]) - 1, "mediaType": 2, "trackIndex": track,
+                                "recordFrame": tl_start + int(it["rec_f"])} for it, src in zip(items, seg_audio)])
+    for it, ti in zip(items, got):
         if not ti:
             result["failed"].append(it["i"])
             continue
@@ -710,8 +733,48 @@ def project_info(resolve, cfg):
     return info
 
 
+def source_at(tl, frame):
+    """(file, source seconds) of the top video item at timeline frame `frame`, or None. Interpolated between the item's
+    source start / end frames (from the file's first frame; GetSourceStartTime counts from the source timecode
+    instead), so fps conform and a constant retime map right; ffmpeg seeks by time (VFR safe)."""
+    for n in range(int(tl.GetTrackCount("video") or 0), 0, -1):
+        for it in tl.GetItemListInTrack("video", n) or []:
+            a, b, m = int(it.GetStart()), int(it.GetEnd()), it.GetMediaPoolItem()
+            if a <= frame < b and m:
+                cf = clip_fps(m, 24.0)
+                s0, s1 = int(it.GetSourceStartFrame()) / cf, int(it.GetSourceEndFrame()) / cf
+                return file_path(m), s0 + (frame - a) / (b - a) * (s1 - s0)
+    return None
+
+
+def source_frames(resolve, cfg, times, out_dir):
+    """Source-frame QA: the ungraded source frame under each time, extracted by ffmpeg from the file (its media_cache
+    copy when staged). No playhead, page or still export in Resolve: for content checks (logo, bars, species), not for
+    grade / crop / Fusion results (export_frames)."""
+    import subprocess
+    _, project = get_project(resolve)
+    tl = video_timeline(project) or project.GetCurrentTimeline()
+    if not tl:
+        raise OpsError("No timeline available")
+    fps, start = timeline_fps(tl, project), int(tl.GetStartFrame())
+    out_dir = Path(out_dir).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    results = []
+    for t in times:
+        frame = tc_to_frames(t, fps) if t.count(":") == 3 else start + round(parse_clock(t) * round(fps))
+        tc, src = frames_to_tc(frame, fps), source_at(tl, frame)
+        path = out_dir / f"frame_{tc.replace(':', '-')}.png"
+        ok = bool(src) and subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-ss", f"{src[1]:.3f}", "-i",
+                                           import_path(src[0]), "-frames:v", "1", str(path)], capture_output=True).returncode == 0
+        results.append({"at": t, "tc": tc, "path": str(path), "ok": ok and path.exists(), "skipped": None if src else "no video"})
+    return results
+
+
 def export_frames(resolve, cfg, times, out_dir):
-    """Export graded stills at timeline positions ('mm:ss', 'hh:mm:ss' or full 'hh:mm:ss:ff' TC)."""
+    """Export graded stills at timeline positions ('mm:ss', 'hh:mm:ss' or full 'hh:mm:ss:ff' TC). Circuit breaker
+    (audit 2026-12-11: media on the NAS made each still wait 10 s, retried twice): the first still that fails or takes
+    more than [resolve] frame_timeout_s (8) stops the run; the rest are reported skipped, no request is piled on
+    a Resolve that is stuck reading media. No page switch (it never fixed a failed still)."""
     _, project = get_project(resolve)
     tl = video_timeline(project) or project.GetCurrentTimeline()
     if not tl:
@@ -719,43 +782,37 @@ def export_frames(resolve, cfg, times, out_dir):
     project.SetCurrentTimeline(tl)
     fps = timeline_fps(tl, project)
     start = int(tl.GetStartFrame())
+    limit = float(cfg.get("resolve", {}).get("frame_timeout_s", 8))
     out_dir = Path(out_dir).resolve()  # Resolve writes nothing for a relative path
     out_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        page = resolve.GetCurrentPage()
-    except Exception:  # noqa: BLE001
-        page = None
-    results, last = [], None
+    results, last, why = [], None, None
 
     def grab(tc, path):
         # africa_1 2026-10-22: exported right after the jump, the 2nd still was the 1st frame again -> wait until the
         # playhead is there, and re-export once when the file is byte-identical to the previous still
+        guard(project, tl)
         tl.SetCurrentTimecode(tc)
         for _ in range(20):
             if tl.GetCurrentTimecode() == tc:
                 break
             time.sleep(0.05)
         time.sleep(0.15)
-        return project.ExportCurrentFrameAsStill(str(path))
+        t = time.perf_counter()
+        ok = project.ExportCurrentFrameAsStill(str(path))
+        return ok, time.perf_counter() - t
     for t in times:
-        if t.count(":") == 3:
-            frame = tc_to_frames(t, fps)
-        else:
-            frame = start + round(parse_clock(t) * round(fps))
+        frame = tc_to_frames(t, fps) if t.count(":") == 3 else start + round(parse_clock(t) * round(fps))
         tc = frames_to_tc(frame, fps)
         path = out_dir / f"frame_{tc.replace(':', '-')}.png"
-        ok = grab(tc, path)
-        if not ok and page != "color":
-            resolve.OpenPage("color")
-            ok = grab(tc, path)
-        if ok and path.exists() and last is not None and path.read_bytes() == last:
+        if why:
+            results.append({"at": t, "tc": tc, "path": str(path), "ok": False, "skipped": why})
+            continue
+        ok, sec = grab(tc, path)
+        if ok and sec <= limit and path.exists() and last is not None and path.read_bytes() == last:
             time.sleep(0.5)
-            ok = grab(tc, path)
+            ok, sec = grab(tc, path)
+        if not ok or sec > limit:
+            why = f"circuit open at {tc}: still {'failed' if not ok else 'slow'} after {sec:.1f}s (media I/O?)"
         last = path.read_bytes() if path.exists() else None
-        results.append({"at": t, "tc": tc, "path": str(path), "ok": bool(ok) and path.exists()})
-    if page:
-        try:
-            resolve.OpenPage(page)
-        except Exception:  # noqa: BLE001
-            pass
+        results.append({"at": t, "tc": tc, "path": str(path), "ok": bool(ok) and path.exists(), "sec": round(sec, 2)})
     return results

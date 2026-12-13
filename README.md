@@ -38,9 +38,9 @@ trong mục 5.
 | **footage+AI** | `fa_` | Kho footage quay thật, clip AI tối đa 20 % thời lượng hình, chỉ trong 21 phút đầu |
 | **full-AI** | `a_` | Toàn bộ shot do bạn tạo bằng AI theo câu lệnh của Claude |
 
-Thời lượng được lệch ±3 phút (bạn nói 20p → phim 17–23p, 1h → 57–63p, tuỳ câu chuyện).
-Số câu chuyện (story) tính theo thời lượng: `.\dvr.cmd profile stories --minutes 60`. Phim đến 15 phút có thể là 1 story;
-dài hơn thì mỗi story 5–12 phút (Story 1 dài nhất). Ví dụ 12 phút: 1 hoặc 2 story; 60 phút: 6, 7 hoặc 8 story.
+Phim tối thiểu 25 phút, không giới hạn trên; thời lượng thật trong khoảng N × 5/6 đến N × 1.5 (1h → 50–90p, 2h → 100–180p, tuỳ câu chuyện).
+Số câu chuyện (story) tính theo thời lượng: `.\dvr.cmd profile stories --minutes 60`. Từ 2 story,
+mỗi story 5–12 phút (Story 1 dài nhất). Ví dụ 30 phút: 3, 4 hoặc 5 story; 60 phút: 6, 7 hoặc 8 story.
 Intro 30 giây nếu phim dưới 20 phút, 1:30 nếu từ 20 phút.
 
 **Bốn vùng.** Loại nào cũng làm được ở vùng nào:

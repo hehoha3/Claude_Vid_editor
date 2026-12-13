@@ -1,6 +1,6 @@
 ---
 name: doc-edit
-description: Documentary edit in Resolve, three types (footage f_, footage+AI fa_, full-AI a_), any region (amazon / africa / frozen), 8-180 min - footage types: new video(s), plan, missing-prompts (fa_), logo, delogo, ingest, fill, fill-THIEU, after-gen-vid, color, place, reframe, done (render + SEO.md), seo, status; full-AI: voice -> prompts, shots -> film on its timeline, review, done. Use for /doc-edit, a pasted `D:\Chann_*\<video>` path, "lên plan / prompt cho shot thiếu", "lấp slot thiếu", "đồng bộ màu", "check folder _check", "đã gen video xong", "/scan-source /tag-source và tiếp", "voice xong / shots xong", "xong video", "viết SEO / title / tags".
+description: Documentary edit in Resolve, three types (footage f_, footage+AI fa_, full-AI a_), any region (amazon / africa / frozen), >= 25 min - footage types: new video(s), plan, missing-prompts (fa_), logo, delogo, ingest, fill, fill-THIEU, after-gen-vid, color, place, reframe, done (render + SEO.md), seo, status; full-AI: voice -> prompts, shots -> film on its timeline, review, done. Use for /doc-edit, a pasted `D:\Chann_*\<video>` path, "lên plan / prompt cho shot thiếu", "lấp slot thiếu", "đồng bộ màu", "check folder _check", "đã gen video xong", "/scan-source /tag-source và tiếp", "voice xong / shots xong", "xong video", "viết SEO / title / tags".
 model: sonnet
 ---
 

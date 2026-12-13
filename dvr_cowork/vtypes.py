@@ -2,7 +2,7 @@
 
 Folder name = type + region + day + n: `f_` footage (no AI), `fa_` footage+AI (AI <= 20 % of the footage time, only
 in the intro + story 1, every region), `a_` full-AI; e.g. `fa_africa_121126_1`. Names without a prefix (before 2026-11-12: `africa_121126_2`,
-`himalaya_101126_3`) are legacy: profile.detect reads their files. Runtime 8-180 min for every type; the story count
+`himalaya_101126_3`) are legacy: profile.detect reads their files. Runtime >= 25 min for every type, no upper limit; the story count
 follows the runtime (`stories`). `python -m dvr_cowork profile stories --minutes 60` prints the options.
 """
 from __future__ import annotations
@@ -20,13 +20,12 @@ REGIONS = ("amazon", "africa", "frozen")  # amazon = jungle (Amazon, Congo); afr
 REGION_ALIASES = {"himalaya": "frozen", "congo": "amazon", "jungle": "amazon", "savanna": "africa",
                   "savannah": "africa", "desert": "africa", "snow": "frozen", "ice": "frozen", "polar": "frozen"}
 AI_MAX = {"footage": 0.0, "footage_ai": 0.20, "full_ai": 1.0}  # share of the footage time (plan.py)
-MIN_MINUTES, MAX_MINUTES = 8, 180
-TOLERANCE_MIN = 3  # legacy (films pinned before 2026-12-09): "20p" = 17-23 min; new films: dvr_cowork.duration
-# Story math (user 2026-11-12): one story only up to 15 min; 2+ stories 5-12 min each, aim 8.5 (6-10 typical);
-# Story 1 the longest (x1.3, <= 15). Intro 30 s under 20 min, 1:30 from 20 min; the last line ends ~0:28 before the end.
-LONG_FROM_MIN, INTRO_SHORT_S, INTRO_LONG_S, END_S = 20, 30, 90, 28
-INTRO_TOLERANCE = 0.2  # user 2026-11-23: intro ~30 s = 24-36 s, ~1:30 = 72-108 s; the narration / story decides
-ONE_STORY_MAX, STORY_MIN, STORY_MAX, STORY_AIM, STORY1_GAIN, STORY1_MAX = 15.0, 5.0, 12.0, 8.5, 1.3, 15.0
+MIN_MINUTES = 25  # user 2026-12-11: shortest film; no upper limit
+# Story math (user 2026-11-12): stories 5-12 min each, aim 8.5 (6-10 typical); Story 1 the longest (x1.3, <= 15).
+# Intro 1:30; the last line ends ~0:28 before the end.
+INTRO_S, END_S = 90, 28
+INTRO_TOLERANCE = 0.2  # user 2026-11-23: intro ~1:30 = 72-108 s; the narration / story decides
+STORY_MIN, STORY_MAX, STORY_AIM, STORY1_GAIN, STORY1_MAX = 5.0, 12.0, 8.5, 1.3, 15.0
 LANGS = ("en", "es")  # narrator language in the folder name (user 2026-11-17): a_es_frozen_151126_2; older films: none
 NAME = re.compile(r"^(?:(fa|f|a)_(?:(en|es)_)?)?([a-z]+)_(\d{6})(?:_(\d+))?$", re.I)
 
@@ -84,10 +83,6 @@ def shot_media(video) -> list[Path]:
     return sorted(f for f in d.iterdir() if f.is_file() and f.suffix.lower() in SHOT_EXTS) if d.is_dir() else []
 
 
-def intro_s(minutes) -> int:
-    return INTRO_LONG_S if float(minutes) >= LONG_FROM_MIN else INTRO_SHORT_S
-
-
 def split_minutes(body, n) -> list[float]:
     """Story lengths (min, 0.5 steps) for n stories in `body` minutes: Story 1 the longest, the rest even."""
     if n == 1:
@@ -98,29 +93,20 @@ def split_minutes(body, n) -> list[float]:
     return [s1] + [round(rest * 2) / 2] * (n - 1)
 
 
-def runtime_range(asked) -> tuple[float, float]:
-    """Legacy window (+-3 min, inside 8-180) of full-AI films pinned before 2026-12-09 (no `duration` in story.json);
-    every other film: dvr_cowork.duration (natural policy)."""
-    a = float(asked)
-    return max(MIN_MINUTES, a - TOLERANCE_MIN), min(MAX_MINUTES, a + TOLERANCE_MIN)
-
-
 def stories(minutes, n=None) -> dict:
     """Story options for a runtime: up to 3 counts closest to STORY_AIM, the best marked; n = only that count."""
     m = float(minutes)
-    if not MIN_MINUTES <= m <= MAX_MINUTES:
-        raise ValueError(f"runtime {m:g} min outside {MIN_MINUTES}-{MAX_MINUTES}")
-    body = m - (intro_s(m) + END_S) / 60
-    ok = ([1] if body <= ONE_STORY_MAX else []) + [k for k in range(2, int(body // STORY_MIN) + 1)
-                                                   if STORY_MIN <= body / k <= STORY_MAX]
+    if m < MIN_MINUTES:
+        raise ValueError(f"runtime {m:g} min under {MIN_MINUTES}")
+    body = m - (INTRO_S + END_S) / 60
+    ok = [k for k in range(2, int(body // STORY_MIN) + 1) if STORY_MIN <= body / k <= STORY_MAX]
     ok = ok or [max(1, round(body / STORY_AIM))]
     best = sorted(ok, key=lambda k: (abs(body / k - STORY_AIM), k))
     pick = [n] if n else sorted(best[:3])
-    i = intro_s(m)
+    i = INTRO_S
     from .duration import parse, ranges  # natural policy (input/plan.md): N is nominal, the story decides
     r = ranges(parse(f"{m:g}m"), floor_s=MIN_MINUTES * 60)
-    return {"minutes": m, "preferred": [round(x / 60, 2) for x in r["preferred"]],
-            "range": [round(x / 60, 2) for x in r["acceptable"]], "intro_s": i,
+    return {"minutes": m, "range": [round(x / 60, 2) for x in r["range"]], "intro_s": i,
             "intro_range": (round(i * (1 - INTRO_TOLERANCE)), round(i * (1 + INTRO_TOLERANCE))), "end_s": END_S,
             "body_min": round(body, 1),
             "recommended": best[0],
@@ -142,15 +128,12 @@ def selftest():
     except ValueError:
         pass
     assert ai_max("fa_amazon_121126_1") == 0.20 and ai_max("f_africa_121126_1") == 0 and ai_max("africa_121126_2") == 0.20
-    got = {m: [o["stories"] for o in stories(m)["options"]] for m in (8, 10, 12, 15, 20, 30, 60, 90)}
-    assert got == {8: [1], 10: [1], 12: [1, 2], 15: [1, 2], 20: [2, 3], 30: [3, 4, 5], 60: [6, 7, 8], 90: [10, 11, 12]}, got
+    got = {m: [o["stories"] for o in stories(m)["options"]] for m in (30, 60, 90)}
+    assert got == {30: [3, 4, 5], 60: [6, 7, 8], 90: [10, 11, 12]}, got
     s = stories(60, 7)["options"][0]["story_min"]
     assert s[0] > s[1] and abs(sum(s) - stories(60)["body_min"]) < 1.5, s
-    assert stories(12, 2)["options"][0]["story_min"][1] >= STORY_MIN and stories(15)["intro_s"] == 30
-    assert runtime_range(20) == (17, 23) and runtime_range(60) == (57, 63) and runtime_range(8) == (8, 11)
-    assert runtime_range(180) == (177, 180)
-    assert stories(15)["intro_range"] == (24, 36) and stories(60)["intro_range"] == (72, 108)
-    assert stories(60)["range"] == [50, 90] and stories(60)["preferred"] == [55, 75] and stories(8)["range"][0] == 8
+    assert stories(60)["intro_range"] == (72, 108) and stories(240)["range"] == [200, 360]
+    assert stories(60)["range"] == [50, 90] and stories(120)["range"] == [100, 180] and stories(25)["range"][0] == 25
     print("vtypes selftest ok")
 
 

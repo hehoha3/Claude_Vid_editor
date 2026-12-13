@@ -15,9 +15,9 @@
     "generic_snow"
   ],
   "runtime": {
-    "default_minutes": 10,
-    "min_minutes": 8,
-    "max_minutes": 12
+    "default_minutes": 60,
+    "min_minutes": 25,
+    "max_minutes": null
   },
   "body": {
     "shot_min_s": 6,

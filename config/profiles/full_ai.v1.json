@@ -3,7 +3,7 @@
   "profile_id": "full_ai",
   "profile_version": 1,
   "enabled": true,
-  "label": "full-AI 8-180p",
+  "label": "full-AI >= 25p",
   "engine_id": "mountain_ai",
   "default_region": "frozen",
   "regions": [
@@ -12,9 +12,9 @@
     "africa"
   ],
   "runtime": {
-    "default_minutes": 10,
-    "min_minutes": 8,
-    "max_minutes": 180
+    "default_minutes": 60,
+    "min_minutes": 25,
+    "max_minutes": null
   },
   "body": {
     "shot_min_s": 3,
@@ -101,5 +101,5 @@
       ".claude/skills/doc-edit/references/full-ai.md"
     ]
   },
-  "note": "user 2026-11-12: any runtime 8-180 min; story count from dvr_cowork.vtypes.stories; scenes carry story: k"
+  "note": "user 2026-11-12: any runtime >= 25 min; story count from dvr_cowork.vtypes.stories; scenes carry story: k"
 }

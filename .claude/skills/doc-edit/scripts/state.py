@@ -33,7 +33,7 @@ def timelines(video, audios=None):
         from dvr_cowork.resolve_ops import use_channel
         pj = ROOT / ".work" / "doc_edit" / video_key(audios and Path(audios).parent or video) / "plan.json"
         use_channel(audios or (json.loads(pj.read_text("utf-8")).get("video_dir") if pj.exists() else None))
-        pr = connect(load_config()).GetProjectManager().GetCurrentProject()
+        pr = connect(load_config(), lock=False).GetProjectManager().GetCurrentProject()
         if not pr or not plan.same_project(pr.GetName(), video):
             return f"not read (open project {pr and pr.GetName()!r} does not hold {video!r})"
         return {t.GetName(): {f"{tr}@{a:.2f}": f"{Path(p).name} | end {b:.2f}" for tr, a, b, _, p in _items(t)}

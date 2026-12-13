@@ -4,7 +4,7 @@ from dvr_cowork.fullai.core import prod,write_json
 from dvr_cowork.fullai.story import compile_story,documents
 
 
-def source(minutes=8):
+def source(minutes=25):
     roles=["threat","vulnerability","pursuit","obstacle","unanswered","none","none","none"]
     scenes=[]
     phases=[("hook",30),("setup",30)]+[("story",60)]*int(minutes-2)+[("ending",60)]
@@ -24,7 +24,7 @@ def source(minutes=8):
         scene={"id":f"B{j}","title":f"Fixture {j}","phase":phase,"change":f"New consequence {j}","shots":shots,"voice":voice}
         if phase=="hook": scene.pop("shots")  # the hook is voice only: `hook` cuts it from reviewed body sources
         scenes.append(scene)
-    return {"schema":2,"title":"Test mountain story","target_minutes":minutes,"fps":24,"wpm":145,
+    return {"schema":2,"title":"Test mountain story","target_minutes":minutes,"fps":24,"wpm":145,"stories_reason":"fixture: one story",
             "premise":"Test progression","central_question":"Will the pair cross?","payoff":"They reach the next shelf.",
             "characters":[{"id":"M","species":"ibex","count":1,"terms":["mother"],"lock":"Exactly one adult female, gray coat, right ear notch",
                            "details":["leads the climb"],"absolute_lock":"Notch on the RIGHT ear only."},
@@ -35,7 +35,7 @@ def source(minutes=8):
             "terrain_lock":["gray rock, white snow"],"light_lock":["neutral daylight, constant"],"scenes":scenes}
 
 
-def install(video,minutes=8,conformed=False,pin=False):
+def install(video,minutes=25,conformed=False,pin=False):
     v=Path(video); v.mkdir(parents=True,exist_ok=True)
     from dvr_cowork.profile import create,load,pinned
     profile=load("full_ai_mountain")

@@ -7,7 +7,7 @@ import re
 from .core import Stop, atomic_text, config, event, frames, object_hash, prod, read_json, stamp, video_path, write_json
 from ..prompt_rules import SPEED, TAIL, dur_s, issues, paced
 from .. import duration as runtime_policy  # not `duration`: compile_story has a local of that name
-from ..vtypes import INTRO_TOLERANCE, runtime_range
+from ..vtypes import INTRO_TOLERANCE
 
 OUTPUTS = ("screenplay.md", "timestamp.md", "transcript.md", "visual_plan.md")
 LANGS = {"en": "English", "es": "Spanish"}  # narrator language, story.json "lang" (user 2026-11-17)
@@ -51,7 +51,7 @@ def compile_story(source, durations=None, profile=None):
     sk = [int(sc.get("story", 1)) for sc in s["scenes"]]
     if sk and (sk[1:2] not in ([], [1]) or any(b not in (a, a + 1) for a, b in zip(sk[1:], sk[2:]))):
         raise Stop(f"Scene story numbers must start at 1 and rise by one: {sk}")
-    allowed = [o["stories"] for o in story_options(target / 60)["options"]] if 8 <= target / 60 <= 180 else []
+    allowed = [o["stories"] for o in story_options(target / 60)["options"]]
     if allowed and max(sk[1:] or [1]) not in allowed and not s.get("stories_reason"):
         raise Stop(f"{max(sk[1:] or [1])} stories in {target / 60:g} min; options {allowed} "
                    "(dvr_cowork profile stories), or state stories_reason")
@@ -227,17 +227,14 @@ def compile_story(source, durations=None, profile=None):
     cast_leaks(s, slots)
     if timing:
         raise Stop("Voice timing problems; revise timing/source before generating shots; never cut speech:\n" + "\n".join(timing))
-    rng = None
-    if s.get("duration"):  # natural duration policy (input/plan.md): the user's words, set by `ai init`
-        intent = runtime_policy.parse(s["duration"])
-        rng = {**intent, **runtime_policy.ranges(intent, floor_s=rt["min_minutes"]*60)}
-        lo_m, hi_m = (x/60 for x in rng["acceptable"])
-    else:  # films pinned before 2026-12-09 keep their policy: "1h" may run 57-63 min, "15p" 12-18 min
-        lo_m, hi_m = runtime_range(target/60)
+    # natural duration policy: the user's words (set by `ai init`), else target_minutes
+    intent = runtime_policy.parse(s.get("duration") or f"{target/60:g}m")
+    rng = {**intent, **runtime_policy.ranges(intent, floor_s=rt["min_minutes"]*60)}
+    lo_m, hi_m = (x/60 for x in rng["range"])
     if not frames(lo_m*60, fps)-1 <= cursor <= frames(hi_m*60, fps)+1:
         raise Stop(f"Picture totals {cursor/fps:.3f}s; allowed {lo_m:g}–{hi_m:g} min (target {target/60:g}). "
                    "Fix the story (a beat more / less), never pad or cut speech.")
-    if rng and (k := runtime_policy.nudge(rng, cursor/fps, s["title"], hi_s - float(slots[-1]["duration_s"]))):
+    if (k := runtime_policy.nudge(rng, cursor/fps, s["title"], hi_s - float(slots[-1]["duration_s"]))):
         # off a :00 end (user 2026-12-09, silent): the last shot grows
         slots[-1]["duration_s"] = float(slots[-1]["duration_s"]) + k
         cursor += frames(k, fps)

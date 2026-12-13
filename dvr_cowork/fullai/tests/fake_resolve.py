@@ -5,34 +5,10 @@ class Clip:
     def GetClipProperty(self,key): return {"File Path":self.path,"FPS":str(self.fps)}.get(key,"")
 
 
-class Comp:  # Fusion comp of an item: the black fade's data and Gain keyframes (resolve_ops.fusion_fade)
-    def __init__(self,item): self.item,self.data,self.tools=item,{},{"MediaIn":Tool(),"MediaOut":Tool()}
-    def GetAttrs(self): return {"COMPN_RenderStart":0.0,"COMPN_RenderEnd":float(self.item.end-self.item.start-1)}
-    def FindTool(self,name): return self.tools.get(name)
-    def FindToolByID(self,tid): return self.tools.get(tid)
-    def AddTool(self,tid,*a): t=Tool();self.tools[tid]=t;t.comp=self;return t
-    def BezierSpline(self,*a): return {}
-    def GetData(self,k): return self.data.get(k)
-    def SetData(self,k,v): self.data[k]=dict(enumerate(v,1))  # Resolve hands a Lua table back
-
-
-class Tool:
-    def SetAttrs(self,a):
-        name=a.get("TOOLS_Name")
-        if name: self.comp.tools[name]=self
-    def ConnectInput(self,*a): return True
-
-
 class Item:
     def __init__(self,clip,start,end,offset,kind="video"):
-        self.clip,self.start,self.end,self.offset,self.kind=clip,start,end,offset,kind;self.properties={};self.comps={}
+        self.clip,self.start,self.end,self.offset,self.kind=clip,start,end,offset,kind;self.properties={}
     def GetDuration(self): return self.end-self.start
-    def GetFusionCompByName(self,n): return self.comps.get(n)
-    def GetFusionCompCount(self): return len(self.comps)
-    def GetFusionCompNameList(self): return list(self.comps)
-    def AddFusionComp(self): c=Comp(self);self.comps[f"Composition {len(self.comps)+1}"]=c;return c
-    def RenameFusionCompByName(self,a,b): self.comps[b]=self.comps.pop(a);return True
-    def fade(self): return list((self.comps["BlackFade"].data.get("BlackFade") or {}).values()) if "BlackFade" in self.comps else [0,0]
     def GetStart(self): return self.start
     def GetEnd(self): return self.end
     def GetLeftOffset(self): return self.offset
@@ -60,6 +36,7 @@ class Timeline:
         self.project=project;self.name=name;self.clip=Clip(name);self.items={};self.tracks={"video":1,"audio":0,"subtitle":0}
         self.names={};self.linked=[]
     def GetName(self): return self.name
+    def GetUniqueId(self): return str(id(self))
     def GetMediaPoolItem(self): return self.clip
     def GetStartFrame(self): return 86400
     def GetTrackCount(self,kind): return self.tracks[kind]
@@ -114,6 +91,7 @@ class Project:
         self.name=name;self.end_mode=end_mode;self.timelines=[];self.current=None;self.mp=Pool(self);self.fail_backup=False;self.fps_by_path={}
         self.render_running=False;self.render_settings={};self.jobs={}
     def GetName(self): return self.name
+    def GetUniqueId(self): return str(id(self))
     def GetMediaPool(self): return self.mp
     def GetCurrentTimeline(self): return self.current
     def SetCurrentTimeline(self,t): self.current=t;return True

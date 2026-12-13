@@ -1,4 +1,4 @@
-# doc-edit · full-AI 8-180p (a_ folders, any region, every shot generated)
+# doc-edit · full-AI >= 25p (a_ folders, any region, every shot generated)
 
 `$E8` = `.venv/Scripts/python.exe -m dvr_cowork ai <cmd> "<video>"`, `$Y` = `.venv/Scripts/python.exe -m dvr_cowork
 youtube <cmd>` (one CLI, user 2026-11-05). None of the footage+AI flow applies: plan.py, place.py, intro.py, vo-sync,
@@ -7,8 +7,8 @@ user generates every shot. `python -m dvr_cowork profile context "<video>" --pha
 prints the film's pinned numbers (runtime, body, intro cut range), stage and blockers in one line.
 
 **Profile per film** (`video.project.json` + `.production/profile.lock.json`, written by `$E8 init`): the engine reads
-the pinned snapshot, never the workspace profile. full_ai v1 (user 2026-11-12): 8–180 min, 1+ stories (scenes
-`story: k`), regions frozen (ex-himalaya) / amazon / africa, hook 30 s (90 s from 20 min) of 2–4 s cuts from reviewed
+the pinned snapshot, never the workspace profile. full_ai v1 (user 2026-11-12): >= 25 min, 2+ stories (scenes
+`story: k`), regions frozen (ex-himalaya) / amazon / africa, hook 90 s of 2–4 s cuts from reviewed
 body sources, no animal contact / stare-down (`build`). Films pinned to full_ai_mountain v1-v3 finish on their pin. Descriptor / snapshot mismatch or a disabled profile -> stop before any write; never
 re-pin by hand. **Region prompt locks**: `prompts` stops when `dvr_cowork/fullai/config.toml` has no
 `[prompts.regions.<region>]` (amazon / africa until the user writes them): tell the user, never invent the locks.
@@ -25,8 +25,8 @@ re-pin by hand. **Region prompt locks**: `prompts` stops when `dvr_cowork/fullai
 - **Tracks**: V1 picture · A1 the sound of every V1 shot, the **whole** runtime, −12 dB · A2 narrator · A3/A4 wind bed
   per scene after the hook, alternating, 4 s crossfades · A5 birds on calm shots · A7/A8 intro song under the 30 s
   hook · A9 unused. Starting gains in `dvr_cowork/fullai/config.toml`, not a loudness guarantee. Fade handles 2 s.
-- **Runtime** = hook (~30 s; ~90 s from 20 min; user 2026-11-23: `compile_story` grows / shrinks it ± 20 % to fit
-  its voice) + 30 s setup + body (stories), total inside story.json `duration`'s range (natural policy; films without it: target ± 3 min); every body shot 3–7 s, mostly 3–5 s (v3 /
+- **Runtime** = hook (~90 s; user 2026-11-23: `compile_story` grows / shrinks it ± 20 % to fit
+  its voice) + 30 s setup + body (stories), total inside story.json `duration`'s range (natural policy; films without it: `target_minutes` as nominal); every body shot 3–7 s, mostly 3–5 s (v3 /
   full_ai, user 2026-11-09; v1 / v2 films keep 6–9 s). Hook: cuts of 2–4 s (`preferred_cut_count` of the pin: 10–12
   for 30 s, 30–36 for 90 s) tiling the hook minus the black gap, from body sources, each optionally retimed 1.1–1.25×. Black gap (user 2026-11-06, as
   the 1h films): V1 empty for `[intro] gap_black_s` (0.6 s, `config.toml`) at the window's end, between the last

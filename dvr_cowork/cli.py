@@ -1,6 +1,6 @@
 """python -m dvr_cowork - DaVinci Resolve co-worker CLI, one entry point for both video types (user 2026-11-05).
 
-  dvr ai <cmd> <video>         full-AI engine, 8-180 min (dvr_cowork.fullai.cli; `dvr ai -h` lists its steps)
+  dvr ai <cmd> <video>         full-AI engine, >= 25 min (dvr_cowork.fullai.cli; `dvr ai -h` lists its steps)
   dvr profile detect|context|backfill|list ...   which type a video is, the step's numbers + reference
   dvr duration parse "khoảng 1 tiếng" | show <video>   natural duration policy + the video's duration manifest
   dvr pacing <video> [--timeline]   narrator gaps / coverage per phase (vo-sync speech, A2 read back)
@@ -43,9 +43,9 @@ def elog(msg=""):
 
 
 # ----------------------------------------------------------------- helpers
-def _connect(cfg):
+def _connect(cfg, lock=True):
     from .resolve_conn import connect
-    return connect(cfg)
+    return connect(cfg, lock)
 
 
 def _load_plan(path: str | None) -> tuple[dict, Path]:
@@ -92,7 +92,7 @@ def cmd_doctor(args, cfg):
          f"Whisper model '{cfg['whisper']['model']}' " + ("cached" if has_model else "not downloaded yet (run: dvr prefetch)"))
     try:
         from .resolve_ops import VIDEO_TL, project_info
-        resolve = _connect(cfg)
+        resolve = _connect(cfg, lock=False)
         info = project_info(resolve, cfg)
         line("OK", f"Resolve {info.get('resolve_version', '')} | project '{info['project']}'")
         t = info.get("timeline")
@@ -110,7 +110,7 @@ def cmd_doctor(args, cfg):
 
 def cmd_info(args, cfg):
     from .resolve_ops import project_info
-    i = project_info(_connect(cfg), cfg)
+    i = project_info(_connect(cfg, lock=False), cfg)
     if args.json:
         log(json.dumps(i, ensure_ascii=False, indent=1))
         return EXIT_OK
@@ -128,24 +128,18 @@ def cmd_info(args, cfg):
     return EXIT_OK
 
 
-def _project(cfg):
-    return _connect(cfg).GetProjectManager().GetCurrentProject()
+def _project(cfg, lock=True):
+    return _connect(cfg, lock).GetProjectManager().GetCurrentProject()
 
 
 def _timelines(project, name=None):
-    """Yield timeline `name`, else the video's channN_vidK (DVR_TIMELINE from a video path, or the current one), made
-    current (items load only then); restores the user's timeline."""
+    """Yield timeline `name`, else the video's channN_vidK (DVR_TIMELINE from a video path, or the current one). Its
+    items read without making it current (Resolve 21.1, checked 2026-12-11): the user's timeline is never switched."""
     from .resolve_ops import OpsError, find_timeline, timeline_label, video_timeline
-    cur = project.GetCurrentTimeline()
     t = find_timeline(project, name) if name else video_timeline(project)
     if not t:
         raise OpsError(f"timeline {name or timeline_label()} not found")
-    try:
-        project.SetCurrentTimeline(t)
-        yield t
-    finally:
-        if cur:
-            project.SetCurrentTimeline(cur)
+    yield t
 
 
 def _items(tl, kinds=("video", "audio")):
@@ -154,16 +148,16 @@ def _items(tl, kinds=("video", "audio")):
     for kind in kinds:
         for n in range(1, int(tl.GetTrackCount(kind)) + 1):
             for it in tl.GetItemListInTrack(kind, n) or []:
-                mp = it.GetMediaPoolItem()
+                from .resolve_ops import file_path
                 yield (f"{kind[0].upper()}{n}", (it.GetStart() - t0) / fps, (it.GetEnd() - t0) / fps,
-                       it.GetLeftOffset() / fps, (mp.GetClipProperty("File Path") if mp else "") or it.GetName())
+                       it.GetLeftOffset() / fps, file_path(it.GetMediaPoolItem()) or it.GetName())
 
 
 def cmd_at(args, cfg):
     from .timecode import fmt_seconds, parse_clock
     times = [parse_clock(t) for t in args.times]
     kinds = ("video", "audio") if args.audio else ("video",)
-    for tl in _timelines(_project(cfg), args.tl):
+    for tl in _timelines(_project(cfg, lock=False), args.tl):
         for tr, s, e, src, p in _items(tl, kinds):
             for t in times:
                 if s - args.near <= t < e + args.near:
@@ -202,7 +196,7 @@ def cmd_gaps(args, cfg):
     THIEU = timeline markers + the doc-edit plan's THIEU slots (video: --video, else the one whose project.txt
     names this project and timeline: <project>/Chann_N/channN_vidK)."""
     from .timecode import fmt_seconds
-    project, bad = _project(cfg), []
+    project, bad = _project(cfg, lock=False), []
     root = work_root(cfg) / "doc_edit"
     for tl in _timelines(project, args.tl):
         if args.video:
@@ -236,7 +230,7 @@ def cmd_find(args, cfg):
     from .timecode import fmt_seconds
     keys = [k.lower() for k in args.fragments]
     hits = 0
-    for tl in _timelines(_project(cfg)):
+    for tl in _timelines(_project(cfg, lock=False)):
         for tr, s, e, _src, p in _items(tl):
             if any(k in p.lower() for k in keys):
                 hits += 1
@@ -280,9 +274,10 @@ def cmd_offline(args, cfg):
 
 
 def cmd_frames(args, cfg):
-    from .resolve_ops import export_frames
+    from .resolve_ops import export_frames, source_frames
     out = Path(args.out) if args.out else work_root(cfg) / "stills" / time.strftime("%Y%m%d_%H%M%S")
-    res = export_frames(_connect(cfg), cfg, args.at, out)
+    res = (source_frames(_connect(cfg, lock=False), cfg, args.at, out) if args.source
+           else export_frames(_connect(cfg), cfg, args.at, out))
     if args.stats:
         from .stills import still_stats
         for r in res:
@@ -309,7 +304,7 @@ def cmd_frames(args, cfg):
     for r in res:
         st = json.dumps(r.get("stats"), ensure_ascii=False, separators=(",", ":")) if r.get("stats") else ""
         g = verdicts.get(Path(r["path"]).name, "?" if gstats else "")
-        log(f"{r['at']} {r['tc']} {'ok' if r['ok'] else 'FAILED'} {Path(r['path']).name} {st}"
+        log(f"{r['at']} {r['tc']} {'ok' if r['ok'] else r.get('skipped') or 'FAILED'} {Path(r['path']).name} {st}"
             + (f" | gemini: {g}" if g else ""))
     if gstats:
         n_flag = sum(v.startswith("FLAG") for v in verdicts.values())
@@ -421,6 +416,7 @@ def build_parser():
     f.add_argument("--out", help="output folder")
     f.add_argument("--stats", action="store_true", help="add luma/saturation/colour-cast numbers")
     f.add_argument("--gemini", action="store_true", help="Gemini vision QA per still (OK / FLAG); view only flagged")
+    f.add_argument("--source", action="store_true", help="ungraded source frames by ffmpeg (content QA; Resolve untouched)")
     f.set_defaults(fn=cmd_frames)
     a = sub.add_parser("at", help="items under timeline positions (file, src_in)")
     a.add_argument("times", nargs="+", help="mm:ss[.s] | hh:mm:ss")

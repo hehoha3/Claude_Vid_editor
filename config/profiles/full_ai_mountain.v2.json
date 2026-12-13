@@ -3,7 +3,7 @@
   "profile_id": "full_ai_mountain",
   "profile_version": 2,
   "enabled": true,
-  "label": "full-AI 8-15p",
+  "label": "full-AI >= 25p",
   "engine_id": "mountain_ai",
   "default_region": "himalaya",
   "regions": [
@@ -12,9 +12,9 @@
     "africa"
   ],
   "runtime": {
-    "default_minutes": 10,
-    "min_minutes": 8,
-    "max_minutes": 15
+    "default_minutes": 60,
+    "min_minutes": 25,
+    "max_minutes": null
   },
   "body": {
     "shot_min_s": 6,

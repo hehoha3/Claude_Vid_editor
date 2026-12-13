@@ -10,9 +10,10 @@ decision (Case 1 / Case 2) and every Resolve write (logged by resolve_ops.backup
     python -m dvr_cowork.jobs metrics [--days=7]                       Claude tokens per day, Resolve writes
     python -m dvr_cowork.jobs --selftest
 
-One Resolve writer at a time: backup_timeline() takes .work/automation/resolve_writer.lock for the life of its
-process (the OS frees it when the process ends, even killed); a second writer stops with who holds it. A write row
-stays RUNNING when its process was killed = interrupted: `status` names it with its backup timeline (rollback point).
+One Resolve transaction at a time (audit 2026-12-11): resolve_conn.connect() takes .work/automation/resolve_writer.lock
+for the life of its process (select -> execute -> verify -> restore never interleave with another script; the OS frees
+it when the process ends, even killed); another process waits up to DVR_LOCK_WAIT s (default 900), then stops naming
+the holder. A write row stays RUNNING when its process was killed = interrupted: `status` names it with its backup.
 """
 import atexit, datetime as dt, json, os, re, sqlite3, subprocess, sys, time
 from collections import defaultdict
@@ -57,8 +58,9 @@ def script_name():
     return p.parent.name if p.name == "__main__.py" else p.name  # python -m dvr_cowork vo-sync -> dvr_cowork
 
 
-# ------------------------------------------------------------------ one Resolve writer (PR 2 / 5)
+# ------------------------------------------------------------------ one Resolve transaction (PR 2 / 5, audit 2026-12-11)
 _lock, _rows, _failed = None, [], []
+OWNER = "DVR_RESOLVE_LOCK"  # pid of the holder, inherited by its child processes: they run inside its transaction
 
 
 def _try_lock(f):
@@ -76,7 +78,7 @@ def _try_lock(f):
 
 
 def writer_busy():
-    """Holder text of the Resolve writer lock when another live process has it, else None."""
+    """Holder text of the Resolve lock when another live process has it, else None."""
     if _lock:
         return None
     p = db_path().with_name("resolve_writer.lock")
@@ -89,22 +91,40 @@ def writer_busy():
     return who.read_text("utf-8").strip() if who.exists() else "another process"
 
 
-def writer_begin(project, channel, timeline, backup):
-    """Called by resolve_ops.backup_timeline before every Resolve change: takes the writer lock for this process
-    (RuntimeError when another live process holds it) and logs the write (RUNNING -> ended / FAILED at exit)."""
+def resolve_lock(wait=None):
+    """Take the one Resolve lock for the rest of this process (re-entrant). A child of the holder (env OWNER names the
+    pid in .who) runs inside the parent's transaction. Waits `wait` s (DVR_LOCK_WAIT, 900) for another holder, printing
+    who once, then RuntimeError: nothing is touched. Never released early because a call is slow."""
     global _lock
-    if _lock is None:
-        p = db_path().with_name("resolve_writer.lock")
-        p.parent.mkdir(parents=True, exist_ok=True)
-        f = open(p, "a+")
-        if not _try_lock(f):
+    if _lock is not None:
+        return
+    busy = writer_busy()
+    if busy and os.environ.get(OWNER) and busy.startswith(f"pid {os.environ[OWNER]} "):
+        return  # nested: the parent process holds it
+    p = db_path().with_name("resolve_writer.lock")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    f = open(p, "a+")
+    end = time.time() + float(os.environ.get("DVR_LOCK_WAIT", 900) if wait is None else wait)
+    while not _try_lock(f):
+        if time.time() >= end:
             f.close()
-            raise RuntimeError(f"another Resolve write is running ({writer_busy()}): wait for it, never two at once")
-        _lock = f
-        p.with_suffix(".who").write_text(f"pid {os.getpid()} {script_name()} since {now()}", "utf-8")
-        prev = sys.excepthook
-        sys.excepthook = lambda *a: (_failed.append(1), prev(*a))
-        atexit.register(_writer_end)
+            raise RuntimeError(f"Resolve is busy ({writer_busy()}): nothing changed, run again when it is free")
+        if busy:
+            print(f"waiting for Resolve: {busy}", file=sys.stderr, flush=True)
+            busy = None
+        time.sleep(1)
+    _lock = f
+    p.with_suffix(".who").write_text(f"pid {os.getpid()} {script_name()} since {now()}", "utf-8")
+    os.environ[OWNER] = str(os.getpid())
+    prev = sys.excepthook
+    sys.excepthook = lambda *a: (_failed.append(1), prev(*a))
+    atexit.register(_writer_end)
+
+
+def writer_begin(project, channel, timeline, backup):
+    """Called by resolve_ops.backup_timeline before every Resolve change: the Resolve lock (normally held since
+    connect) + the write log row (RUNNING -> ended / FAILED at exit)."""
+    resolve_lock()
     try:  # the log never blocks a write
         with db() as c:
             _rows.append(c.execute("insert into writes(project, channel, timeline, backup, script, pid, status, started)"
@@ -403,12 +423,16 @@ def selftest():
     writer_begin("vid_1", "Chann_1", "chann1_vid1", "chann1_vid1_bak_x")  # lock taken by this process; a second call reuses it
     writer_begin("vid_1", "Chann_1", "chann1_vid1", "chann1_vid1_bak_y")
     assert writer_busy() is None
+    other = {k: v for k, v in os.environ.items() if k != OWNER} | {"DVR_LOCK_WAIT": "0"}  # another session
     r = subprocess.run([sys.executable, "-c", "from dvr_cowork import jobs; print(jobs.writer_busy())"],
-                       capture_output=True, text=True, cwd=ROOT, env=os.environ)
+                       capture_output=True, text=True, cwd=ROOT, env=other)
     assert r.stdout.strip().startswith("pid "), r.stdout + r.stderr  # another process sees the holder
     r = subprocess.run([sys.executable, "-c", "from dvr_cowork import jobs; jobs.writer_begin('p', None, 'chann1_vid1', 'b')"],
-                       capture_output=True, text=True, cwd=ROOT, env=os.environ)
-    assert r.returncode and "another Resolve write is running" in r.stderr, r.stderr[-300:]
+                       capture_output=True, text=True, cwd=ROOT, env=other)
+    assert r.returncode and "Resolve is busy" in r.stderr, r.stderr[-300:]
+    r = subprocess.run([sys.executable, "-c", "from dvr_cowork import jobs; jobs.resolve_lock(); print(jobs._lock)"],
+                       capture_output=True, text=True, cwd=ROOT, env=os.environ | {"DVR_LOCK_WAIT": "0"})
+    assert r.returncode == 0 and r.stdout.strip() == "None", r.stderr[-300:]  # a child runs inside its parent's lock
     with db() as c:
         assert c.execute("select count(*) from writes where status='RUNNING'").fetchone()[0] == 2
     _writer_end()

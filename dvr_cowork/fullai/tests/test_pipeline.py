@@ -43,13 +43,13 @@ class ProductionTests(unittest.TestCase):
         with self.assertRaisesRegex(core.Stop,"every shot must be 6"):story.compile_story(copy.deepcopy(s))
         with self.assertRaisesRegex(core.Stop,"action beat"):story.compile_story(copy.deepcopy(s),profile=p3)
 
-    def test_eight_and_eleven_minute_contract(self):
-        for minutes in (8,11):
+    def test_25_and_28_minute_contract(self):
+        for minutes in (25,28):
             p=story.compile_story(source(minutes));d=story.documents(p)
-            self.assertEqual(p["runtime_f"],minutes*60*24)
+            self.assertTrue(minutes*60*24<p["runtime_f"]<=minutes*60*24+9*24)  # off a :00 end
             self.assertEqual(sum(s["end_f"]-s["start_f"] for s in p["slots"]),p["runtime_f"])
             self.assertTrue(.85<p["voice_occupancy"]<.93)
-            self.assertEqual(len(p["slots"]),62 if minutes==8 else 86)
+            self.assertEqual(len(p["slots"]),198 if minutes==25 else 222)
             lines=[x for x in d["transcript.md"].splitlines() if x]
             self.assertEqual(lines,[v["en"] for v in p["voice"]])
             self.assertEqual(d["timestamp.md"].count("["),2*len(lines))
@@ -135,9 +135,9 @@ class ProductionTests(unittest.TestCase):
         with self.assertRaisesRegex(core.Stop,"two characters"): story.compile_story(s)
 
     def test_fractional_fps_does_not_accumulate_boundary_drift(self):
-        s=source(11);s["fps"]=24000/1001
+        s=source(28);s["fps"]=24000/1001
         p=story.compile_story(s)
-        self.assertLessEqual(abs(p["runtime_f"]/p["fps"]-660),1/p["fps"])
+        self.assertLessEqual(abs(p["runtime_f"]/p["fps"]-1680),1/p["fps"])
         self.assertTrue(all(6-1/p["fps"]<=(x["end_f"]-x["start_f"])/p["fps"]<=9+1/p["fps"] for x in p["slots"] if x["id"]!="HOOK"))
 
     def test_short_shot_and_missing_translation_rejected(self):
@@ -164,12 +164,12 @@ class ProductionTests(unittest.TestCase):
         p=self.prepare_voice()
         resolve_ops.apply(self.video,"voice",Resolve(self.video.name))
         first=pipeline.missing_prompts(self.video)
-        self.assertEqual(first["prompts"],61)
+        self.assertEqual(first["prompts"],197)
         self.assertEqual(pipeline.missing_prompts(self.video),first)
         self.assertFalse((self.video/"lock-assets.md").exists())  # user 2026-11-24: prompts carry the locks
         from dvr_cowork.prompt_rules import prompt_rows
         rows=prompt_rows(self.video)
-        self.assertEqual(len(rows),61)
+        self.assertEqual(len(rows),197)
         self.assertEqual((rows[0]["shot_id"],rows[0]["dur_s"]),("c1v1_1","7.0"))  # 6 s slot + 1 s
         self.assertEqual(rows[6]["dur_s"],"10.0")
         self.assertIn("(ABSOLUTE: Notch on the RIGHT ear only.)",rows[0]["generation_prompt"])
@@ -194,7 +194,7 @@ class ProductionTests(unittest.TestCase):
         except ValueError:pass
         with core.lock(lock):pass
 
-    def prepare_voice(self,minutes=8):
+    def prepare_voice(self,minutes=25):
         plan=install(self.video,minutes,conformed=True)
         folder=self.video/"voice";folder.mkdir()
         data={}
@@ -204,7 +204,7 @@ class ProductionTests(unittest.TestCase):
         core.write_json(core.prod(self.video)/"voice_media.json",data)
         return plan
 
-    def prepare_shots(self,minutes=8):
+    def prepare_shots(self,minutes=25):
         plan=self.prepare_voice(minutes)
         resolve_ops.apply(self.video,"voice",Resolve(self.video.name))
         pipeline.missing_prompts(self.video)
@@ -266,8 +266,8 @@ class ProductionTests(unittest.TestCase):
             self.assertIn(tl.clip,resolve_ops.ensure_bin(r.project.mp,f"{ch[:7]}/6. Timeline",create=False).clips)
             self.assertEqual(tl.tracks["audio"],9)
 
-    def test_whole_eleven_minute_v1_a1_link_and_manual_review(self):
-        plan=self.prepare_shots(11);r=Resolve(self.video.name)
+    def test_whole_28_minute_v1_a1_link_and_manual_review(self):
+        plan=self.prepare_shots(28);r=Resolve(self.video.name)
         resolve_ops.apply(self.video,"voice",r);result=resolve_ops.apply(self.video,"shots",r)
         tl=next(t for t in r.project.timelines if t.name==timeline_name(self.video))
         clips=len(core.read_json(core.prod(self.video)/"hook.json")["cuts"])+sum(bool(s["prompt_id"]) for s in plan["slots"])
@@ -278,19 +278,19 @@ class ProductionTests(unittest.TestCase):
         v=sorted(tl.items["video",1],key=lambda i:i.start);cut=86400+pipeline.hook_window(plan)[1]
         k=next(j for j,i in enumerate(v) if i.start==cut)
         self.assertEqual(result["black_fades"],"black fades: 8 checked, 8 set")  # 4 on V1 + their A1 (user 2026-11-06)
-        want=[[24,0],[0,36],[60,0],[0,72]]  # V1: Fusion comp fades (scripted SetFades on video is lost at a reopen)
-        self.assertEqual([x.fade() for x in (v[0],v[k-1],v[k],v[-1])],want)
-        self.assertTrue(all(x.GetFades()=={} for x in v))
-        a1={(i.start,i.end):i for i in tl.items["audio",1]}  # A1: plain SetFades (it persists)
-        self.assertEqual([list(a1[x.start,x.end].GetFades().values()) for x in (v[0],v[k-1],v[k],v[-1])],want)
+        want=[[24,0],[0,36],[60,0],[0,72]]  # V1 + A1: fade handles
+        fd=lambda x:list(x.GetFades().values())
+        self.assertEqual([fd(x) for x in (v[0],v[k-1],v[k],v[-1])],want)
+        a1={(i.start,i.end):i for i in tl.items["audio",1]}
+        self.assertEqual([fd(a1[x.start,x.end]) for x in (v[0],v[k-1],v[k],v[-1])],want)
         again=resolve_ops.apply(self.video,"shots",r)  # idempotent
         self.assertEqual((again["placed"],again["black_fades"]),(0,"black fades: 8 checked, 0 set"))
-        del v[k].comps["BlackFade"];v[-1].fades={"FadeIn":0,"FadeOut":96}  # a lost comp comes back; a longer hand fade stays
+        v[k].fades={};v[-1].fades={"FadeIn":0,"FadeOut":96}  # a lost fade comes back; a longer hand fade stays
         again=resolve_ops.apply(self.video,"shots",r)
-        self.assertEqual((again["black_fades"],v[k].fade(),v[-1].fade()),("black fades: 8 checked, 1 set",[60,0],[0,72]))
-        self.assertEqual(resolve_ops.check(self.video,r)["runtime_s"],660)
+        self.assertEqual((again["black_fades"],fd(v[k]),fd(v[-1])),("black fades: 8 checked, 1 set",[60,0],[0,96]))
+        self.assertEqual(resolve_ops.check(self.video,r)["runtime_s"],1681)
         tl.items["video",1][-1].properties["ZoomX"]=1.03
-        self.assertEqual(resolve_ops.check(self.video,r)["runtime_s"],660)
+        self.assertEqual(resolve_ops.check(self.video,r)["runtime_s"],1681)
         tl.items["audio",1][-1].offset+=10
         with self.assertRaisesRegex(core.Stop,"A1 no longer matches"):resolve_ops.check(self.video,r)
 
@@ -313,7 +313,7 @@ class ProductionTests(unittest.TestCase):
         intro=[i for i in tl.items["video",1] if i.start<86400+end]
         self.assertEqual([(i.start,i.end) for i in intro],old)  # same cut grid, new source offsets
         self.assertTrue(all(i.offset==24 for i in intro))
-        self.assertEqual(resolve_ops.check(self.video,r)["runtime_s"],480)
+        self.assertEqual(resolve_ops.check(self.video,r)["runtime_s"],1501)
         intro[0].clip=Clip(str(self.root/"manual.mp4"))  # a hand-placed clip in the intro is never removed
         q=core.read_json(core.prod(self.video)/"shot_qc.json")
         for x in q["shots"].values():x["hook_start_s"]=0.5
@@ -351,29 +351,29 @@ class ProductionTests(unittest.TestCase):
         core.write_json(core.prod(self.video)/"shot_media.json",media)
         resolve_ops.apply(self.video,"voice",r)
         resolve_ops.apply(self.video,"shots",r)
-        self.assertEqual(resolve_ops.check(self.video,r)["runtime_s"],480)
+        self.assertEqual(resolve_ops.check(self.video,r)["runtime_s"],1501)
 
     def test_technical_ingest_never_grants_visual_approval(self):
         p=self.prepare_voice();resolve_ops.apply(self.video,"voice",Resolve(self.video.name));pipeline.missing_prompts(self.video)
         folder=self.video/"shots";folder.mkdir()
-        for i in range(1,62):(folder/f"{i}.mp4").write_bytes(f"file {i}".encode())
+        for i in range(1,198):(folder/f"{i}.mp4").write_bytes(f"file {i}".encode())
         def metadata(path,decode=False):
             return {"duration":9,"fps":24,"video":True,"audio":True,"width":320,"height":180,"size":12,"sha256":core.digest(path)}
         with patch.object(pipeline,"probe",side_effect=metadata): result=pipeline.ingest(self.video)
-        self.assertEqual(result["technical_pass"],61)
+        self.assertEqual(result["technical_pass"],197)
         self.assertTrue(all(not x["approved"] for x in core.read_json(core.prod(self.video)/"shot_qc.json")["shots"].values()))
         with self.assertRaisesRegex(core.Stop,"Intro needs 8\+ reviewed"):pipeline.hook(self.video)
 
     def test_corrupt_and_short_shots_are_aggregated(self):
         self.prepare_voice();resolve_ops.apply(self.video,"voice",Resolve(self.video.name));pipeline.missing_prompts(self.video)
         folder=self.video/"shots";folder.mkdir()
-        for i in range(1,62):(folder/f"{i}.mp4").write_bytes(f"file {i}".encode())
+        for i in range(1,198):(folder/f"{i}.mp4").write_bytes(f"file {i}".encode())
         def metadata(path,decode=False):
             if Path(path).stem=="1":raise core.Stop("broken stream")
             return {"duration":1,"fps":24,"video":True,"audio":True,"width":320,"height":180,"sha256":core.digest(path)}
         with patch.object(pipeline,"probe",side_effect=metadata):
             with self.assertRaises(core.Stop) as exc:pipeline.ingest(self.video)
-        self.assertIn("1.mp4",str(exc.exception));self.assertIn("61.mp4",str(exc.exception))
+        self.assertIn("1.mp4",str(exc.exception));self.assertIn("197.mp4",str(exc.exception))
         self.assertFalse((core.prod(self.video)/"shot_media.json").exists())
 
     def test_prompts_require_verified_narrator_placement(self):
@@ -466,7 +466,7 @@ class ProductionTests(unittest.TestCase):
         r.project.render_running=False;r.project.jobs[result["job"]]={"JobStatus":"Complete"}
         with self.assertRaises(core.Stop):resolve_ops.render_status(self.video,r)
         Path(result["path"]).write_bytes(b"fake completed render")
-        with patch.object(resolve_ops,"probe",return_value={"video":True,"audio":True,"duration":480,"sha256":"mock output hash"}):
+        with patch.object(resolve_ops,"probe",return_value={"video":True,"audio":True,"duration":1501,"sha256":"mock output hash"}):
             completed=resolve_ops.render_status(self.video,r)
         self.assertEqual(completed["status"],"VERIFIED")
         self.assertEqual(core.read_json(core.prod(self.video)/"state.json")["stage"],"RENDERED")
@@ -581,15 +581,6 @@ class ProductionTests(unittest.TestCase):
         with self.assertRaisesRegex(core.Stop,"longer song"):
             short=self.root/"short.wav";core.run(["ffmpeg","-nostdin","-v","error","-f","lavfi","-i",TENSE_SONG,"-t","20",short])
             intro_music.plan(short,30.0)
-
-    def test_original_forward_test_example_stays_buildable(self):
-        s=core.read_json(Path(__file__).with_name("last-dry-seam.story.json"))
-        s["scenes"][0].pop("shots")  # written for the old five 6 s hook slots; the hook is voice only now
-        s["scenes"][1]["shots"][0]["intensity"]=3  # the setup now needs one shot of real action
-        p=story.compile_story(s)
-        self.assertEqual(p["runtime_f"]/p["fps"],480)
-        self.assertEqual(len(p["voice"]),32)
-        self.assertEqual(len(p["slots"]),76)
 
 
 if __name__=="__main__":unittest.main()

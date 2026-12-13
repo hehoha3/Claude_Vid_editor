@@ -1,4 +1,4 @@
-## New video (footage f_ / footage+AI fa_, 8-180 min): `/doc-edit <audios-folder> [amazon|africa|frozen]`
+## New video (footage f_ / footage+AI fa_, >= 25 min): `/doc-edit <audios-folder> [amazon|africa|frozen]`
 
 Order (user 2026-11-05): **0 preflight -> A narration (background) + B plan (foreground) -> C intro music + re-plan
 -> D prompts (intro + story 1 only) -> E place**. One run, no pause (user 2026-11-23): A2 + subtitles placed ->

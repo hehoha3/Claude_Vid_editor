@@ -36,7 +36,15 @@ def default_paths() -> tuple[str, str]:
     return api, lib
 
 
-def connect(cfg: dict | None = None):
+APP = None  # the Resolve app this process connected to (resolve_ops.guard reads the live current project)
+
+
+def connect(cfg: dict | None = None, lock: bool = True):
+    """lock: the Resolve transaction lock for this process (jobs.resolve_lock); only pure readers pass False."""
+    global APP
+    if lock:
+        from .jobs import resolve_lock
+        resolve_lock()
     rc = (cfg or {}).get("resolve", {})
     api, lib = default_paths()
     api = rc.get("script_api") or os.environ.get("RESOLVE_SCRIPT_API") or api
@@ -59,7 +67,7 @@ def connect(cfg: dict | None = None):
         loader.exec_module(mod)
     except Exception as e:  # noqa: BLE001
         raise ResolveConnectionError(f"Could not load {lib}: {e}\n{HELP}") from e
-    resolve = mod.scriptapp("Resolve")
-    if resolve is None:
+    APP = mod.scriptapp("Resolve")
+    if APP is None:
         raise ResolveConnectionError(HELP)
-    return resolve
+    return APP

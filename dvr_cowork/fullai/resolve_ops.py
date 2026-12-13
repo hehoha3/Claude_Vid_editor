@@ -20,7 +20,7 @@ TIMELINE_BIN="6. Timeline"
 
 SHOT_BIN,NARRATOR_BIN,MUSIC_BIN,BED_BIN,SUB_BIN="1. Other_roll","4. Audio/Narrator","4. Audio/Music","4. Audio/Ambience","5. Graphics/sub-title"
 SHOT_A,VOICE_A,BED_A,BIRD_A,MUSIC_A=1,2,3,5,7  # A1 clip sound, A2 narrator, A3/A4 wind beds, A5 birds, A7/A8 intro song
-from ..resolve_ops import A2_DB, TRACK_NAMES as TRACKS  # shared A1-A9 names; only Resolve defaults ("Audio 3") are renamed
+from ..resolve_ops import A2_DB, TRACK_NAMES as TRACKS, guard  # shared A1-A9 names; only Resolve defaults ("Audio 3") are renamed
 AUDIO_TRACKS=len(TRACKS)
 
 
@@ -208,7 +208,7 @@ class Session:
             part=ops[i:i+chunk]
             progress["pending"]=[op["label"]+":"+op["kind"] for op in part]; write_json(journal,progress)
             infos=[self.info(op) for op in part]
-            got=self.mp.AppendToTimeline([c for c,_ in infos]) or []
+            guard(self.project,self.tl); got=self.mp.AppendToTimeline([c for c,_ in infos]) or []
             if len(got)!=len(part):
                 raise Stop(f"Append failed: {len(got)}/{len(part)} items from {part[0]['label']}; "
                            "recover using backup, never clear tracks")
@@ -229,7 +229,7 @@ class Session:
             a,b=self.t0+op["start_f"],self.t0+op["start_f"]+math.ceil(duration*speed)
             if any(int(x.GetStart())<b and a<int(x.GetEnd()) for x in self.bounds(op["kind"],op["track"])):
                 raise Stop(f"No free room to retime {op['label']}; kept untouched")
-        result=self.mp.AppendToTimeline([clip]) or []
+        guard(self.project,self.tl); result=self.mp.AppendToTimeline([clip]) or []
         if len(result)!=1: raise Stop(f"Append failed: {op['label']}; recover using backup, never clear tracks")
         item=result[0]
         if abs(int(item.GetLeftOffset())-start)>1: raise Stop(f"Source-in mismatch at {op['label']}")
@@ -253,7 +253,7 @@ class Session:
         if not self.tl.GetTrackCount("subtitle") and not self.tl.AddTrack("subtitle"):
             return "SRT imported; add subtitle track manually (API refused)"
         # Resolve versions differ on SRT append support. Never report success without visible items.
-        self.mp.AppendToTimeline([{"mediaPoolItem":imported,"recordFrame":self.t0}])
+        guard(self.project,self.tl); self.mp.AppendToTimeline([{"mediaPoolItem":imported,"recordFrame":self.t0}])
         got=self.tl.GetItemListInTrack("subtitle",1) or []
         if len(got)!=len(self.plan["voice"]): return "SRT imported; subtitle append unsupported/partial: drag SRT onto Subtitle 1 manually"
         return f"{len(got)} Vietnamese subtitle items placed"
@@ -667,8 +667,7 @@ def render_start(video,resolve=None):
             if existing.exists() and read_json(existing).get("status") in ("STARTING","RUNNING","UNKNOWN"):
                 raise Stop("An earlier render is pending/uncertain; inspect render-status, do not duplicate the job")
             s.project.SetCurrentTimeline(s.tl)
-            # User 2026-11-23: the fades are set at assemble; the render checks them once more (Resolve 21.1 can drop
-            # SetFades on V1 video items at a project reopen) and puts back only a missing one.
+            # User 2026-11-23: the fades are set at assemble; the render checks them once more and puts back only a missing one.
             fades_check=black_fades(s); event(v,"BLACK_FADES_CHECK",result=fades_check)
             preset=config().get("resolve",{}).get("render_preset","YouTube 1080 HEVC")
             if not s.project.LoadRenderPreset(preset): raise Stop(f"Create Resolve render preset {preset!r}")

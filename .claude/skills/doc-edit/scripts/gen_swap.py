@@ -13,10 +13,9 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path[:0] = [str(ROOT), str(ROOT / ".claude/skills/doc-edit/scripts")]
 sys.stdout.reconfigure(encoding="utf-8")
 import place  # noqa: E402
-from fallback_swap import put  # noqa: E402
 from dvr_cowork.config import load_config  # noqa: E402
 from dvr_cowork.resolve_conn import connect  # noqa: E402
-from dvr_cowork.resolve_ops import _norm, backup_timeline, clip_fps, get_project, pool_root, use_channel, video_timeline  # noqa: E402
+from dvr_cowork.resolve_ops import _norm, backup_timeline, clip_fps, get_project, import_path, place_exact, pool_root, use_channel, video_timeline  # noqa: E402
 from dvr_cowork.videokey import video_key  # noqa: E402
 
 COLOR, FPS, TOL = "Orange", 24.0, 0.07
@@ -34,22 +33,23 @@ def todo(slots, items):
     return out
 
 
-def close_gaps(tl, mp, st):
+def close_gaps(project, tl, st):
     """Khe 1-3 frame giữa hai item V1 (clip gen ngắn hơn slot 1 frame): thêm vào frame cuối của shot trước, đúng khe đó.
-    Không đụng item nào khác, không ripple. -> (closed, [mô tả lỗi])."""
+    Không đụng item nào khác, không ripple; ghi trên `tl` (guard: phải là timeline đang mở). -> (closed, [mô tả lỗi])."""
     its = sorted(tl.GetItemListInTrack("video", 1) or [], key=lambda t: int(t.GetStart()))
-    closed, bad = 0, []
+    reqs, at, bad = [], [], []
     for a, b in zip(its, its[1:]):
         gap = int(b.GetStart()) - int(a.GetEnd())
         if not 0 < gap <= 3 or int(a.GetStart()) - st < 1:
             continue
         mpi = a.GetMediaPoolItem()
         cf = clip_fps(mpi, FPS) if mpi else 0
-        if not cf or not put(mp, tl, mpi, 1, int(a.GetEnd()), gap, (int(a.GetSourceEndFrame()) - round(gap * cf / FPS)) / cf, FPS):
-            bad.append(f"{(int(a.GetEnd()) - st) / FPS:.2f}s")
-        else:
-            closed += 1
-    return closed, bad
+        if not cf:
+            bad.append(f"{(int(a.GetEnd()) - st) / FPS:.2f}s"); continue
+        reqs.append((mpi, 1, 1, int(a.GetEnd()), gap, (int(a.GetSourceEndFrame()) - round(gap * cf / FPS)) / cf))
+        at.append(f"{(int(a.GetEnd()) - st) / FPS:.2f}s")
+    got = place_exact(project, tl, reqs, FPS)
+    return sum(bool(x) for x in got), bad + [t for t, x in zip(at, got) if not x]
 
 
 def main(video, apply):
@@ -70,7 +70,7 @@ def main(video, apply):
     print(f"generated slots {len(gen)}: on V1 already {on}, to swap {len(work)}")
     if "--close" in sys.argv:  # only close the 1-3 frame gaps (backup first)
         assert backup_timeline(project, tl, f"{tl.GetName()}_bak_gapclose_{dt.datetime.now():%Y%m%d_%H%M%S}"), "backup failed"
-        c, bad = close_gaps(tl, project.GetMediaPool(), st)
+        c, bad = close_gaps(project, tl, st)
         pm.SaveProject()
         print(f"gaps of 1-3 frames closed {c}" + (f", FAILED {bad}" if bad else ""))
         return
@@ -85,12 +85,12 @@ def main(video, apply):
     mp = project.GetMediaPool()
     have = place.bin_index(pool_root(mp))
     marks = tl.GetMarkers() or {}
-    done, fail = 0, []
+    fail, queue = [], []
     for s, inside in work:
         it = have.get(_norm(s["path"]))
         if not it:
             mp.SetCurrentFolder(place.ensure_bin(mp, place.video_bin(s)))
-            got = mp.ImportMedia([s["path"]]) or []
+            got = mp.ImportMedia([import_path(s["path"])]) or []
             it = have[_norm(s["path"])] = got[0] if got else None
         if not it:
             fail.append(f"import {Path(s['path']).name}"); continue
@@ -101,7 +101,9 @@ def main(video, apply):
         n = min(rb - ra, int(clip_len * FPS + 1e-6))
         old_a1 = [x for x in tl.GetItemListInTrack("audio", 1) or [] if int(x.GetStart()) >= ra and int(x.GetEnd()) <= rb]
         tl.DeleteClips([x[0] for x in inside] + old_a1, False)  # the old shot's A1 audio goes too; place --a1-only re-adds
-        new = put(mp, tl, it, 1, ra, n, max(0.0, min(s["src_in"], clip_len - n / FPS)), FPS)
+        queue.append((s, ra, rb, (it, 1, 1, ra, n, max(0.0, min(s["src_in"], clip_len - n / FPS)))))
+    done = 0
+    for (s, ra, rb, _), new in zip(queue, place_exact(project, tl, [r for *_, r in queue], FPS)):
         if not new:
             fail.append(f"place {Path(s['path']).name} at {s['start']:.1f}s (empty now, backup has the old shot)"); continue
         new.SetClipColor(COLOR)
@@ -111,9 +113,9 @@ def main(video, apply):
         if s["status"] == "WEAK":
             tl.AddMarker(ra - st, "Yellow", "WEAK", f"generated {s.get('why', '')}"[:200], rb - ra, "doc_edit gen")
         done += 1
+    c, bad = close_gaps(project, tl, st)  # on tl, before the user's timeline comes back (bug: gaps landed there)
     if orig:
         project.SetCurrentTimeline(orig)
-    c, bad = close_gaps(tl, mp, st)
     pm.SaveProject()
     print(f"gaps of 1-3 frames closed {c}" + (f", FAILED {bad}" if bad else ""))
     print(f"swapped {done}/{len(work)}, color {COLOR}" + (f"; FAILED {len(fail)}: " + "; ".join(fail) if fail else ""))

@@ -21,8 +21,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).parent))
 from dvr_cowork.config import load_config  # noqa: E402
 from dvr_cowork.resolve_conn import connect  # noqa: E402
-from dvr_cowork.resolve_ops import (AUDIO_TOP, _norm, audio_bin, clip_fps, ensure_audio_track,  # noqa: E402
-                                    ensure_bin, find_clip, get_project, timeline_fps, use_video, video_timeline)
+from dvr_cowork.resolve_ops import (AUDIO_TOP, _norm, audio_bin, ensure_audio_track,  # noqa: E402
+                                    ensure_bin, find_clip, get_project, import_path, place_exact, timeline_fps, use_video, video_timeline)
 import plan as pl  # noqa: E402
 
 _s = importlib.util.spec_from_file_location("doc_place", ROOT / ".claude/skills/doc-edit/scripts/place.py")
@@ -100,7 +100,7 @@ def main(video, run, replace, rollback, additive=False):
             new.setdefault(os.path.normpath(p["source_path"]), audio_bin(p["track_index"]))
     for name in sorted(set(new.values())):
         mp.SetCurrentFolder(ensure_bin(mp, name))
-        for it in mp.ImportMedia(sorted(f for f, b in new.items() if b == name)) or []:
+        for it in mp.ImportMedia(sorted(import_path(f) for f, b in new.items() if b == name)) or []:
             items[_norm(it.GetClipProperty("File Path"))] = it
 
     have = {(n, int(i.GetStart()) - t0, int(i.GetEnd()) - t0) for n in range(5, 10)
@@ -113,32 +113,21 @@ def main(video, run, replace, rollback, additive=False):
     pj = cache_p.parent / "plan.json"  # A7 after the intro = background level (place.level, user 2026-11-14)
     pj = json.loads(pj.read_text("utf-8")) if pj.exists() else {}
     body = dp.intro_end(pj) if "intro" in pj else None
+    todo = []
     for p in plan:
         tr, a, b2 = p["track_index"], p["timeline_start_frame_relative"], p["timeline_end_frame_relative_exclusive"]
-        if (tr, a, b2) in have:
+        if (tr, a, b2) in have:  # journaled / already placed: resume skips it
             skipped += 1
             continue
         it = items.get(_norm(p["source_path"]))
         if not it:
             failed.append(p["placement_id"]); continue
-        n = b2 - a
-        cf = clip_fps(it, fps)
-        s0, k = round(p["source_in_seconds"] * cf), round(n * cf / fps)
-        ti = None
-        for _ in range(3):
-            res = mp.AppendToTimeline([{"mediaPoolItem": it, "startFrame": s0, "endFrame": s0 + k, "mediaType": 2,
-                                        "trackIndex": tr, "recordFrame": t0 + a}])
-            ti = res[0] if res else None
-            if not ti:
-                break
-            d = int(ti.GetEnd()) - int(ti.GetStart())
-            if d == n:
-                break
-            tl.DeleteClips([ti], False)
-            k += round((n - d) * cf / fps) or (1 if n > d else -1)
-            ti = None
+        todo.append((p, (it, 2, tr, t0 + a, b2 - a, p["source_in_seconds"])))
+    got = place_exact(project, tl, [r for _, r in todo], fps)  # batched, guarded, exact length
+    for (p, (_, _, tr, _, n, _)), ti in zip(todo, got):
         if not ti:
             failed.append(p["placement_id"]); continue
+        a, b2 = p["timeline_start_frame_relative"], p["timeline_end_frame_relative_exclusive"]
         fd = round(min(dp.FADE[tr], n / rate / 2) * rate)
         if fd:
             ti.SetFades({"FadeIn": fd, "FadeOut": fd})
