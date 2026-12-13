@@ -437,7 +437,7 @@ def shots_ready(video,write=False,resolve=None):
 
 
 def finish(video,song,write=False,resolve=None,**sound):
-    """Hook 30 s -> intro cuts on V1 -> intro song + wind beds + birds -> check; then the user reviews (no colour)."""
+    """Hook (the plan's window) -> intro cuts on V1 -> intro song + wind beds + birds -> check; then the user reviews (no colour)."""
     from .pipeline import hook
     h=hook(video)
     if not write:

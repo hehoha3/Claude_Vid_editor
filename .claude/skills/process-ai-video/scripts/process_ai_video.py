@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Make AI-generated clips look like camera footage, in place.
+"""Make AI-generated clips look like camera footage, in place or filed into a library root.
 
     process_ai_video.py                      every clip under D:\\AI_video not processed yet (overwrites!)
-    process_ai_video.py <folder or file>...  only these
+    process_ai_video.py <folder or file>...  only these, in place (same name + extension)
+    process_ai_video.py <folder or file>... --location DIR   then filed into DIR by organize.py (species / landscape,
+                                             else DIR\\_check 'needs tagging'); the source goes only after that
     process_ai_video.py --compare OUTDIR <file>...   side-by-side test renders (original | graded), no overwrite
+    process_ai_video.py --selftest
 
 Per clip: measure 6 frames, then grade toward the user's real stock footage (luma p1 ~0.08, p99 ~0.85,
 sat p95 ~0.76, neutral greys): white balance from near-grey pixels, levels, saturation, softer micro-detail,
 fill 1920x1080 (lanczos), fine temporal luma grain. A metadata marker prevents grading a clip twice.
 Leading character-sheet frames (grid of labelled views the AI generator puts before the shot) are cut off.
-Each render goes to a temp file next to the original, is checked (frame count, duration), then replaces it."""
+Each render goes to a temp file (next to the original, or in DIR), is checked (frame count, audio streams), then
+replaces the original / is filed. A failed render or check keeps the source."""
+import argparse
 import json
 import os
 import subprocess
@@ -21,7 +26,8 @@ from pathlib import Path
 import numpy as np
 
 sys.stdout.reconfigure(encoding="utf-8")
-sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+sys.path[:0] = [str(Path(__file__).resolve().parents[4]), str(Path(__file__).resolve().parents[2] / "tag-source/scripts")]
+import organize  # noqa: E402  filing, tags, index follow (shared with organize.py / hide_logo.py)
 from dvr_cowork.config import load_config  # noqa: E402
 ROOT = Path(load_config()["paths"]["ai_video"])  # AI clips root of this machine (config.toml)
 MARK = "ai_look_v3cs"   # graded + character sheet cut
@@ -195,8 +201,16 @@ FINISH = "unsharp=7:7:-0.30:7:7:0,scale=1920:1080:force_original_aspect_ratio=in
 
 
 def frame_count(p):
-    return ffprobe(p, "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets",
-                   "-of", "csv=p=0")
+    return int(ffprobe(p, "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets",
+                       "-of", "csv=p=0") or 0)
+
+
+def verify(src, out, cut=0):
+    """ffprobe the render against its source: frame count = source - cut, same number of audio streams."""
+    if frame_count(out) != frame_count(src) - cut:
+        return "frame count changed"
+    a = lambda p: len(ffprobe(p, "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0").split())  # noqa: E731
+    return None if a(out) == a(src) else "audio streams changed"
 
 
 def render(src, vf, dst, compare=False, cut=0):
@@ -213,7 +227,8 @@ def render(src, vf, dst, compare=False, cut=0):
     return r.returncode == 0, r.stderr.strip()[-200:]
 
 
-def process(src, compare_dir=None):
+def process(src, compare_dir=None, out_dir=None):
+    """out_dir (--location): the checked render stays there as r['out'] for organize.file_into; else replaces src."""
     try:
         m = mark(src)
         if compare_dir is None and m == MARK:
@@ -242,15 +257,19 @@ def process(src, compare_dir=None):
             dst = Path(compare_dir) / f"{src.parent.name}_{src.stem}_compare.mp4"
             ok, err = render(src, vf, dst, compare=True, cut=cut)
             return {"file": str(src), "status": "compare" if ok else "failed", "error": err or None, **pr}
-        tmp = src.with_name(src.stem + ".processing" + src.suffix)
+        tmp = (Path(out_dir) / f"{src.parent.name}_{src.stem}.processing{src.suffix}" if out_dir
+               else src.with_name(src.stem + ".processing" + src.suffix))
         ok, err = render(src, vf, tmp, cut=cut)
-        if ok and int(frame_count(tmp)) != int(frame_count(src)) - cut:
-            ok, err = False, "frame count changed"
-        if not ok:
+        err = verify(src, tmp, cut) if ok else err
+        if not err and not out_dir:
+            try:
+                organize.put(tmp, src, src)
+            except OSError as e:   # e.g. open in Resolve
+                err = f"source not replaced: {e}"
+        if err:
             tmp.unlink(missing_ok=True)
             return {"file": str(src), "status": "failed", "error": err, **pr}
-        os.replace(tmp, src)
-        return {"file": str(src), "status": "done", **pr}
+        return {"file": str(src), "status": "done", **pr, **({"out": str(tmp)} if out_dir else {})}
     except Exception as e:  # one bad clip must not stop the batch
         return {"file": str(src), "status": "failed", "error": repr(e)[-200:]}
 
@@ -260,60 +279,163 @@ def stamp(p):
     return [s.st_size, s.st_mtime_ns]
 
 
-def targets(args):
-    out = []
+def targets(args, compare_dir=None, location=None):
+    out, loc = [], location and Path(os.path.abspath(location))
     for a in args or [str(ROOT)]:
-        p = Path(a)
-        # user rule 2026-10-11: Z: is READ + COPY only; this script overwrites in place (--compare writes elsewhere)
-        assert p.drive.upper() != "Z:" or compare_dir, f"refusing to overwrite on read-only drive Z: {p}"
+        p = Path(os.path.abspath(a))
+        # user rule 2026-10-11: Z: is READ + COPY only: in place needs a writable drive (--compare / --location write elsewhere)
+        assert not organize.read_only(p) or compare_dir or loc, f"refusing to overwrite on read-only drive Z: {p} (use --location)"
+        inner = loc if loc and p in loc.parents else None   # output root inside the scanned folder: never re-scanned
         out += sorted(x for x in p.rglob("*") if x.suffix.lower() in EXTS and ".processing" not in x.name
-                   and not {"_nologo", "_z_nologo"} & set(x.parts)) \
+                      and not {"_nologo", "_z_nologo"} & set(x.parts) and not (inner and inner in x.parents)) \
             if p.is_dir() else [p]
     return out
 
 
-if __name__ == "__main__":
-    argv = sys.argv[1:]
-    compare_dir = None
-    if "--compare" in argv:
-        i = argv.index("--compare")
-        compare_dir = argv[i + 1]
-        Path(compare_dir).mkdir(parents=True, exist_ok=True)
-        argv = argv[:i] + argv[i + 2:]
-    files = targets(argv)
-    for leftover in ROOT.rglob("*.processing.*"):   # from an interrupted run
+def run(argv):
+    ap = argparse.ArgumentParser(prog="process_ai_video.py")
+    ap.add_argument("source", nargs="*", help="clip files / folders (default: the whole AI root, in place)")
+    ap.add_argument("--compare", metavar="OUTDIR", help="side-by-side test renders only: sources never touched")
+    ap.add_argument("--location", metavar="DIR", help="output root: processed clips filed there by organize.py")
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args(argv)
+    if a.selftest:
+        return selftest()
+    if a.compare and a.location:
+        ap.error("--compare only makes test renders (sources untouched, nothing filed): it cannot take --location")
+    if a.location and (not a.source or Path(a.location).suffix.lower() in EXTS or organize.read_only(a.location)):
+        ap.error("--location DIR needs source files / folders and a writable output folder (not a file, not Z:)")
+    compare_dir, loc = a.compare, a.location
+    for d in (compare_dir, loc):
+        if d:
+            Path(d).mkdir(parents=True, exist_ok=True)
+    files = targets(a.source, compare_dir, loc)
+    for leftover in {*ROOT.rglob("*.processing.*"), *(Path(loc).glob("*.processing.*") if loc else ())}:   # interrupted run
         try:
             leftover.unlink()
         except PermissionError:   # locked = another run is rendering it right now
             pass
     LOG.parent.mkdir(parents=True, exist_ok=True)
     index = json.loads(INDEX.read_text("utf-8")) if INDEX.exists() else {}
-    cached = 0
-    if compare_dir is None:
-        todo = [f for f in files if index.get(str(f)) != stamp(f)]
-        cached, files = len(files) - len(todo), todo
-    res = []
+    cached = set() if compare_dir else {f for f in files if index.get(str(f)) == stamp(f)}
+    files = [f for f in files if f not in cached]
+    # content id + tags read before anything is replaced (scan-source keys = content hash)
+    tags = {} if compare_dir else organize.tags_of(files + sorted(cached) if loc else files)
+    res, moves = [], []
+
+    def settle(r, log):
+        """Log + done_index by the final path; tags follow a clip whose content they still describe (no sheet cut)."""
+        log.write(json.dumps(r, ensure_ascii=False) + "\n")
+        log.flush()
+        f = Path(r.get("final") or r["file"])
+        if compare_dir is None and r["status"] in ("done", "skipped", "needs tagging") and f.exists():
+            index.pop(r["file"], None)
+            index[str(f)] = stamp(f)
+            old, t = tags.get(Path(r["file"]), (None, None))
+            if t and not r.get("cs") and (r["status"] != "skipped" or str(f) != r["file"]):
+                moves.append((Path(r["file"]), old, f))
+
     try:
         with ThreadPoolExecutor(JOBS) as pool, open(LOG, "a", encoding="utf-8") as log:
-            for r in pool.map(lambda p: process(p, compare_dir), files):
+            for r in pool.map(lambda p: process(p, compare_dir, loc), files):
                 res.append(r)
-                log.write(json.dumps(r, ensure_ascii=False) + "\n")
-                log.flush()
-                if compare_dir is None and r["status"] in ("done", "skipped") and Path(r["file"]).exists():
-                    index[r["file"]] = stamp(Path(r["file"]))
+                if not loc:
+                    settle(r, log)
+            if loc:   # file the checked renders (and clips graded before) into DIR; only then the sources go
+                res += [{"file": str(f), "status": "skipped"} for f in sorted(cached)]
+                ok = [r for r in res if r["status"] in ("done", "skipped")]
+                got = {o: (d, st, why) for o, d, st, why in organize.file_into(loc, [
+                    (Path(r["file"]), "character sheet cut" if r.get("cs") else tags[Path(r["file"])][1],
+                     Path(r.get("out", r["file"]))) for r in ok])}
+                for r in ok:
+                    d, st, why = got[Path(r["file"])]
+                    r.update(final=str(d) if d else None, note=why, status=r["status"] if st == "done" else st)
+                    if d is None and r.get("out"):
+                        Path(r["out"]).unlink(missing_ok=True)
+                for r in res:
+                    settle(r, log)
+        organize.follow(moves)
     finally:   # keep what was learned even if the run is interrupted
         if compare_dir is None:
             INDEX.write_text(json.dumps(index, ensure_ascii=False), "utf-8")
-    count = {s: sum(1 for r in res if r["status"] == s) for s in ("done", "skipped", "compare", "failed")}
-    print(" | ".join(f"{k} {v}" for k, v in count.items() if v) + f" | of {len(res)} | unchanged (index) {cached}")
+    count = {s: sum(1 for r in res if r["status"] == s) for s in ("done", "skipped", "needs tagging", "compare", "failed")}
+    print(" | ".join(f"{k} {v}" for k, v in count.items() if v) + f" | of {len(res)} | unchanged (index) {len(cached)}")
     strong = [f"{Path(r['file']).parent.name}/{Path(r['file']).name} (wb {r['wb_r']:+.2f})"
-              for r in res if r["status"] in ("done", "compare") and abs(r.get("wb_r", 0)) >= 0.08]
+              for r in res if r["status"] != "failed" and abs(r.get("wb_r", 0)) >= 0.08]
     if strong:
         print("STRONG WB SHIFT (check by eye): " + ", ".join(strong[:20]) + (f" ... +{len(strong) - 20}" if len(strong) > 20 else ""))
     cs = [f"{Path(r['file']).parent.name}/{Path(r['file']).name} ({r['cs']}f)"
-          for r in res if r["status"] in ("done", "compare") and r.get("cs")]
+          for r in res if r["status"] != "failed" and r.get("cs")]
     if cs:
         print(f"CHARACTER SHEET CUT ({len(cs)}): " + ", ".join(cs[:30]) + (f" ... +{len(cs) - 30}" if len(cs) > 30 else ""))
     for r in res:
-        if r["status"] == "failed":
+        if loc:   # per clip: source -> final path | status (why)
+            print(f"{r['file']} -> {r.get('final') or '-'} | {r['status']}"
+                  + "".join(f" ({x})" for x in (r.get("note") or r.get("error"),) if x))
+        elif r["status"] == "failed":
             print(f"FAILED: {r['file']}: {r.get('error')}")
+    return res
+
+
+def selftest():
+    """Temp clips only (ffmpeg testsrc, paths with spaces): in place keeps name + extension and never grades twice;
+    a failed render keeps the source; --compare + --location refused; --location files into DIR\\_check (no tags)
+    with the sheet cut reported; a read-only (simulated Z:) source is only read; empty folder."""
+    global INDEX, LOG, ROOT, render
+    import tempfile
+
+    def clip(p, sheet=False):   # 1 s 320x180 + audio; sheet = 3 white head frames, then a hard cut
+        v = "gradients=s=320x180:r=24:d=1"   # no straight edges (testsrc reads as a panel grid)
+        v = f"color=c=white:s=320x180:r=24:d=0.125[w];{v}[t];[w][t]concat=n=2:v=1:a=0" if sheet else v
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", v, "-f", "lavfi", "-i", "sine=d=1",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(p)], check=True)
+
+    def refused(argv, exc):
+        try:
+            run(argv)
+        except exc:
+            return True
+        return False
+
+    keep = INDEX, LOG, ROOT, render, organize.read_only
+    with tempfile.TemporaryDirectory(prefix="pav test ") as tmp:
+        tmp = Path(tmp)
+        ROOT, INDEX, LOG = tmp, tmp / "done_index.json", tmp / "log.jsonl"
+        src, lib = tmp / "in box", tmp / "out lib"
+        src.mkdir()
+        (tmp / "empty").mkdir()
+        a, b, c, z = src / "shot 1.mp4", src / "shot 2.mov", src / "shot 3.mp4", src / "shot 4.mp4"
+        for p in (a, b, c, z):
+            clip(p, sheet=p == c)
+        try:
+            assert run([str(tmp / "empty")]) == []
+            (r,) = run([str(a)])
+            assert r["status"] == "done" and a.exists() and mark(a) == MARK and not list(src.glob("*.processing*"))
+            assert r["cs"] == 0 and frame_count(a) == 24 and ffprobe(a, "-show_entries", "stream=width", "-of", "csv=p=0").split()[0] == "1920"
+            assert run([str(a)]) == [], "unchanged clip not skipped by done_index"
+            INDEX.unlink()
+            assert run([str(a)])[0]["status"] == "skipped", "graded twice"
+            before, render = b.read_bytes(), lambda *x, **k: (False, "mock render failure")
+            (r,) = run([str(b)])
+            render = keep[3]
+            assert r["status"] == "failed" and b.read_bytes() == before and not list(src.glob("*.processing*"))
+            assert refused(["--compare", str(tmp / "cmp"), "--location", str(lib), str(a)], SystemExit)
+            assert refused(["--location", str(lib)], SystemExit), "--location without sources"
+            r = {Path(x["file"]).name: x for x in run([str(a), str(c), "--location", str(lib)])}
+            s3 = lib / "_check" / "shot 3.mp4"
+            assert r["shot 3.mp4"]["status"] == "needs tagging" and r["shot 3.mp4"]["note"] == "character sheet cut"
+            assert r["shot 3.mp4"]["cs"] == 3 and r["shot 3.mp4"]["final"] == str(s3) and frame_count(s3) == 24 and not c.exists()
+            assert r["shot 1.mp4"]["final"] == str(lib / "_check" / "shot 1.mp4") and mark(lib / "_check" / "shot 1.mp4") == MARK
+            assert not a.exists() and not list(lib.glob("*.processing*"))
+            organize.read_only = lambda p: src == Path(p) or src in Path(p).parents   # in box = simulated Z:
+            assert refused([str(z)], AssertionError), "in place on a read-only drive"
+            before = z.read_bytes()
+            (r,) = run([str(z), "--location", str(lib)])
+            assert r["status"] == "needs tagging" and z.read_bytes() == before and mark(r["final"]) == MARK
+        finally:
+            INDEX, LOG, ROOT, render, organize.read_only = keep
+    print("selftest ok")
+
+
+if __name__ == "__main__":
+    run(sys.argv[1:])

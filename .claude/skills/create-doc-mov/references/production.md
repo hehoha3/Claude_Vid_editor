@@ -19,7 +19,7 @@ Placeholders in prose and scene fields keep text in sync: `{{shot:1.4-09}}` (sho
 `{{lastend}}` (end of the last voice block), `{{budget}}`, `{{status}}`. Write "strike at {{shot:1.4-09}}", never a
 typed time.
 
-Scene block:
+Scene block (a whole short source: [example.src.md](example.src.md)):
 
 ```
 @ 1.4 | 04:30 | 05:30 | The lunge
@@ -31,6 +31,9 @@ lead: 2   tail: 1.2   vend: 59:32           (seconds before first line, weight a
 beat: action   visual_only: the chase tells it   (pacing: action | transition | aftermath sets the
                                             gap cap; visual_only = an approved longer rest, reason required)
 music: …  grid: 15 2                        (intro only: per-second music text, or beat grid start + bar length)
+form: / question: / cta:                    (intro: 0.1 the opening form + why; the scene posing the question;
+                                            the last intro scene, its last line = the CTA)
+link: …                                     (1.1: what from the intro Story 1 continues, with new information)
 - 5.0 | LW | a V-wake slides toward the bank | faint water hiss | the viewer knows, the herd does not | !
 - * | W | the river surface smoothing over | lapping | |
 > The wake stops just short of the bank. || Vệt sóng dừng lại ngay sát bờ. || 3 || @7
@@ -39,7 +42,8 @@ music: …  grid: 15 2                        (intro only: per-second music text
 Shot line: `- duration | size | observable action | A5 natural sound | why the viewer keeps watching | flags`.
 `*` = the rest of the span (one per scene). Sizes: EW W MW M C LW (water level) A (aerial) TL (time-lapse).
 Flags: `!` key shot (named in the screenplay; must exist), `long` (continuous take, 8–12 s), `cb` (callback: other
-frames of a clip already used), `black` (black slug, 0.5 s+). Shot ids are generated: `1.4-09`.
+frames of a clip already used), `black` (black slug, 0.5 s+), `src:1` / `src:1.2-03` (intro shots: the story, or the
+story shot whose clip gives other frames). Shot ids are generated: `1.4-09`.
 
 Voice line: `> EN || VI || weight || @shot+offset` (EN = the narration in META `lang`: English, or Spanish for `es`;
 VI translates that line). Weight = share of the scene's spare time placed after the line
@@ -56,7 +60,12 @@ anchors. Pin only lines that describe a visible event (reveal, strike, miss, sto
   real audio slides it up to 1.5 s later (warning), more is an error. While planning, keep ≥ 10 % of a pinned
   segment's voice time free before the pin (warning otherwise) — the recorded voice runs a few percent off the 150 wpm estimate;
 - every Vietnamese line present and translated (empty, equal to the EN line or without any Vietnamese letter = error);
-- warning: a voice-free rest ≥ 6 s without any shot hook — write what the viewer learns or feels there.
+- warning: a voice-free rest ≥ 6 s without any shot hook — write what the viewer learns or feels there;
+- intro contract (`intro_check`; error for new typed films while planning, warning once voiced / for older films):
+  intro 45–90 s, `form:` on 0.1, a `question:` scene, `cta:` on the last intro scene whose last line's VI carries
+  Like / Đăng ký / comment, `src:` on every picture shot with Story 1 ≥ `ceil(0.9 × N)` (`Story 1: X/Y, Other: Z/Y`
+  in the QA; each other-story shot listed `duyệt …` for an eye check), `link:` on 1.1. Notes: Story 1 action
+  (`beat: action` / `!` shot) in its first 30 s and before 03:00.
 
 `--report` prints, per scene, each line as `#n@offset+duration` and every rest that still lacks a hook with its shot
 ids — the table to place shots, pins and hooks against. A normal build ends by running `validate_four_files.py` on
@@ -70,7 +79,7 @@ what it wrote (with `--durations-json` after conform) and fails if the validator
 - **Timestamp:** heading, status note (PLANNED / CONFORMED, number of picture-locked onsets), `## English`,
   `## Vietnamese` — nothing else (validator contract). `lang: es` -> `_Screenplay_ES.md`, `_Timestamp_ES_VI.md` with
   `## Spanish`; the plan stays `_Visual_Edit_Plan_EN.md`.
-- **Visual_Edit_Plan:** VP_HEAD, animal bible, intro cut map **one row per second** (shot, picture when it starts,
+- **Visual_Edit_Plan:** VP_HEAD, animal bible, intro cut map **one row per second** (shot, source story / shot + its in-time, picture when it starts,
   narrator line starting / continuing, music bar), footage status table (MUST / ALT / PENDING), cut map of every shot
   (in, out, duration, size, action, A5 sound, voice block numbers over it, flags), beat table (footage index — skipped
   by `story.py brief`), generated production QA, VP_TAIL.
@@ -83,4 +92,5 @@ what it wrote (with `--durations-json` after conform) and fails if the validator
 rest window and intro cut is a plan; the lines, their order, EN = VI count, scene spans and shot order are fixed.
 
 `python build_four_files.py --selftest` checks pins, placeholders, the per-second intro map, footage table, the
-validator run, the overlap gate and the untranslated-VI gate on a 30-second fixture. Run it after changing the script.
+validator run, the overlap gate and the untranslated-VI gate on a 30-second fixture, and the intro contract at 45 / 70 /
+90 s (91 s fails; 18 + 2 sources pass, 17 + 3 fail). Run it after changing the script.

@@ -68,10 +68,10 @@ STILL_DIR = re.compile(r"\b(?:rises?|rising|crouch\w*|rest\w*|motionless|remains
                        r"[^.,;]{0,30}?\b(?:from )?(?:left to right|right to left|away to (?:the )?upper (?:right|left))")
 DUP = 0.9  # two prompts of one group this similar = the same shot twice
 # generator quota (user 2026-11-28, per second, limit not published): one clip <= CLIP_MAX s is cut into several
-# slots of its group, and a video gets at most MAX_PROMPTS clips (hard cap, user 2026-11-30); the slots left out stay
+# slots of its group, and a video gets at most MAX_PROMPTS clips (hard cap 54, user 2026-12-13; never asked); the slots left out stay
 # THIẾU and are filled from the library by after-gen-vid / fill-THIEU (plan.py --sub-broad)
 CLIP_MAX = 8.0
-MAX_PROMPTS = 72
+MAX_PROMPTS = 54
 STRONG_ACT = HL_ACT - {"run"}  # user 2026-11-30: a strong shot = chase / fight / pounce / attack, the dramatic ones
 
 

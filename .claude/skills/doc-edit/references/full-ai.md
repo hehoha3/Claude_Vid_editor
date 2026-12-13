@@ -7,9 +7,10 @@ user generates every shot. `python -m dvr_cowork profile context "<video>" --pha
 prints the film's pinned numbers (runtime, body, intro cut range), stage and blockers in one line.
 
 **Profile per film** (`video.project.json` + `.production/profile.lock.json`, written by `$E8 init`): the engine reads
-the pinned snapshot, never the workspace profile. full_ai v1 (user 2026-11-12): >= 25 min, 2+ stories (scenes
-`story: k`), regions frozen (ex-himalaya) / amazon / africa, hook 90 s of 2–4 s cuts from reviewed
-body sources, no animal contact / stare-down (`build`). Films pinned to full_ai_mountain v1-v3 finish on their pin. Descriptor / snapshot mismatch or a disabled profile -> stop before any write; never
+the pinned snapshot, never the workspace profile. full_ai v2 (user 2026-12-13): >= 25 min, 2+ stories (scenes
+`story: k`), regions frozen (ex-himalaya) / amazon / africa, hook 45–90 s of 2–4 s cuts from reviewed Story 1
+body sources, no animal contact / stare-down (`build`). Films pinned to full_ai v1 (hook 90 s ± 20 %, 30–36 cuts from
+every story) or full_ai_mountain v1-v3 finish on their pin. Descriptor / snapshot mismatch or a disabled profile -> stop before any write; never
 re-pin by hand. **Region prompt locks**: `prompts` stops when `dvr_cowork/fullai/config.toml` has no
 `[prompts.regions.<region>]` (amazon / africa until the user writes them): tell the user, never invent the locks.
 
@@ -23,12 +24,12 @@ re-pin by hand. **Region prompt locks**: `prompts` stops when `dvr_cowork/fullai
   `Chann_N/6. Timeline` (created there when missing) + backups `<timeline>_bak_*`. Never write into another
   channel's bin or another video's timeline.
 - **Tracks**: V1 picture · A1 the sound of every V1 shot, the **whole** runtime, −12 dB · A2 narrator · A3/A4 wind bed
-  per scene after the hook, alternating, 4 s crossfades · A5 birds on calm shots · A7/A8 intro song under the 30 s
-  hook · A9 unused. Starting gains in `dvr_cowork/fullai/config.toml`, not a loudness guarantee. Fade handles 2 s.
-- **Runtime** = hook (~90 s; user 2026-11-23: `compile_story` grows / shrinks it ± 20 % to fit
-  its voice) + 30 s setup + body (stories), total inside story.json `duration`'s range (natural policy; films without it: `target_minutes` as nominal); every body shot 3–7 s, mostly 3–5 s (v3 /
-  full_ai, user 2026-11-09; v1 / v2 films keep 6–9 s). Hook: cuts of 2–4 s (`preferred_cut_count` of the pin: 10–12
-  for 30 s, 30–36 for 90 s) tiling the hook minus the black gap, from body sources, each optionally retimed 1.1–1.25×. Black gap (user 2026-11-06, as
+  per scene after the hook, alternating, 4 s crossfades · A5 birds on calm shots · A7/A8 intro song under the
+  hook, fitted to its real end · A9 unused. Starting gains in `dvr_cowork/fullai/config.toml`, not a loudness guarantee. Fade handles 2 s.
+- **Runtime** = hook (v2 45–90 s from frame 0 to the black into story 1: `compile_story` fits it to its voice, aim
+  ~70, a voice past 90 s fails `build`; v1 pins 90 s ± 20 %) + 30 s setup + body (stories), total inside story.json `duration`'s range (natural policy; films without it: `target_minutes` as nominal); every body shot 3–7 s, mostly 3–5 s (v3 /
+  full_ai, user 2026-11-09; v1 / v2 films keep 6–9 s). Hook: cuts of 2–4 s (v2: count from the real hook length,
+  70 s ≈ 23; older pins: `preferred_cut_count`) tiling the hook minus the black gap, from body sources, each optionally retimed 1.1–1.25×. Black gap (user 2026-11-06, as
   the 1h films): V1 empty for `[intro] gap_black_s` (0.6 s, `config.toml`) at the window's end, between the last
   intro cut (to black 1.5 s) and story 1 (from black 2.5 s); `done` allows only this V1 gap. Every black fade on V1
   (0:00, intro end, story 1, last shot) is set on that shot's A1 too (user 2026-11-06). Sound bridge: A5
@@ -93,9 +94,13 @@ never a stop after step 1; one reply at the end. Then the user calls `/doc-edit 
 2. **Hook review** (Claude views the sheets; never set `hook_ok` without viewing): every spoiler-free slot with a
    `hook_role` gets `hook_ok` + reviewer, notes, evidence and the clean range `hook_start_s` / `hook_end_s` (peak
    action, no near-contact, no first-frame cut; `hook_speed` 1.1–1.25 only where gait / anatomy stay natural).
-   Mark 8+ (10–12 best). The hook = the 30 s highlight, never a resolution or a generic vista; roles round-robin,
-   one cut per source, ordered threat → vulnerability → pursuit → obstacle → unanswered; retimed cuts have no A1.
-   Too few clean sources -> widen ranges or mark more before asking for a new shot.
+   Mark about one Story 1 source per cut (hook s ÷ 3). The hook = Story 1's highlights, never a resolution or a
+   generic vista; one cut per source, the opener as before (Story 1's first threat), then Story 1's own order (cause →
+   reaction → risk), its unanswered cuts last (the question); retimed cuts have no A1. v2: ≥ 90 % of the cuts from
+   Story 1 (`Story 1: X/Y, Other: Z/Y` in hook_selection.md); Story 2+ only past Story 1's last source, same species,
+   unnarrated, each flagged `REVIEW` (Claude views it: not the same individual / event, else re-mark). Too few
+   Story 1 sources -> `THIẾU Story 1`: widen ranges or mark more before asking for a new Story 1 shot (never filled
+   from Story 2+). v1 pins: every story, roles round-robin, threat → … → unanswered.
 3. **Sound picks** (only licensed files: `<name>.license.txt` beside it in `D:\Audio_lib`
    (never Pixabay, user 2026-11-27); a missing sound -> audio-expert fetch from Epidemic without asking, then `index.py`):
    - intro song: one tense track ≥ ~60 s with a real ending from `D:\Audio_lib\intro`; `music` cuts it itself (first

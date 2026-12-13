@@ -7,7 +7,6 @@ import re
 from .core import Stop, atomic_text, config, event, frames, object_hash, prod, read_json, stamp, video_path, write_json
 from ..prompt_rules import SPEED, TAIL, dur_s, issues, paced
 from .. import duration as runtime_policy  # not `duration`: compile_story has a local of that name
-from ..vtypes import INTRO_TOLERANCE
 
 OUTPUTS = ("screenplay.md", "timestamp.md", "transcript.md", "visual_plan.md")
 LANGS = {"en": "English", "es": "Spanish"}  # narrator language, story.json "lang" (user 2026-11-17)
@@ -28,7 +27,7 @@ def max_beats(profile, seconds):
 
 def compile_story(source, durations=None, profile=None):
     """profile = the film's pinned profile (dvr_profile), else the workspace one. One contract (user 2026-11-05):
-    the hook scene is voice only, one 30 s HOOK window that `hook` cuts later from reviewed body sources."""
+    the hook scene is voice only, one HOOK window that `hook` cuts later from reviewed body sources."""
     s = copy.deepcopy(source)
     required = ("title", "premise", "central_question", "payoff", "characters", "environment", "geography", "scenes")
     for key in required:
@@ -109,13 +108,17 @@ def compile_story(source, durations=None, profile=None):
                 raise Stop(f"Invalid voice duration #{voice_id}")
             lines.append(dict(id=voice_id, en=en, vi=vi, duration_f=math.ceil(duration*fps-1e-8), scene=sc["id"]))
         if window:
-            # user 2026-11-23: the hook is ~duration_s, not fixed: it grows to fit its voice (or shrinks so no gap
-            # passes PAUSE_S), inside duration_s ± INTRO_TOLERANCE; story 1 and the runtime move with it.
+            # The hook (frame 0 -> end of the black into story 1) is ~duration_s, not fixed: it grows to fit its voice
+            # (or shrinks so no gap passes PAUSE_S); story 1 and the runtime move with it. Inside min_s-max_s (v2, user
+            # 2026-12-13: 45-90 s; a voice past max_s fails the timing check below); pins without them: duration_s ± 20 %.
             base, vf, n = float(intro["duration_s"]), sum(v["duration_f"] for v in lines), len(lines)
             pad = frames(.3, fps) + frames(.5, fps)
             loose = vf + (pad if n > 1 else frames(.3, fps)) + max(n-1, 1)*frames(PAUSE_S, fps)  # widest gaps allowed
             w = min(max(frames(base, fps), vf + pad + n - 1), loose)
-            w = min(max(w, frames(base*(1-INTRO_TOLERANCE), fps)), frames(base*(1+INTRO_TOLERANCE), fps))
+            w = min(max(w, frames(intro.get("min_s", base*.8), fps)), frames(intro.get("max_s", base*1.2), fps))
+            if "max_s" in intro and vf + pad + n - 1 > w:
+                timing.append(f"{sc['id']}: hook voice needs {(vf + pad + n - 1)/fps:.2f}s; the intro is "
+                              f"{intro['min_s']:g}–{intro['max_s']:g}s (frame 0 to the black into story 1): shorten it")
             ideal_time += w/fps
             end = frames(ideal_time, fps)
             hook_end = end
@@ -359,11 +362,15 @@ def documents(plan):
     opening = ("## Opening\n\n00:00–00:30: five 6s teasers; select actual reviewed climax sources later, withhold the outcome. "
                "00:30–01:00: establish individuals, terrain, route and immediate stakes. No logo animation or 90s intro.\n")
     if intro and intro.get("mode") == "cuts_from_body":
-        n = intro.get("preferred_cut_count", [10, 12])
-        opening = (f"## Opening\n\n00:00–{tc(plan['slots'][0]['end_f'])}: {n[0]}–{n[1]} cuts of {intro['cut_min_s']:g}–"
-                   f"{intro['cut_max_s']:g}s from reviewed body sources (selected at /doc-edit hook, no extra prompts), "
-                   "withhold the outcome. Then the setup: individuals, terrain, route and immediate stakes through action. "
-                   "No logo animation or 90s intro.\n")
+        # pins with preferred_cut_count keep their text (load_plan compares the files); v2: the count follows the hook
+        n, c = intro.get("preferred_cut_count"), f"{intro['cut_min_s']:g}–{intro['cut_max_s']:g}s"
+        opening = (f"## Opening\n\n00:00–{tc(plan['slots'][0]['end_f'])}: " + (
+            f"{n[0]}–{n[1]} cuts of {c} from reviewed body sources (selected at /doc-edit hook, no extra prompts), "
+            "withhold the outcome. Then the setup: individuals, terrain, route and immediate stakes through action. "
+            "No logo animation or 90s intro.\n" if n else
+            f"the kept opener, then {c} cuts along Story 1 (cause → reaction → risk → question; >= 90 % Story 1, "
+            "Story 2+ only as unnarrated motif matches) from reviewed body sources (selected at /doc-edit hook, no extra "
+            "prompts), withhold the outcome, CTA last. Then story 1's setup: new information through action.\n"))
     vp = [base, "## Character lock\n\n"+bible,
           "## Tracks\n\nV1: picture; A1: linked V1 sound throughout the film; A2: Narrator Voice; A3: Music.\n",
           opening,

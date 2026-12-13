@@ -7,8 +7,8 @@ the user must decide, or at the end (prompts out, Case 1 / 2). Progress = one sh
 reply at the end. The body (after story 1) is filled at once by plan.py (BODY_SUB: the
 `--sub-all` + `--sub-broad` tiers, FALLBACK markers): no prompts there. Prompts come after C because the intro fit
 renumbers the groups (2026-11-05: prompts written before it had to be regenerated). **f_ films** (no AI): skip D
-and reply part 5; plan's THIẾU go to the reply, the user then calls fill-THIEU / fallback-species. **Under 20 min**:
-the intro is 0:00-0:30 (`# INTRO 0:30`, `# STORY 1 00:30`; the mute test at 0:10 / 0:20 / 0:30), else 0:00-1:30.
+and reply part 5; plan's THIẾU go to the reply, the user then calls fill-THIEU / fallback-species. The intro = the
+screenplay's 0.x scenes, 45-90 s (`# INTRO` = `# STORY 1` = where 1.1 starts; user 2026-12-13), only Story 1.
 
 Region = the video folder's name (`fa_africa_…`; old `africa_` / `amazon_`, `himalaya_` = frozen, `congo_` = amazon) or the command's
 word; neither -> ask, stop. `<video>` = the folder's parent (`D:\Chann_1_shadowCanopy\amazon_2\audios` -> `amazon_2`);
@@ -125,10 +125,10 @@ or opening REVIEW -> name the beats in the reply; never move, stretch or regener
 
        # REGION africa                   <- always, first line of part 01
        # END 29:50                       <- target length; omit = last sentence end + 2 s
-       # INTRO 0:20                      <- 0:15-2:00 (> 0:30 = cold-open hook, mostly character shots); omit = 0:15
+       # INTRO 1:08                      <- the screenplay's intro end, 0:45-1:30 (mostly character shots, all Story 1)
        # OPENING action                  <- optional: landscape (default) | action; with # BIOME savanna|rainforest (frozen: mountain|polar),
-       # BIOME savanna                      # STORY 1 01:30 (chapter starts), # FAST_UNTIL, '# TURN' under a ## N:
-       # STORY 1 01:30                      edit-grammar "Opening ... the hook" + biome-story-pacing.md
+       # BIOME savanna                      # STORY 1 01:08 (chapter starts), # FAST_UNTIL, '# TURN' under a ## N:
+       # STORY 1 01:08                      edit-grammar "Opening ... the hook" + biome-story-pacing.md
        # LOOK dry                        <- optional ground look green|dry: first shot takes it, each next shot keeps
                                             the previous one's, desert never; a line's look= wins
        # OPENER Mặt trời mọc trên đồng cỏ | real | sp=none size=aerial no=mountain   <- optional: the 0:00 shot
@@ -174,7 +174,7 @@ bars. Read `intro music:` / `intro beat:` (cuts not on a beat = narration onsets
 
 ### D. Prompts: intro + story 1 (`references/missing-prompts.md`; a new agent per video, see above)
 `missing.py <key>` lists the THIẾU groups of the intro + story 1 (body slots are filled, never prompted; `--range=A-B` narrows
-it). Claude writes `.work/doc_edit/<key>/prompts.txt` by hand (at most 72 prompts: no bank
+it). Claude writes `.work/doc_edit/<key>/prompts.txt` by hand (at most 54 prompts: no bank
 generator), `--check`, `--write` -> `<video>\missing-prompt.txt`. No THIẾU there -> skip, say so.
 
 ### E. Place (after C and D; Resolve one video at a time)

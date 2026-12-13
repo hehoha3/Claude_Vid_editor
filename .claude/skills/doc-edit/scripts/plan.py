@@ -10,7 +10,8 @@ and "Open" are gone, old ledgers keep their open_clips bans).
 
 spec.txt lives in .work/doc_edit/<video>/ (video = parent of the audios folder). Format:
     # END 29:50                optional timeline end; default = end of last sentence + 2 s, max + TAIL_MAX (film_end)
-    # INTRO 0:20               intro length 0:15-0:30, chosen per video (side-shot rules start after it); default 0:15
+    # INTRO 1:08               intro end = story 1 start, 0:45-1:30 for new films (vtypes.INTRO_MIN_S/MAX_S; old specs
+                               0:15-2:00 still parse, flagged); side-shot rules start after it; default 0:15
     # REGION africa            footage of this region only (scan_source.REGION); /doc-edit <audios> <region> writes it.
                                no line = amazon (every video before 2026-10-20)
     ## <sentence number>
@@ -37,7 +38,8 @@ from dvr_cowork.timestamps import parse_timestamp_file, to_vo_start  # noqa: E40
 from dvr_cowork.timecode import parse_clock  # noqa: E402
 from dvr_cowork.videokey import split as split_key, video_key  # noqa: E402  same name in two channels -> <video>__Chann_N
 from scan_source import REGIONS, ROOTS, audio_blocked, index_of, video_roots  # noqa: E402
-from dvr_cowork.vtypes import AI_MAX as VT_AI_MAX, ai_max as type_ai_max, parse as parse_name, region_id, shot_media  # noqa: E402
+from dvr_cowork.vtypes import (AI_MAX as VT_AI_MAX, INTRO_MAX_S, INTRO_MIN_S, ai_max as type_ai_max,  # noqa: E402
+                               intro_mix, intro_ok, parse as parse_name, region_id, shot_media)
 from dvr_cowork.fullai.core import probe as probe_media  # noqa: E402  ffprobe; stops on a file still copying
 import beats  # noqa: E402
 import ledger  # noqa: E402
@@ -639,8 +641,6 @@ def intro_music(slots, work, intro):
     if not p.exists():
         return "intro music: library pick (intro.py not run yet)"
     j = json.loads(p.read_text("utf-8"))
-    if "pieces" not in j:  # old fitted-file json (before 2026-10-26): library pick until intro.py runs again
-        return "intro music: STALE intro_music.json (fitted file) -> run intro.py again"
     for s in slots:
         if s.get("intro"):
             s["audio"] = [e for e in s["audio"] if e["track"] != 7]
@@ -694,7 +694,6 @@ def intro_beats(slots, intro, opening="landscape"):
 
 
 # ------------------------------------------------------------------ footage match
-BLOCK = {"morph", "unnatural", "logo", "watermark", "text", "dark", "blur"}  # = organize.py BLOCK
 SHOWN = {"logo", "watermark", "text"}  # on screen in every frame: a _check clip with these is never planned (delogo first)
 ALTS = 4  # alternative clips per slot imported into the bins next to the chosen one (user 2026-10-21: options to swap)
 
@@ -1428,11 +1427,14 @@ HL_MOOD = {"tense", "dramatic"}  # climax footage when the species has no chase 
 HL_REUSE, HL_APART = 3, 8.0  # in the zone one clip serves <= 3 intro shots, other frames, >= 8 s apart
 
 
-def highlights(slots, clips, window=None):
-    """Intro shots with an animal show the film's later moments: the frames of an OK story shot of the same species
-    (chase / fight first) >= SAME_GAP s later, sped up to HL_SPEEDS. Same-frame cap (SAME_MAX) still holds; outside the
-    action zone each story shot and each clip feeds the intro once and no fitting story shot -> the intro keeps its own
-    pick. Inside the zone (HL_HEAD / HL_TAIL) library clips of the species count too and only strong footage is taken."""
+def highlights(slots, clips, window=None, stories=()):
+    """Intro shots with an animal show Story 1 (user 2026-12-13): other frames (never an overlapping range) of an OK
+    story shot of the same species, chase / fight first, sped up to HL_SPEEDS; Story 1's shots at any distance (no
+    SAME_GAP), a later story's only inside the intro's 10 % (vtypes.intro_mix over the picture shots, black / GFX
+    out). Outside the action zone each story shot and each clip feeds the intro once and no fitting story shot -> the
+    intro keeps its own pick. Inside the zone (HL_HEAD / HL_TAIL) library clips of the species count too and only
+    strong footage is taken. stories = spec '# STORY n' (n, start); none -> everything after the intro is Story 1."""
+    story = lambda t: max((k for k, t0 in stories if t0 <= t), default=1)  # noqa: E731
     by = {c["abs"]: c for c in clips}
     uses = {}
     for s in slots:
@@ -1447,6 +1449,14 @@ def highlights(slots, clips, window=None):
     zone = {s["slot"] for s in intro[HL_HEAD:max(HL_HEAD, len(intro) - HL_TAIL)]} if not window else         {s["slot"] for s in intro if window[0] - 0.05 <= s["start"] < window[1]}  # '# ACTION a-b': only that window
     cast = {x for s in intro if s["slot"] in zone for x in s["filter"].get("sp", [])} - {"none"}  # zone: only these animals in frame
     lib = [c for c in clips if c["tags"].get("species")]  # a library clip counts when the line's animal is its main one (species[0])
+    cast1 = {x for L in later if story(L["start"]) == 1 for x in by[L["path"]]["tags"].get("species", [])} | \
+            {x for s in slots if not s.get("intro") and story(s["start"]) == 1 for x in s["filter"].get("sp", [])}
+    # source story of a pick: the story shot it previews, else 1 when its animals are Story 1's (or scenery), else 0
+    src_of = lambda c, L: 1 if not stories else story(L["start"]) if L else \
+        1 if set(c["tags"].get("species") or []) - {"none"} <= cast1 else 0  # noqa: E731  no '# STORY': old spec, all 1
+    pics = [s for s in intro if not s.get("black")]
+    others = sum(src_of(by[s["path"]], None) != 1 for s in pics if s.get("path") in by)
+    other_max = len(pics) - intro_mix([1] * len(pics))["need"]
     took, n, iu = set(), 0, {}  # iu: zone uses per clip (start, in, out)
     for s in slots:
         want = set(s["filter"].get("sp", [])) - {"none"}
@@ -1468,9 +1478,12 @@ def highlights(slots, clips, window=None):
         tiers = ["act", "mood"] + ([] if s.get("path") else [None]) if z else ["act"] if ask & HL_ACT else ["act", None] if not ask else [None]
         for tier in tiers:
             cands = [(by[L["path"]], L) for L in later] + ([(c, None) for c in lib] if z and tier else [])  # calm fallback (empty slot): story shots only
+            was_other = bool(cur) and src_of(cur, None) != 1
             for c, L in cands:
                 path, cap, sp = c["abs"], c["tags"]["caption"].lower(), set(c["tags"].get("species", []))
-                if (L and (L["start"] - s["start"] < SAME_GAP or L["slot"] in took)) or (path in took and not z) \
+                k1 = src_of(c, L) == 1
+                if (L and (L["start"] <= s["start"] or L["slot"] in took)) or (path in took and not z) \
+                        or (not k1 and others - was_other + 1 > other_max) \
                         or (c.get("recent") and not c.get("open") and s["start"] < BAN_UNTIL and not (c.get("soft") and s["start"] >= c["soft_from"])) or c.get("intro_week") \
                         or not want & sp or (z and not sp <= cast) or (tier and not strong(c, tier)) \
                         or (not L and c["tags"]["species"][0] not in want) \
@@ -1480,18 +1493,19 @@ def highlights(slots, clips, window=None):
                 zu = iu.get(path, [])
                 if z and (len(zu) >= HL_REUSE or any(abs(w[0] - s["start"]) < HL_APART for w in zu)):
                     continue
-                x = round(min(L["src_in"], b - need), 2) if L else round(max([a] + [w[2] for w in zu]), 2)
-                if x < a or x + need > b or any(w[1] < x + need and w[2] > x for w in zu):
-                    continue
                 u = [w for w in uses.get(path, ()) if w[3] != s["slot"]]
-                ov = [w for w in u if w[1] < x + need and w[2] > x]
-                if len(ov) >= SAME_MAX or any(abs(w[0] - s["start"]) < SAME_GAP for w in ov) \
-                        or any(abs(w[0] - s["start"]) < REUSE_GAP for w in u if w not in ov and not (z and w[3] in zone)):
+                # other frames only: the free range nearest the story shot's in point (never the moment shown twice)
+                near = L["src_in"] if L else a
+                x = next((round(o, 2) for o in sorted([a] + [w[2] for w in u] + [w[1] - need for w in u],
+                                                       key=lambda o: abs(o - near))
+                          if a <= o and o + need <= b and not any(w[1] < o + need and w[2] > o for w in u)), None)
+                if x is None or any(abs(w[0] - s["start"]) < REUSE_GAP for w in u
+                                    if not (z and w[3] in zone) and not (L and w[3] == L["slot"])):
                     continue
-                k = (-len(zu), bool(cacts(c) & HL_ACT), L is not None, bool(ask & cacts(c)), c["source"] == "real",
+                k = (-len(zu), k1, bool(cacts(c) & HL_ACT), L is not None, bool(ask & cacts(c)), c["source"] == "real",
                      L["fit"] if L else 0.5)
                 if best is None or k > best[0]:
-                    best = (k, c, L, x, len(ov), len(u))
+                    best = (k, c, L, x, 0, len(u))
             if best:
                 break
         if not best:
@@ -1505,9 +1519,11 @@ def highlights(slots, clips, window=None):
         took |= {c["abs"]} | ({L["slot"]} if L else set())
         n += 1
         unsure = hard(c, s["filter"])[1]
+        k = src_of(c, L)
+        others += (k != 1) - (bool(cur) and src_of(cur, None) != 1)
         s.update(path=c["abs"], id=c.get("id"), source=c["source"], src_in=x, src_out=round(x + need, 2),
                  caption=c["tags"]["caption"], status="WEAK" if unsure else "OK", fit=L["fit"] if L else 0.5,
-                 reuse=ru + 1, same=same, speed=v, highlight=L["slot"] if L else "lib")
+                 reuse=ru + 1, same=same, speed=v, highlight=L["slot"] if L else "lib", story=k)
         s.pop("part", None); s.pop("why", None); s.pop("zoom", None)
         if unsure:
             s["why"] = f"kiểm tra {unsure}"
@@ -1515,14 +1531,23 @@ def highlights(slots, clips, window=None):
     zs = [s for s in slots if s["slot"] in zone and set(s["filter"].get("sp", [])) - {"none"} and s.get("path") in by]
     zstrong = sum(strong(by[s["path"]], "act") for s in zs), sum(strong(by[s["path"]], "mood") and not strong(by[s["path"]], "act") for s in zs)
     empty = [tc(s["start"]) for s in slots if s.get("intro") and s["src"] != "GFX" and s.get("status") == "THIEU"]
+    for s in pics:
+        if s.get("path") in by and "story" not in s:
+            s["story"] = src_of(by[s["path"]], None)
+    filled = [s for s in pics if s.get("path") in by]
+    mix = intro_mix([s["story"] for s in filled]) if filled and stories else None
+    odd = [f"{tc(s['start'])}<-S{s['story']}" for s in filled if s["story"] != 1]
     return (f"intro highlights: {len(hl)} of {sum(1 for s in slots if s.get('intro') and set(s['filter'].get('sp', [])) - {'none'})} "
             f"animal intro shots show later story shots / library clips of their own species at {min(HL_SPEEDS):.0%}-{max(HL_SPEEDS):.0%} "
             f"({sum(bool(acts(s) & HL_ACT) for s in hl)} chase/fight); action zone ({'%s-%s s' % window if window else 'shots %d..-%d' % (HL_HEAD + 1, HL_TAIL + 1)}): "
-            f"{zstrong[0]} chase/fight + {zstrong[1]} tense of {len(zs)} animal shots; intro THIẾU left: {', '.join(empty) or 'none'}")
+            f"{zstrong[0]} chase/fight + {zstrong[1]} tense of {len(zs)} animal shots; intro THIẾU left: {', '.join(empty) or 'none'}"
+            f"; intro sources {mix['line'] if mix else '- (no # STORY lines)'}"
+            + (f" (duyệt: motif only, never the same animal / event: {', '.join(odd[:8])})" if odd else "")
+            + ("" if not mix or mix["ok"] else " -> spec: Story 1 lines / fewer intro shots, THIẾU (fa_) for Story 1"))
 
 
 PICK_KEYS = ("path", "id", "source", "src_in", "src_out", "caption", "reuse", "same", "speed", "highlight", "part",
-             "zoom")
+             "zoom", "story")
 
 
 def intro_guard(slots, banned):
@@ -1982,8 +2007,8 @@ def main(folder, sem=True):
     work = ROOT / ".work" / "doc_edit" / video_key(video)
     spec = Path(SPEC) if SPEC else work / "spec.txt"
     assert spec.exists(), f"write {spec} first"
-    end, intro, blocks = parse_spec(spec.read_text("utf-8"))
-    region = spec_region(spec.read_text("utf-8"))
+    end, intro, blocks = parse_spec(text := spec.read_text("utf-8"))
+    region = spec_region(text)
     end = film_end(end, vo)
     assert end > vo[-1][1], f"END {tc(end)} is before the last sentence ends ({tc(vo[-1][1])})"
     from dvr_cowork import duration  # off a :00 film end (user 2026-12-09, silent): the last slot grows 2-9 s
@@ -1991,8 +2016,8 @@ def main(folder, sem=True):
         intro_mp4 = video / "shots" / ledger.INTRO_FILE  # rendered before the film (master): counts in its length
         pre = duration.media_s(intro_mp4) if intro_mp4.is_file() else 0.0  # ponytail: an intro.mp4 made after plan is unseen
         end += duration.nudge(json.loads(dm.read_text("utf-8")), pre + end, video.name)
-    meta = spec_meta(spec.read_text("utf-8"), end, intro)
-    set_biome(region, meta, spec.read_text("utf-8"))
+    meta = spec_meta(text, end, intro)
+    set_biome(region, meta, text)
     cut = [f"STORY {k} at {tc(t)}" for k, t in meta["stories"] if any(a < t < b for a, b in vo)]
     assert not cut, f"{', '.join(cut)} falls inside a voice cue; move it to a pause or a cue start"
 
@@ -2082,7 +2107,7 @@ def main(folder, sem=True):
     pool += once  # match() keeps them to their own slot; highlights / vary see them as placed AI shots
     match(slots, pool, None, meta["look"], ai_max)
     gmsg += generated_used(slots, pool)
-    hmsg = highlights(slots, pool, meta.get("action")) + "; " + intro_weak(slots)
+    hmsg = highlights(slots, pool, meta.get("action"), meta["stories"]) + "; " + intro_weak(slots)
     varmsg = vary(slots, pool)
     wmsg = fix_water(slots, pool, load_audio(), end)
     print(intro_guard(slots, wk))
@@ -2097,7 +2122,7 @@ def main(folder, sem=True):
     tag = lambda s: re.match(r"\[([^\]]+)\]", s["need"])[1] if s["need"].startswith("[") else "-"  # noqa: E731
     cnt = Counter(s["status"] for s in slots)
     print(f"region: {region} ({', '.join(video_roots(region))}: {len(clips)} tagged clips)"
-          + ("" if re.search(r"^\s*#\s*REGION", spec.read_text("utf-8"), re.M | re.I) else " - no # REGION line, default"))
+          + ("" if re.search(r"^\s*#\s*REGION", text, re.M | re.I) else " - no # REGION line, default"))
     print(vmsg)
     print(f"slots={len(slots)} end={tc(end)} " + " ".join(f"{k}={v}" for k, v in cnt.items())
           + " src=" + str(dict(Counter(s["src"] for s in slots))))
@@ -2106,7 +2131,9 @@ def main(folder, sem=True):
     print(f"rhythm: {short:.0%} shots <= {SHORT_T}s, {long_:.0%} >= {LONG_T}s (whole film, for info; judge per chapter below)")
     for w in rwarn:
         print("  rhythm warning:", w)
-    print(f"opening: {meta['opening']}; biome: {meta['biome'] or '-'}; intro {tc(intro)}; fast until "
+    print(f"opening: {meta['opening']}; biome: {meta['biome'] or '-'}; intro {tc(intro)}"
+          + ("" if intro_ok(intro) else f" (outside {INTRO_MIN_S}-{INTRO_MAX_S} s: a new film fixes its four files first)")
+          + "; fast until "
           f"{tc(meta['fast']) if meta['fast'] else '-'} (a story cue, not a cut-rate rule)")
     print("hook blueprint: " + ("ok (# HOOK lines)" if meta["hook"] else
                                 "MISSING - write the # HOOK lines (edit-grammar 'Cold open') before judging the intro picks")
@@ -2271,16 +2298,32 @@ def selftest():
     ls[2]["filter"]["look"] = ["dry"]
     match(ls, lc, look="green")
     assert [x["path"] for x in ls] == ["i green reeds", "i green plain", "i dry grass"], [x["path"] for x in ls]
-    # intro highlights: an animal intro shot takes a later chase shot of its species (>= SAME_GAP s on), at 140 %
+    # intro highlights (2026-12-13): an animal intro shot takes a later chase shot of its species at 140 %, Story 1's
+    # at any distance (no 5 min gap), always other frames than every use of that clip
     hc = [mk(p, "real", species=["impala"], action=[a]) for p, a in (("h_own", "walk"), ("h_run", "run"), ("h_eat", "eat"))]
     sh = lambda n, t, p, a, fit=1.0: {"slot": n, "start": t, "dur": 2.0, "src": "any", "status": "OK", "fit": fit,  # noqa: E731
                                       "intro": t < 90, "filter": {"sp": ["impala"], "act": [a]}, "path": p,
                                       "src_in": 4.0, "src_out": 6.0}
     hs = [sh(1, 0.0, "h_own", "walk"), sh(2, 200.0, "h_run", "run"), sh(3, 400.0, "h_run", "run", 0.7), sh(4, 500.0, "h_eat", "eat")]
-    hs[1].update(src_in=0.0, src_out=2.0)  # other frames of h_run at 200 s: allowed (>= REUSE_GAP)
+    hs[1].update(src_in=0.0, src_out=2.0)
     msg = highlights(hs, hc)
-    assert hs[0]["path"] == "h_run" and hs[0]["highlight"] == 3 and hs[0]["speed"] == 1.4 and hs[0]["src_out"] == 6.8, (hs[0], msg)
-    assert "speed" not in hs[3] and hs[1].get("highlight") is None  # later shots untouched; 200 s on is too close
+    assert hs[0]["path"] == "h_run" and hs[0]["highlight"] == 2 and hs[0]["speed"] == 1.4, (hs[0], msg)
+    assert (hs[0]["src_in"], hs[0]["src_out"]) == (6.0, 8.8) and "speed" not in hs[3], hs[0]  # free of 0-2 and 4-6
+    assert "no # STORY lines" in msg, msg
+    # Story 1 before a later story, even with a lower fit; one intro picture shot -> no room for another story
+    hs = [sh(1, 0.0, "h_own", "walk"), sh(2, 200.0, "h_run", "run", 0.5), sh(3, 400.0, "h_eat", "run")]
+    hc[2]["tags"]["action"] = ["run"]
+    highlights(hs, hc, stories=[(1, 90.0), (2, 300.0)])
+    assert hs[0]["highlight"] == 2 and hs[0]["story"] == 1, hs[0]
+    hs = [sh(1, 0.0, "h_own", "walk"), dict(sh(2, 200.0, None, "walk"), status="THIEU"), sh(3, 400.0, "h_eat", "run")]
+    msg = highlights(hs, hc, stories=[(1, 90.0), (2, 300.0)])  # Story 1 = impala (its THIẾU line), no footage yet
+    assert hs[0]["path"] == "h_own" and not hs[0].get("highlight") and "Story 1: 1/1" in msg, (hs[0], msg)
+    # 10 intro picture shots: at most 1 from Story 2+ (ceil(0.9 x 10) = 9 from Story 1)
+    bc = [mk(f"b{i}", "real", species=["impala"], action=["run"]) for i in range(4)]
+    bs = [dict(sh(i + 1, 8.0 * i, "h_own", "run"), intro=True) for i in range(10)] + \
+         [dict(sh(11, 200.0, None, "run"), status="THIEU")] + [sh(12 + i, 400.0 + 10 * i, f"b{i}", "run") for i in range(4)]
+    msg = highlights(bs, hc + bc, stories=[(1, 90.0), (2, 300.0)])
+    assert sum(s.get("story") not in (None, 1) for s in bs[:10]) == 1 and "Story 1: 9/10" in msg, msg
     # an intro line asking chase / fight never takes calm story frames: no action highlight -> its own pick stays
     ac = [mk("a_run", "real", species=["impala"], action=["run"]), mk("a_walk", "real", species=["impala"], action=["walk"])]
     hs = [sh(1, 0.0, "a_run", "run"), sh(2, 400.0, "a_walk", "walk")]

@@ -57,7 +57,7 @@ DEFAULTS: dict = {
     # review threshold] s from the end of real speech to the next; coverage = [low, high, window s, step s].
     "pacing": {
         "enabled": True,  # rollback: false = build_four_files spreads rests evenly again (the report still runs)
-        "intro_s": 90.0, "opening_end_s": 300.0,
+        "intro_s": 90.0, "opening_end_s": 300.0,  # fallback only: build / video_report use the film's real intro end
         "gaps": {"cold_open": [8, 12], "intro": [5, 8], "opening": [6, 10], "body": [7, 12],  # body = observation
                  "action": [10, 15], "transition": [9, 15], "aftermath": [10, 15], "outro": [8, 12]},
         "coverage": {"intro": [0.45, 0.70, 30, 5], "opening": [0.45, 0.70, 60, 10], "body": [0.30, 0.75, 120, 15]},

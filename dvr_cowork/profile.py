@@ -89,8 +89,9 @@ def check(p, pid, version):
         if not intro:
             continue
         a, b, d = intro.get("cut_min_s"), intro.get("cut_max_s"), intro.get("duration_s")
-        if not (isinstance(a, (int, float)) and 0 < a <= b <= d):
-            bad.append("intro needs 0 < cut_min_s <= cut_max_s <= duration_s")
+        m0, m1 = intro.get("min_s", d), intro.get("max_s", d)  # v2 (user 2026-12-13): duration_s = aim inside min-max
+        if not (isinstance(a, (int, float)) and 0 < a <= b <= m0 <= d <= m1):
+            bad.append("intro needs 0 < cut_min_s <= cut_max_s <= min_s <= duration_s <= max_s")
         if intro.get("mode") != "cuts_from_body": bad.append("intro.mode must be cuts_from_body")
         s0, s1 = intro.get("selective_speed_range", [1, 1])
         if not 1 <= s0 <= s1 <= 1.5: bad.append("selective_speed_range within 1.0-1.5")
@@ -228,7 +229,7 @@ def context(video, phase):
             pack["stories"] = vtypes.stories(tm)["options"]
         pack["contract"] = {"runtime_min": [p["runtime"]["min_minutes"], p["runtime"]["max_minutes"]],
                             "body_s": [p["body"]["shot_min_s"], p["body"]["shot_max_s"]],
-                            "intro": {k: intro.get(k) for k in ("mode", "duration_s", "cut_min_s", "cut_max_s",
+                            "intro": {k: intro.get(k) for k in ("mode", "duration_s", "min_s", "max_s", "cut_min_s", "cut_max_s",
                                                                 "preferred_cut_count", "selective_speed_range") if k in intro},
                             "animal_contact": p.get("story", {}).get("animal_contact")}
         blockers = [f"{k}: {state[k]}" for k in ("error", "blocker") if state.get(k)]

@@ -32,7 +32,7 @@ Web search only for one specific factual claim you keep; otherwise narrate obser
 - **Runtime** = nominal (>= 25; `$E8 init --duration "<the user's words>"` records it: "1h" = 60–90 min accepted,
   `exact` / a range / `max` only when said): `range` of `python -m dvr_cowork profile stories --minutes N`,
   then its stories (2+ stories, 5–12 min
-  each, Story 1 longest; hook 90 s). Turns (new obstacle, changed tactic, shrinking
+  each, Story 1 longest; hook 45–90 s, set by its voice, aim ~70). Turns (new obstacle, changed tactic, shrinking
   clock, reversal, decisive attempt) ~one per 1.5–2 min: 4–5 ≈ 8–9 min, 6 ≈ 10–11, 7–8 ≈ 12–15. Never stretch a
   5-turn story: a longer film gets more stories.
 - Cards + "changes?": cast as two sides with exact counts (protagonist: ibex mother + one kid; antagonist: one snow
@@ -41,7 +41,7 @@ Web search only for one specific factual claim you keep; otherwise narrate obser
 ## Write
 
 1. After "changes?": `$E8 init "<video>" --minutes <m> --title "<title>"` once (region from the folder name, wpm 155,
-   day project `vid_DDMMYY`; pins profile full_ai v1: no-contact / no-stare build check). Its `reminder` (amazon /
+   day project `vid_DDMMYY`; pins profile full_ai v2: no-contact / no-stare build check). Its `reminder` (amazon /
    africa: no prompt locks yet) -> user at once: `prompts` stops until the locks exist. Existing source: revise it, not
    the outputs; once voice or shots are issued keep that version, new folder for an incompatible rewrite. Film's
    numbers: `python -m dvr_cowork profile context "<video>" --phase author`.
@@ -59,20 +59,21 @@ Web search only for one specific factual claim you keep; otherwise narrate obser
    field; each scene changes the situation; each shot one action with start / end state; shots cover the scene
    exactly; a shot's `characters` = its complete visible cast, its text (+ inherited scene `direction` / `location`)
    names only them. `hook_role` + `spoiler:false` only on strong unresolved body moments: ≥ 1 each for threat,
-   vulnerability, pursuit, obstacle, unanswered, aim 12–15 total (a role may hold several). `build` rejects contact
+   vulnerability, pursuit, obstacle, unanswered, about one per hook cut **in Story 1** (hook s ÷ 3: 70 s ≈ 23; a role
+   may hold several): the hook takes ≥ 90 % of its cuts from Story 1, never fills from Story 2+. `build` rejects contact
    verbs in `action` / `end_state` / beats (bite, gore, ram, grab, pin, shove, knock down, kill, wound, blood, horns
    clash…): write the miss ("swipes past a body length short"). `"lang"` (en / es, step 1) at the top; `vi` by Claude
    in the same Write: complete, natural, the narrator's calm tone.
 6. `$E8 build "<video>" && $E8 validate "<video>"`; targeted Edits (never rewrite the file), rerun. Then judge what the
    compiler can't: hook / setup narration vs visible events and payoff, originality (adaptations: not the reference's
    beat order), factual claims.
-7. **Self-check**: first clash at 01:00, passages + reversal each, no standing / staring / posing shot, no body contact
+7. **Self-check**: first clash right after the setup (before 03:00), passages + reversal each, no standing / staring / posing shot, no body contact
    in any beat.
 8. **Report** in Vietnamese, then **stop** (no voice, shots or Resolve):
    ```
    **<video>** · Chann_<n> · full-AI · <m:ss> — <title>
    Archetype + motive / dual peril / clock / chokepoint / reversal (one line each)
-   hook (00:00–01:30) · setup · per story: each passage one line (mm:ss) · ending
+   hook (00:00–m:ss, 45–90 s) · setup · per story: each passage one line (mm:ss) · ending
    Story-1 DNA: first clash mm:ss · passages n (reversal each) · contact none
    Build: runtime · voice blocks (= mp3) · words · occupancy · prompts
    File: [screenplay] · [transcript] · [timestamp] · [visual_plan] · voice -> <video>\voice\1.mp3…N.mp3
@@ -110,10 +111,10 @@ respect; a hunt ends in a failed attempt, a retreat or an off-screen implication
 - **Practical goal** (food, safe route, offspring, rejoining the herd) behind every chase. Species that render well:
   snow leopard, Himalayan ibex, markhor, bharal (never "blue sheep": `build` rejects "blue"), Himalayan tahr, wolf,
   red fox, golden eagle, Eurasian lynx; 2–4 cast IDs.
-- **00:00–00:30 = highlights**: hook candidates (`hook_role`, `spoiler:false`) = the biggest action of different
-  passages (chase, wall jump, feint, fall-away, chokepoint leap), never an outcome.
-- **Early climax**: the setup (00:30–01:00) has one fast action, not a calm tour; the first real clash / chase **opens
-  the first body scene at 01:00**. No calm arrival scene.
+- **Hook = Story 1 highlights**: hook candidates (`hook_role`, `spoiler:false`) = the biggest action of Story 1's
+  passages, early climax included (chase, wall jump, feint, fall-away, chokepoint leap), never an outcome.
+- **Early climax**: the 30 s setup after the hook has one fast action, not a calm tour; the first real clash / chase
+  **opens the first body scene right after it** (before 03:00). No calm arrival scene.
 - **Escalation** per story: 2 action passages for a 5–7 min story, 3 for 8–10, 4 for 11–15; each with a reversal
   (failed approach, dodge, footing breaks, rival arrives, prey turns, return journey) that changes the situation.
   Breathers ≤ ~30 s, still motion with new information. Last ~10 %: consequence and local resolution, still moving.
@@ -126,7 +127,7 @@ respect; a hunt ends in a failed attempt, a retreat or an off-screen implication
 - **Dual peril**: a living + a natural threat that interact (the blizzard hides the leopard's approach), both by 00:18,
   both active through the body: predator pauses -> nature presses, and vice versa.
 
-### 3. Opening 00:00–01:00 (triangle hook by ~00:18)
+### 3. Opening: hook 45–90 s + 30 s setup (triangle hook by ~00:18)
 
 - 0–6 s **visual hook**: the most arresting unresolved image the body will produce, with its natural sound. The first
   voice block opens with the **narrative hook**: one film-specific stakes sentence, *situation + why it's fatal + the
@@ -135,11 +136,14 @@ respect; a hunt ends in a failed attempt, a retreat or an off-screen implication
   candidates `hook` selects.
 - **Audio hook**: natural sound in the candidate shots' beats (rockfall rumble, wind howl, hooves on scree); designed
   sound = A3 in doc-edit, never prompts.
-- 6–12 s lead + motive · 12–18 s second peril, readable approach direction · 18–24 s chokepoint closes an option,
-  clock visible · 24–30 s tease the role reversal, cut before its result. Picture = 10–12 fast cuts (threat →
-  vulnerability → pursuit → obstacle → unanswered): narration names the stakes, not one image.
-- 30–60 s setup: situation, route, motive, clock **through action**; no second trailer, no repeat of the hook
-  narration, no resolving its promise. A narrated reset ("Minutes earlier…") is fine when the hook borrows a future
+- Then, scaled to the hook's length (only Story 1, its outcome withheld): lead + motive · second peril, readable
+  approach direction · chokepoint closes an option, clock visible · the question (the role reversal teased, cut before
+  its result) · last: the CTA (thanks + like / subscribe / comment if you love wildlife), music ending, ~0.6 s black.
+  Never Story 2+ in the narration. Picture = the opener kept, then 2–4 s cuts along Story 1 (cause → reaction → risk →
+  question), count from the real hook length; ≥ 90 % Story 1, Story 2+ only as an unnarrated same-species motif, flagged
+  for review: narration names the stakes, not one image.
+- 30 s setup after the hook: new information (situation, route, motive, clock) **through action**; no second
+  trailer, no repeat of the hook narration, no resolving its promise. A narrated reset ("Minutes earlier…") is fine when the hook borrows a future
   moment.
 
 ### 4. Retention pillars
@@ -234,8 +238,9 @@ name anyone outside it.
   Locations describe rock, never animals.
 
 Scene fields: `id`, `title`, `phase` (hook/setup/story/ending), `change` (what changes), `shots`, `voice`. First scene =
-the hook: `voice` only, no `shots` key (`build` makes one 30 s `HOOK` window; `/doc-edit hook` tiles it with 2–4 s
-cuts from reviewed body sources, no extra prompts). Second = the 30 s setup (v3: 6–10 shots of 3–5 s; v1 / v2: five
+the hook: `voice` only, no `shots` key (`build` makes one `HOOK` window from its voice: v2 45–90 s, frame 0 to the
+black into story 1, aim ~70, a voice past 90 s fails; v1 pins 90 s ± 20 %; `/doc-edit hook` tiles it with 2–4 s cuts
+from reviewed body sources, no extra prompts). Second = the 30 s setup (v3: 6–10 shots of 3–5 s; v1 / v2: five
 6 s). Final = ending. Main scenes: any number of shots in the pinned range (v3: 3–7 s, mostly 3–5) summing to target
 runtime. IDs unique.
 

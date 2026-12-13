@@ -36,40 +36,43 @@ continuity > beat intent > narrator words > beauty`. Story truth = filter tokens
   effect: predator sees -> stalks -> prey reacts -> strike -> outcome.
 - THIẾU beats a wrong animal; plan.py never puts a side shot fallback under narration.
 
-## Opening 0:00-1:30 and story 1: the hook
-Biome tuning: `references/biome-story-pacing.md`. Headers (optional): `# INTRO 1:30` (0:15-2:00; > 0:30 needs >= 50%
-of intro on `[tag]` shots), `# OPENING action`, `# BIOME savanna|rainforest`, `# FAST_UNTIL m:ss` (cue for hook + first
-two stories, no cut-rate rule), `# STORY n m:ss` (rising, inside END, STORY 1 at/after INTRO, never inside a voice cue),
-`# TURN` under a `## N` where advantage really changes. First 90 s = stay or leave; story 1 = finish or not.
-Before intro shot lines write `# HOOK` lines atop part 01 (else `hook blueprint: MISSING` for intro > 0:30):
+## Opening (intro 45-90 s) and story 1: the hook
+Biome tuning: `references/biome-story-pacing.md`. Headers (optional): `# INTRO m:ss` (new films 0:45-1:30, user
+2026-12-13; parse still takes 0:15-2:00 for old specs, plan.py flags it; > 0:30 needs >= 50% of intro on `[tag]`
+shots), `# OPENING action`, `# BIOME savanna|rainforest`, `# FAST_UNTIL m:ss` (cue for hook + first two stories, no
+cut-rate rule), `# STORY n m:ss` (rising, inside END, STORY 1 at/after INTRO, never inside a voice cue; plan.py's
+Story 1 / Other count needs them), `# TURN` under a `## N` where advantage really changes. Intro = stay or leave;
+story 1 = finish or not. Before intro shot lines write `# HOOK` lines atop part 01 (else `hook blueprint: MISSING`
+for intro > 0:30):
 
-    # HOOK form: teaser | micro-story      promise: what the viewer must want to know at 1:30
-    # HOOK anchor: herd > mother > calf      vulnerable: the calf, slow legs
-    # HOOK threats: lioness > hyena > Mara water (rising, each a preview)
-    # HOOK motif: herd moving, the gap     reset: 1:30 back to the southern plains, before the birth
-    # HOOK never: a kill, the calf crossing the river
+    # HOOK form: <the screenplay's 0.1 form:>   promise: the question Story 1 sets up (before the CTA)
+    # HOOK anchor: herd > mother > calf          vulnerable: the calf, slow legs
+    # HOOK threats: lioness > Mara water (Story 1's own, rising)
+    # HOOK motif: herd moving, the gap         reset: Story 1 opens on its link:, new information
+    # HOOK never: a kill, Story 1's result, Story 2+
 
-Form from the screenplay's opening (visual directions too):
-- `micro-story`: ONE event: place + threat -> one animal, concrete cost -> advantage change -> consequence = open
-  question into story 1. All 90 s: same individuals + count, site, time, light, direction (same `dir` / `light`).
-- `teaser`: anchor (one subject) between previews of later threats, each its own place / time (`teaser_preview`):
-  light / scale / bed change between; no match cut or reaction making a threat act on the anchor; no outcome, no ending.
-- Both: never cut two hunts / species / sites into one claimed event; caption-only action is not the action.
-Screenplay events win over the clock (contact at 0:38 stays 0:38). End on `reset`: story 1 reads earlier / elsewhere.
-Guide: 0:00-0:12 disturbance begun (`landscape` after its 3-4 s, `action` from frame 1; VO one risk line) · 0:12-0:30
-geography: both sides, obstacle, way out (VO only the unseen) · 0:30-0:55 one continuous escalation, stalk -> spot ->
-lunge / run (VO silent on the clearest contact) · 0:55-1:12 reversal / near result (VO names the change) · 1:12-1:30
-consequence + bridge, danger open (VO the big question).
+Form = the screenplay's `form:` (storycraft.md: peak -> cause, danger coming, simple goal, unresolved reversal, odd
+detail, two pressures, or another true one). Every form: only Story 1 material (>= 90 % of picture shots, `ceil(0.9 N)`;
+the <= 10 % other-story shots are motif matches only: same species / behaviour / place, a light / scale / bed break
+between, never narrated, never two individuals as one or two hunts as one chase); one event read cause -> reaction ->
+risk -> question; each shot matches its line (species, count, action, distance, direction, light, visible result).
+Screenplay events win over the clock (contact at 0:38 stays 0:38). End on the question, then the CTA (last line), calm
+shot(s), fade; story 1 starts on its `reset` / `link:`. The opener (0:00 black + riser -> impact -> epic first shot,
+narrator from 0:03.6) never changes unless the user asks. Beats scale with the intro's length L (no fixed clock):
+disturbance begun ~first 15 % (VO one risk line) · geography (both sides, obstacle, way out) to ~35 % · one continuous
+escalation to ~65 % (VO silent on the clearest contact) · reversal / near result to ~80 % · question, CTA, calm out.
 - `# INTRO` = micro-story's first beat, not scenery: landscape, then threat on tagged shots by ~0:10-0:15; max 1-2 side
   shots. A7 cue (tense / epic) on its first shot; plan.py snaps intro cuts (hit B3+ within 0.45 s, else bar, else beat
   within 0.25 s; `intro beat:` line): vary durations (short on build, big image on big hit).
 - `action` opening at the conflict: step back with a clear transition (no fake continuous take); placing wide by 10-20
   s. Slow motion only from real high-fps frames that help reading; also once at normal speed.
-- Highlights: `highlights()` gives each animal intro shot frames of a later OK story shot, same species (chase / fight
-  first, >= 5 min later, line's `no=` / `sex=` / `age=`, no carcass / meal / kill, same-frame cap 3) at 136-150 %;
-  scenery keeps its clip; plan.md `★#<slot>`. Intro-only re-cut: delete V1/A1 before 1:30 (user yes, backup), then
-  `place.py <video> --fill --until 90`. `split_intro()` cuts animal intro shots to 1.0-2.2 s on hits / bars / beats.
-  No later footage -> own pick or THIẾU (no related / other species).
+- Highlights: `highlights()` gives each animal intro shot other frames (never an overlapping range) of a later OK
+  story shot, same species: Story 1 first at any distance (no 5 min gap), chase / fight first, line's `no=` / `sex=` /
+  `age=`, no carcass / meal / kill, at 136-150 %; a later story's only inside the 10 %; scenery keeps its clip; plan.md
+  `★#<slot>`; line `intro sources Story 1: X/Y, Other: Z/Y` + `duyệt` shots. Intro-only re-cut: delete V1/A1 before
+  the intro end (user yes, backup), then `place.py <video> --fill --until <intro end s>` (plan.py's `intro` line). `split_intro()` cuts animal intro shots to
+  1.0-2.2 s on hits / bars / beats. No Story 1 footage -> own pick or THIẾU (Story 1 prompt for fa_; no related / other
+  species, never another story for the count).
 - Action zone: all intro shots but first `HL_HEAD` = 5 (set-up, 3-7) and last `HL_TAIL` = 2 (outro landscapes) show a
   chase / fight / climax of the line's species (later story shots or library clips with it as main species; chase /
   fight first, then tense / dramatic; clip <= 3x, other frames, >= 8 s apart); the line's calm act (look / rest, calm

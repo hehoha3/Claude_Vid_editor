@@ -325,15 +325,22 @@ def _hook_cuts(video,plan,media,qc,candidates,intro):
     """v2 intro: cut_min–cut_max s cuts from reviewed, spoiler-free body sources, summing exactly to the hook window.
     One cut per source (no repeated range inside the intro); body slots are untouched. Retime is a cut property:
     source span = timeline duration × speed. QC per source: hook_start_s, optional hook_end_s (clean end),
-    optional hook_speed (1.0, or inside selective_speed_range when the gait still looks natural)."""
+    optional hook_speed (1.0, or inside selective_speed_range when the gait still looks natural).
+    v2 pins (intro max_s, user 2026-12-13): the cut count follows the real hook length; >= 90 % of the cuts come from
+    Story 1 (vtypes.intro_mix) along its arc after the opener; Story 2+ only fills what Story 1 cannot, as a motif
+    match (a species of Story 1's sources), flagged for review. Pins without max_s keep every story + role order."""
     import math
+    from ..vtypes import intro_mix
     fps=plan["fps"]
     window=dict(zip(("start_f","end_f"),hook_window(plan)))
     total=window["end_f"]-window["start_f"]-intro_gap_f(plan)  # the black before story 1 stays empty
     lo,hi=math.ceil(intro["cut_min_s"]*fps-1e-6),math.floor(intro["cut_max_s"]*fps+1e-6)
     s0,s1=intro.get("selective_speed_range",[1,1])
-    pref=intro.get("preferred_cut_count",[10,12])
-    pools,rejected={r:[] for r in ROLE_ORDER},[]
+    legacy="max_s" not in intro
+    pref=intro.get("preferred_cut_count") or [0,round(2*total/(lo+hi))]  # v2: mean-length cuts fill the real hook
+    story={sc["id"]:sc.get("story",1) for sc in plan["scenes"]}
+    species={c["id"]:c["species"] for c in plan["source"]["characters"]}
+    pool,rejected=[],[]
     for s in candidates:
         i=str(s["prompt_id"]); m,q=media[i],qc["shots"][i]
         speed=float(q.get("hook_speed",intro.get("default_speed",1.0)))
@@ -345,20 +352,29 @@ def _hook_cuts(video,plan,media,qc,candidates,intro):
         cap=min(hi,math.floor((b-a)/speed*fps+1e-6))  # timeline frames this clean range can give at this speed
         if cap<lo:
             rejected.append(f"{i}.mp4 ({b-a:.2f}s clean at {speed}x)"); continue
-        if s.get("hook_role") in pools:
-            pools[s["hook_role"]].append(dict(slot=s,id=i,speed=speed,start=a,cap=cap))
-    for r in pools: pools[r].sort(key=lambda c:(-float(c["slot"].get("intensity",0)),c["slot"]["prompt_id"]))
-    # Round-robin over roles so every role with a source is represented; a role may give several cuts.
-    order=[pools[r][k] for k in range(max(map(len,pools.values()))) for r in ROLE_ORDER if k<len(pools[r])]
-    n=min(len(order),pref[1],total//lo)
-    while n<len(order) and n<total//lo and sum(c["cap"] for c in order[:n])<total: n+=1
+        if s.get("hook_role") in ROLE_ORDER:
+            pool.append(dict(slot=s,id=i,speed=speed,start=a,cap=cap,story=story[s["scene"]],
+                             species={species[x] for x in s["characters"]}))
+    pool.sort(key=lambda c:(-float(c["slot"].get("intensity",0)),c["slot"]["prompt_id"]))
+    one=[c for c in pool if legacy or c["story"]==1]
+    motif=set().union(*(c["species"] for c in one))
+    other=[] if legacy else [c for c in pool if c["story"]!=1 and c["species"]&motif]
+    missing=[r for r in ROLE_ORDER if not any(c["slot"]["hook_role"]==r for c in one)]
+    def rr(cs):  # round-robin over roles so every role with a source is represented; a role may give several cuts
+        p={r:[c for c in cs if c["slot"]["hook_role"]==r] for r in ROLE_ORDER}
+        return [p[r][k] for k in range(max(map(len,p.values()))) for r in ROLE_ORDER if k<len(p[r])]
+    order=rr(one)+rr(other)  # Story 1 first: Story 2+ only past its last source, while the mix holds
+    top=len(order) if legacy else max(k for k in range(len(order)+1) if intro_mix([c["story"] for c in order[:k]])["ok"])
+    n=min(top,pref[1],total//lo)
+    while n<top and n<total//lo and sum(c["cap"] for c in order[:n])<total: n+=1
     chosen=order[:n]
     if n<math.ceil(total/hi) or sum(c["cap"] for c in chosen)<total:
-        need=[r for r in ROLE_ORDER if not pools[r]]
         raise Stop(f"Intro needs {math.ceil(total/hi)}+ reviewed, spoiler-free sources whose clean ranges fill "
                    f"{total/fps:g}s in {intro['cut_min_s']:g}–{intro['cut_max_s']:g}s cuts; have {n}. "
                    f"Mark more hook_ok sources / longer clean ranges in shot_qc.json"
-                   + (f"; roles with no source: {', '.join(need)}" if need else "")
+                   + ("" if legacy else f"; THIẾU Story 1: {len(one)} usable sources (>= 90 % of the cuts are Story 1; "
+                      "never filled from Story 2+)")
+                   + (f"; roles with no source: {', '.join(missing)}" if missing else "")
                    + (f"; too short: {', '.join(rejected)}" if rejected else ""))
     # ponytail: near-equal lengths (water-fill under each source's cap); hand-tune hook.json cut lengths if rhythm needs it
     for c in chosen: c["len"]=lo
@@ -367,27 +383,39 @@ def _hook_cuts(video,plan,media,qc,candidates,intro):
         for c in chosen:
             if rest and c["len"]<c["cap"]: c["len"]+=1; rest-=1
     # Story order: threat → vulnerability → pursuit → obstacle → unanswered (the cliffhanger lands last).
-    chosen.sort(key=lambda c:(ROLE_ORDER.index(c["slot"]["hook_role"]),c["slot"]["prompt_id"]))
+    chosen.sort(key=lambda c:(c["story"]!=1 and not legacy,ROLE_ORDER.index(c["slot"]["hook_role"]),c["slot"]["prompt_id"]))
+    if not legacy:  # the opener stays; then Story 1's own order (cause → reaction → risk), its unanswered cuts last
+        seq=chosen[:1]+sorted((c for c in chosen[1:] if c["story"]==1),
+                              key=lambda c:(c["slot"]["hook_role"]=="unanswered",c["slot"]["prompt_id"]))
+        for c in (c for c in chosen if c["story"]!=1):  # beside the first Story 1 cut of its species, never first / last
+            k=next((i for i,x in enumerate(seq) if x["story"]==1 and x["species"]&c["species"]),len(seq)-1)
+            seq.insert(max(1,min(k+1,len(seq)-1)),c)
+            c["review"]=(f"Story {c['story']} motif ({', '.join(sorted(c['species']&motif))}), unnarrated: check it "
+                         "matches the cuts beside it and does not read as the same individual / event")
+        chosen=seq
     cuts,cursor=[],window["start_f"]
     for k,c in enumerate(chosen,1):
         m,f=media[c["id"]],c["len"]
         cuts.append({"cut":k,"start_f":cursor,"end_f":cursor+f,"source_prompt":int(c["id"]),"source_start_s":c["start"],
                      "source_span_s":round(f/fps*c["speed"],6),"speed":c["speed"],
                      "a1":"keep" if c["speed"]==1.0 else intro.get("retimed_a1","mute"),
-                     "role":c["slot"]["hook_role"],"reason":qc["shots"][c["id"]]["notes"],"sha256":m["sha256"]})
+                     "role":c["slot"]["hook_role"],"reason":qc["shots"][c["id"]]["notes"],"sha256":m["sha256"],
+                     "story":c["story"],**({"review":c["review"]} if c.get("review") else {})})
         cursor+=f
-    missing=[r for r in ROLE_ORDER if not pools[r]]
-    result={"plan_hash":object_hash(plan),"cuts":cuts,"missing_roles":missing,
+    mix=None if legacy else intro_mix([c["story"] for c in chosen])["line"]
+    result={"plan_hash":object_hash(plan),"cuts":cuts,"missing_roles":missing,"mix":mix,
             "intentional_reuse":"Each cut references a body shot; every body slot still appears in narrative order."}
     write_json(prod(video)/"hook.json",result)
     tc=lambda f:stamp(f/fps)
-    atomic_text(video_path(video)/"hook_selection.md",f"# Hook {tc(window['start_f'])}–{tc(window['end_f'])} · {n} cuts\n\n"+"\n".join(
+    atomic_text(video_path(video)/"hook_selection.md",f"# Hook {tc(window['start_f'])}–{tc(window['end_f'])} · {n} cuts\n\n"
+        +(f"{mix}\n\n" if mix else "")+"\n".join(
         f"- {tc(x['start_f'])}–{tc(x['end_f'])} {x['source_prompt']}.mp4 at {x['source_start_s']:.3f}s × {x['speed']:g}"
-        f" (A1 {x['a1']}): {x['role']}; {x['reason']}" for x in cuts)
+        f" (A1 {x['a1']}): {x['role']}; {x['reason']}" + (f" — REVIEW: {x['review']}" if x.get("review") else "") for x in cuts)
         +(f"\n\nRoles with no source: {', '.join(missing)}" if missing else "")+"\n")
     event(video,"READY_TO_ASSEMBLE",hook_sources=[x["source_prompt"] for x in cuts])
     return {"cuts":len(cuts),"lengths_s":[round((x["end_f"]-x["start_f"])/fps,3) for x in cuts],
-            "missing_roles":missing,"path":str(video_path(video)/"hook_selection.md")}
+            "missing_roles":missing,"mix":mix,"review":[x["source_prompt"] for x in cuts if x.get("review")],
+            "path":str(video_path(video)/"hook_selection.md")}
 
 
 def subtitle_file(video,plan):
