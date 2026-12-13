@@ -18,7 +18,7 @@ An existing source (`.production\story.json` = full-AI, `four_files.src.md` = fo
    savanna) / frozen (snow, ice, high mountains, polar; old name himalaya); runtime >= 25 min, the user's choice;
    narrator `en` (English) or `es` (Spanish), only these two. Whatever the user's words leave open (language included:
    never assume en) -> one AskUserQuestion for it, never re-asked per phase. Any type with any region. Then `.venv/Scripts/python.exe -m
-   dvr_cowork profile stories --minutes N` = the story options (count + minutes each, intro 1:30), `range` (natural policy: N is nominal, "1h" = 50–90 min, "2h" = 100–180 min). `target:`
+   dvr_cowork profile stories --minutes N` = the story options (count + minutes each, intro 1:30), `range` (natural policy: N is nominal, "1h" = 60–90 min, "2h" = 120–180 min). `target:`
    = the user's words as said ("60", "1h"; "exact 60", "55-70", "max 70" only when they say so); the scenes end where
    the story ends (build checks the range; a :00 end gets its last shot 2–9 s longer by itself, not reported), never padded / cut to N; the card says the runtime.
    Full-AI -> `references/full-ai.md` (`$E8` = `.venv/Scripts/python.exe -m dvr_cowork ai`, `$Y` = `... -m dvr_cowork

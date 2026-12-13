@@ -49,7 +49,7 @@ DEFAULTS: dict = {
     # Natural duration policy (dvr_cowork.duration): an asked runtime is nominal; [duration] in config.toml overrides.
     # wpm_* = planning narrator rate until the film's own / earlier films' measured MP3s replace it.
     "duration": {
-        "min": 5 / 6, "max": 1.5,  # natural range = nominal x [min, max]: "1h" = 50-90 min
+        "min": 1.0, "max": 1.5,  # natural range = nominal x [min, max]: "1h" = 60-90 min
         "exact_tolerance_s": 1.0,
         "wpm_en": 150.0, "wpm_es": 150.0,
     },

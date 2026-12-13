@@ -15,7 +15,7 @@ from dvr_cowork import duration as D
 from dvr_cowork.config import ROOT
 
 BUILD = ROOT / ".claude" / "skills" / "create-doc-mov" / "scripts" / "build_four_files.py"
-CFG = {"duration": {"min": 5 / 6, "max": 1.5,
+CFG = {"duration": {"min": 1.0, "max": 1.5,
                     "exact_tolerance_s": 1.0, "wpm_en": 150.0, "wpm_es": 140.0}}
 
 
@@ -29,9 +29,9 @@ class Policy(unittest.TestCase):
         for m in (5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 37.5):
             r = rng(f"{m:g}m")
             self.assertEqual(r["mode"], "natural")
-            self.assertEqual(r["range"], [round(m * 60 * 5 / 6, 1), round(m * 60 * 1.5, 1)], m)
-        self.assertEqual(rng("10m")["range"], [500.0, 900.0])  # 8m20s-15m
-        self.assertEqual(rng("120m")["range"], [6000.0, 10800.0])  # 100m-180m
+            self.assertEqual(r["range"], [round(m * 60, 1), round(m * 60 * 1.5, 1)], m)
+        self.assertEqual(rng("10m")["range"], [600.0, 900.0])  # 10m-15m
+        self.assertEqual(rng("120m")["range"], [7200.0, 10800.0])  # 120m-180m
 
     def test_words_are_nominal(self):
         for t in ("1h", "60m", "60", "about one hour", "khoảng 1 tiếng", "60 phút", "60p", "1 giờ"):
@@ -50,17 +50,17 @@ class Policy(unittest.TestCase):
             r = rng(t)
             self.assertEqual((r["mode"], r["range"]), ("range", [3300, 4200]), t)
         r = rng("about 1 hour, max 70m")  # the user's bound beats the policy's 90 min
-        self.assertEqual(r["range"], [3000.0, 4200])
+        self.assertEqual(r["range"], [3600.0, 4200])
         r = rng("at least 50 phút")
         self.assertEqual((r["nominal_s"], r["range"][0]), (3000, 3000))
         r = rng("ít nhất 65 phút, khoảng 1 tiếng")
         self.assertEqual(r["range"][0], 3900)
         self.assertEqual(rng("8m", floor_s=480)["range"][0], 480)  # pipeline floor
-        self.assertEqual(rng("8m")["range"][0], 400)
+        self.assertEqual(rng("8m")["range"][0], 480)
 
     def test_validate_in_and_out_and_round_minute(self):
         r = rng("60m")
-        self.assertEqual(D.validate(r, 53 * 60 + 17, CFG)["status"], "ok")
+        self.assertEqual(D.validate(r, 63 * 60 + 17, CFG)["status"], "ok")
         self.assertEqual(D.validate(r, 64 * 60 + 42, CFG)["status"], "ok")
         v = D.validate(r, 45 * 60, CFG)
         self.assertEqual((v["status"], v["ok"]), ("short", False))
@@ -188,12 +188,12 @@ class CreateDocMovBuild(unittest.TestCase):
         return r, json.loads(man.read_text("utf-8")), v
 
     def test_story_end_is_not_forced_to_the_request(self):
-        r, m, v = self.run_build(1787, "30")  # 29:47 for "30 minutes": the old build demanded 30:00 exactly
+        r, m, v = self.run_build(1847, "30")  # 30:47 for "30 minutes": the old build demanded 30:00 exactly
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertIn("Runtime: 00:29:47", r.stdout)
+        self.assertIn("Runtime: 00:30:47", r.stdout)
         self.assertEqual((m["planned_s"], m["mode"], m["video_type"], m["validation"]["status"]),
-                         (1787.0, "natural", "footage", "ok"))
-        self.assertIn("(00:00–29:47)", next(v.glob("audios/*_Visual_Edit_Plan_EN.md")).read_text("utf-8"))
+                         (1847.0, "natural", "footage", "ok"))
+        self.assertIn("(00:00–30:47)", next(v.glob("audios/*_Visual_Edit_Plan_EN.md")).read_text("utf-8"))
         r, m, _ = self.run_build(1787, "30", durations=12.5)  # measured narrator longer than the estimate
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(m["narrator_s"], 12.5 * 60)
@@ -261,16 +261,16 @@ class DocEditDone(unittest.TestCase):
     def test_render_check_returns_length_and_records(self):
         sys.path.insert(0, str(BUILD.parents[2] / "doc-edit" / "scripts"))
         import ledger
-        probe = json.dumps({"format": {"duration": "3197.3"}, "streams": [{"codec_type": "video"}, {"codec_type": "audio"}]})
+        probe = json.dumps({"format": {"duration": "3797.3"}, "streams": [{"codec_type": "video"}, {"codec_type": "audio"}]})
         with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, probe, "")):
-            self.assertEqual(ledger.render_problem("x.mp4", 3197.0), (None, 3197.3))
+            self.assertEqual(ledger.render_problem("x.mp4", 3797.0), (None, 3797.3))
             bad, have = ledger.render_problem("x.mp4", 3600.0)
             self.assertIn("timeline is 3600.0s", bad)
         with tempfile.TemporaryDirectory() as d, patch.object(D, "WORK", Path(d)):
             D.record("f_en_africa_091299_5", D.parse("1h"))
-            ledger.duration_check("f_en_africa_091299_5", 3197.0, 3197.3)
+            ledger.duration_check("f_en_africa_091299_5", 3797.0, 3797.3)
             m = json.loads(D.path("f_en_africa_091299_5").read_text("utf-8"))
-            self.assertEqual((m["timeline_s"], m["rendered_s"], m["validation"]["status"]), (3197.0, 3197.3, "ok"))
+            self.assertEqual((m["timeline_s"], m["rendered_s"], m["validation"]["status"]), (3797.0, 3797.3, "ok"))
 
 
 if __name__ == "__main__":

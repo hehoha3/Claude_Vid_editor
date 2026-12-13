@@ -29,7 +29,7 @@ Web search only for one specific factual claim you keep; otherwise narrate obser
   set pieces, escape method, all wording, title; no next scene a reference viewer could predict, no names, signature
   lines or distinctive images. Record `"reference_url"` + one-line `"adaptation_note"`. No transcript -> summarise
   title / description / tags, offer that the user pastes it; never invent its plot.
-- **Runtime** = nominal (>= 25; `$E8 init --duration "<the user's words>"` records it: "1h" = 50–90 min accepted,
+- **Runtime** = nominal (>= 25; `$E8 init --duration "<the user's words>"` records it: "1h" = 60–90 min accepted,
   `exact` / a range / `max` only when said): `range` of `python -m dvr_cowork profile stories --minutes N`,
   then its stories (2+ stories, 5–12 min
   each, Story 1 longest; hook 90 s). Turns (new obstacle, changed tactic, shrinking

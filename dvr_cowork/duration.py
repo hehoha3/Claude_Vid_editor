@@ -77,7 +77,7 @@ def parse(text) -> dict:
 
 
 def ranges(intent, cfg=None, floor_s=None) -> dict:
-    """{range: [lo, hi]} in seconds ("1h" = 50-90 min). floor_s: the pipeline's shortest film (8 min), applied
+    """{range: [lo, hi]} in seconds ("1h" = 60-90 min). floor_s: the pipeline's shortest film (8 min), applied
     to the policy's own lower bound only (a user's explicit minimum stays theirs)."""
     c, n = (cfg or load_config())["duration"], intent["nominal_s"]
     if intent["mode"] == "exact":

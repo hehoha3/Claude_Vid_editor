@@ -8,7 +8,7 @@ scripts/narration or generate footage; AI video prompts only via `/doc-edit`. `/
 `thumb\done.*` = the user's pick.
 
 **One engine** `.venv/Scripts/python.exe -m dvr_cowork`, three video types, any runtime >= 25 min (the user picks; it is
-nominal: the story + measured narrator decide, "1h" = 50-90 min (nominal x 5/6-1.5, "2h" = 100-180), never padded / cut to a number;
+nominal: the story + measured narrator decide, "1h" = 60-90 min (nominal x 1-1.5, "2h" = 120-180), never padded / cut to a number;
 exact / a range / max only in the user's words; `dvr_cowork duration parse|show`, manifest per video):
 - **footage** (`f_`): real footage only; doc-edit flow without prompts (THIẾU -> fill-THIEU / fallback-species).
 - **footage+AI** (`fa_`): footage library + AI clips <= 20 % of the footage time, only in the intro + story 1 (real

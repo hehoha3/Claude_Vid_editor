@@ -435,7 +435,7 @@ def licenses(project, vdir, fname="audio_licenses.md"):
     """Audio files of the video timeline -> license rows of .work/audio_licenses.md, written to
     <video folder>/audio_licenses.md, one line per file (user order 2026-10-21; no pdf copies any more):
     [start - stop], [start - stop] - title + author - license pdf path."""
-    from dvr_cowork.resolve_ops import timeline_fps
+    from dvr_cowork.resolve_ops import file_path, timeline_fps
     rows = license_rows(LICENSES.read_text("utf-8")) if LICENSES.exists() else {}
     cur, used = project.GetCurrentTimeline(), {}  # file -> {timeline name: [(start, stop) s]}
     for t in _tls(project):

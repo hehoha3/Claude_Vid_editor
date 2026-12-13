@@ -302,7 +302,7 @@ ngày không trùng; intro.py chọn cùng lúc với nhạc, code `dvr_cowork/i
 (intro_music.json cũ) giữ shot mở đầu từ 0:00. Full-AI không có: hook 30 s bắt đầu từ 0:00.
 
 Số story theo thời lượng (`dvr_cowork/vtypes.py`, `.\dvr.cmd profile stories --minutes N`): từ 2 story,
-mỗi story 5–12 phút (thường 6–10), Story 1 dài nhất; phim >= 25 phút, thời lượng thật trong khoảng N × 5/6 đến N × 1.5 (`dvr_cowork/duration.py`).
+mỗi story 5–12 phút (thường 6–10), Story 1 dài nhất; phim >= 25 phút, thời lượng thật trong khoảng N × 1 đến N × 1.5 (`dvr_cowork/duration.py`).
 
 ### 5.4 Full-AI >= 25p (`dvr_cowork/fullai`)
 
