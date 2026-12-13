@@ -21,21 +21,26 @@ target: 60
 ## Conform to the real narrator audio (build_four_files.py … --mp3 …)
 === SCENES
 @ 0.1 | 00:00 | 00:15 | The river waits
+form: danger coming (2) — the herd has not seen the eyes; Story 1 opens on the first animal down the bank
+question: who gets across before the shape below moves?
 see: (doc-edit: black + riser -> impact at ~00:01) On the hit, the brown river at sunrise, wide; then under the drum wildebeest massing on the bank, a crocodile's eyes breaking the surface. No strike shown.
 animals: WB herd; CR.
 sound: A3/A4 river bed; A5 hooves; A7 the strong intro track from the impact's hit.
-fn: Who must cross, and what waits.
-clips: 1 epic opener + 3 strong teaser shots.
+fn: Who must cross, and what waits (all Story 1).
+clips: 1 epic opener + 3 Story 1 highlight shots (other frames of their story shots).
 gate: Brown river, no catch in frame.
 audio: A3/A4 river bed; A5 hooves. Fallback: generic river crossing, labelled mosaic.
 tail: 1
 need: ALT — any brown-river crossing build-up; no catch in frame
 music: strong intro track, drums
-- 3.6 | EW | the brown river at sunrise, cut in on the impact | river current | the place, big |
-- 4.0 | W | wildebeest massing on a steep bank, dust rising | hooves, bellows | the crowd that must cross |
-- 3.0 | C | a crocodile's eyes surfacing on brown water, sliding L→R | water lap | what waits |
-- * | MW | the first wildebeest leaps off the bank | splash | the crossing starts |
+- 3.6 | EW | the brown river at sunrise, cut in on the impact | river current | the place, big | src:1
+- 4.0 | W | wildebeest massing on a steep bank, dust rising | hooves, bellows | the crowd that must cross | src:1.1-02
+- 3.0 | C | a crocodile's eyes surfacing on brown water, sliding L→R | water lap | what waits | src:1.4-02
+- * | MW | the first wildebeest leaps off the bank | splash | the crossing starts | src:1.1-03
 > Every year, the river decides who crosses. ||
+(… more 0.x scenes; the last one carries `cta:` and ends on the CTA line, e.g.)
+> Thanks for watching. If you enjoy it, like and subscribe so you never miss a new film, and tell us in the comments if you love wild life. || Cảm ơn các bạn đã đón xem, nếu yêu thích thì các bạn có thể Like và Đăng ký kênh để nhận thông báo khi kênh có video mới nhất, hãy comment nếu bạn là người yêu thích cuộc sống hoang dã.
+(@ 1.1 then opens with `link: the first wildebeest down the bank, now from the water` — new information, not the intro again)
 
 @ 1.4 | 05:00 | 05:28 | The strike
 see: A crocodile slides in and goes under; {{shot:1.4-04}} it surges beneath a young wildebeest; the youngster twists free.

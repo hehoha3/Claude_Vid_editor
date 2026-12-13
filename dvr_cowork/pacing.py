@@ -183,16 +183,22 @@ def video_report(video, project=None, tl=None) -> dict:
     ex = [tuple(e) for e in m.get("pacing_exceptions", [])]
     end = m.get("timeline_s") or m.get("planned_s")
     job = ROOT / ".work" / f"{video_key(v)}_mp3" / "plan.json"
+    de = ROOT / ".work" / "doc_edit" / video_key(v) / "plan.json"  # the intro zone = this film's real intro (45-90 s)
+    P = policy()
     if job.is_file():
         placed = None
         if tl is not None:
             placed, end = read_a2(project, tl)
         iv, problems = vosync_speech(json.loads(job.read_text("utf-8")), placed)
-        r = report(iv, end, exceptions=ex, problems=problems, quality="MEASURED A2" if tl is not None else "MEASURED")
+        if de.is_file():
+            P = {**P, "intro_s": float(json.loads(de.read_text("utf-8")).get("intro") or P["intro_s"])}
+        r = report(iv, end, {"pacing": P}, exceptions=ex, problems=problems,
+                   quality="MEASURED A2" if tl is not None else "MEASURED")
     elif (fa := v / ".production" / "plan.json").is_file():
         p = json.loads(fa.read_text("utf-8"))
+        hook = next((x["end_f"] / p["fps"] for x in p.get("slots", []) if x.get("id") == "HOOK"), None)
         r = report([(x["start_f"] / p["fps"], x["end_f"] / p["fps"]) for x in p["voice"]], p["runtime_f"] / p["fps"],
-                   quality="ESTIMATED clip edges")
+                   {"pacing": {**P, "intro_s": hook or P["intro_s"]}}, quality="ESTIMATED clip edges")
     else:
         r = report([])
     return r

@@ -28,8 +28,8 @@ character / count / terrain / light locks; no `lock-assets.md` since 2026-11-24)
 - **`dur_s`** = the clip's slots + 1 s, up to the half second (user 2026-11-09, both video types: 4 s -> 5, 3.2 s
   -> 4.5, 2.4 -> 3.5): the clip has a 1 s handle. The script computes it.
 - **Quota (user 2026-11-28, footage+AI)**: one clip (<= 8 s, `CLIP_MAX`) is cut into 1-3 slots of its group (time order,
-  each slot its own part: slot j starts 0.5 s + the slots before it), and a video gets **at most 72 prompts**
-  (`MAX_PROMPTS`, hard cap, user 2026-11-30). Order (`bundle()`): intro, story-1 strong shots (`act=` chase / fight /
+  each slot its own part: slot j starts 0.5 s + the slots before it), and a video gets **at most 54 prompts**
+  (`MAX_PROMPTS`, hard cap, user 2026-12-13; THIẾU left over is filled from the library, never asked). Order (`bundle()`): intro, story-1 strong shots (`act=` chase / fight /
   attack / hunt / jump / charge), the rest of story 1, strong shots after it, the earliest. Write intro + story-1
   prompts with the most care. Slots left out stay THIẾU and are filled
   from the library by after-gen-vid / fill-THIEU. Prompt k of a group = clip k of the `clips` line; the label lists

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Logo removal with MiniMax-Remover: logo-free copies in NOLOGO (originals untouched until --overwrite-all),
-relinked on V1 of the video timeline. Commands: see ../SKILL.md."""
+"""Logo removal with MiniMax-Remover (a known badge with a glyph mask, e.g. [AI]: CPU telea()): logo-free copies in NOLOGO (originals untouched until --overwrite-all),
+relinked on V1 of the video timeline. A file path replaces the file in place once the copy is checked (no RESIDUE);
+--location DIR files it into DIR with organize.py instead. Commands: see ../SKILL.md."""
 import json
 import os
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -12,7 +14,8 @@ import numpy as np
 
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / ".claude" / "skills" / "tag-source" / "scripts")]
+import organize  # noqa: E402  filing (--location), read-only rule, index follow
 from dvr_cowork.resolve_conn import connect  # noqa: E402
 from dvr_cowork.config import load_config  # noqa: E402
 from dvr_cowork.resolve_ops import file_path  # noqa: E402
@@ -21,7 +24,8 @@ TIMELINE = "the video timeline channN_vidK"  # DVR_TIMELINE, else the open one
 WORK = ROOT / ".work" / "hide_logo"
 CACHE, LIST = WORK / "scan.json", WORK / "check_list.txt"
 MANIFEST = WORK / "nologo.json"           # copy -> original (read by plan.py / ledger.py)
-OVERWRITTEN = WORK / "overwritten.json"   # replaced copies to relink back after a Resolve quit
+OVERWRITTEN = WORK / "overwritten.json"   # old path -> new path for --relink (Resolve closed / quit at the change)
+LOGO_DONE = WORK / "done.json"            # content hash -> final path: logo removed (grade state = process-ai-video marker)
 EXTS = {".mp4", ".mov", ".mkv", ".mxf", ".avi", ".m4v"}
 NOLOGO = Path(os.environ.get("NOLOGO_DIR") or Path(load_config()["paths"]["ai_video"]) / "_nologo")
 MINIMAX_PY = Path(r"D:\tools\minimax_remover\venv\Scripts\python.exe")
@@ -34,6 +38,10 @@ SHIFT, PAD = 8, 6              # template search radius, template margin (px at 
 EDGE_PAD = 3                   # extra px around the logo box, at source resolution
 FPS_END = 8                    # decode rate for the late / early logo search
 KNOWN_HI, BAND_W, BAND_H, ANCHOR = 0.47, 160, 80, (20, 16)   # NCC, corner band (px), max gap to the frame edge (x, y)
+H2, W2 = H // 2, W // 2
+QUADS = {"tl": (0, 0), "tr": (0, W2), "bl": (H2, 0), "br": (H2, W2)}   # quadrants: logo through the whole clip
+BH, BW = H // 5, W * 3 // 10   # logo on part of the clip: channel logos hug the frame edge, a corner band, not a quadrant
+BANDS = {"tl": (0, 0), "tr": (0, W - BW), "bl": (H - BH, 0), "br": (H - BH, W - BW)}
 DONE = {}                      # originals done in this run (normcase path -> stem): --at skips a file a second time
 
 
@@ -42,10 +50,79 @@ def manifest():
 
 
 def record(src, dst):
+    """Copy dst of original src; src None = the copy was committed (moved to its final path): entry dropped."""
     m = manifest()
-    m[str(dst)] = str(src)
+    if src:
+        m[str(dst)] = str(src)
+    else:
+        m.pop(str(dst), None)
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
     MANIFEST.write_text(json.dumps(m, indent=1, ensure_ascii=False), "utf-8")
+
+
+def remember(pairs):
+    """{old path: new path} Resolve has not followed yet: --relink applies them."""
+    back = json.loads(OVERWRITTEN.read_text("utf-8")) if OVERWRITTEN.exists() else {}
+    OVERWRITTEN.parent.mkdir(parents=True, exist_ok=True)
+    OVERWRITTEN.write_text(json.dumps({**back, **pairs}, indent=1, ensure_ascii=False), "utf-8")
+
+
+def stamp(p):
+    s = os.stat(p)
+    return [s.st_size, s.st_mtime_ns]
+
+
+def stale(cache, paths, strict=False):
+    """Paths changed since the scan (size / mtime); strict (--location): also not in the scan or scanned before
+    stamps were kept."""
+    out = []
+    for p in paths:
+        st = (cache["files"].get(os.path.normcase(p)) or {}).get("stamp")
+        if (st is not None or strict) and st != stamp(p):
+            out.append(p)
+    return out
+
+
+def logo_done():
+    return json.loads(LOGO_DONE.read_text("utf-8")) if LOGO_DONE.exists() else {}
+
+
+def commit(src, dst, location=None, project=None):
+    """Checked logo-free dst -> its final path: src itself (in place) or organize.py's place under location (held in
+    location\\_check 'needs tagging': the old tags describe the logo). Resolve items on src / dst follow (now, else
+    --relink); logo state by content hash. -> (final | None, status); None = source untouched, copy stays in NOLOGO."""
+    src, dst = Path(src), Path(dst)
+    if location:
+        ((_, final, st, why),) = organize.file_into(location, [(src, "logo removed, re-tag", dst)])
+        st = f"{st} ({why})" if why else st
+    elif organize.read_only(src):
+        return None, "kept copy (Z: read-only)"
+    else:
+        try:
+            organize.put(dst, src, src)
+            final, st = src, "done"
+        except OSError as e:   # e.g. open in Resolve: the caller relinks the copy instead
+            return None, f"kept copy (source in use: {e})"
+    if final is None:
+        return None, st
+    record(None, dst)
+    pairs = {str(p): str(final) for p in (src, dst) if p != final}
+    if project:
+        _relink(project, [((k,), v) for k, v in pairs.items()])
+    elif pairs:
+        remember(pairs)
+    LOGO_DONE.write_text(json.dumps({**logo_done(), organize.fast_hash(final): str(final)}, indent=1,
+                                    ensure_ascii=False), "utf-8")
+    return final, st
+
+
+def residue(per, dst, boxes):
+    """Logo edges / known template still in the copy dst? per = the source's persistent edges, boxes at 640x360."""
+    ib = [[int(v) for v in b] for b in boxes]
+    dmed, dper = sample(dst)
+    before, after = edges_in(per, ib), (edges_in(dper, ib) if dper is not None else 0)
+    return f"RESIDUE edges {before}->{after}" if (dmed is not None and known_logo(dmed)) \
+        or after > max(15, 0.3 * before) else None
 
 
 def original_of(path):
@@ -220,7 +297,8 @@ def scan(folder, files=None, report=None):
     for (f, _, _), g in zip(ok, grads):
         s, x, y = best_match(g, tpl, x0, y0)
         bx = logo_box(g, x, y, x1 - x0, y1 - y0)
-        files_out[os.path.normcase(f)] = {"score": round(s, 3), "box": [v / (W if i % 2 == 0 else H) for i, v in enumerate(bx)]}
+        files_out[os.path.normcase(f)] = {"score": round(s, 3), "box": [v / (W if i % 2 == 0 else H) for i, v in enumerate(bx)],
+                                          "stamp": stamp(f)}   # --execute / --list refuse a file changed since
     default = [(x0 + PAD) / W, (y0 + PAD) / H, (x1 - PAD) / W, (y1 - PAD) / H]
     side = ("top" if y0 < H / 2 else "bottom") + "-" + ("left" if x0 < W / 2 else "right")
     if report:
@@ -260,11 +338,28 @@ def list_paths(text):
     return [p for p in (ln.split("  #")[0].strip() for ln in text.splitlines() if not ln.lstrip().startswith("#")) if p]
 
 
-def run_list(path):
-    """Delogo every active path of the reviewed list with its scan box -> NOLOGO copy, no relink."""
+def to_location(src, dst, box, location, project=None):
+    """--execute / --list with --location: residue check in the scan box, then commit -> (final | None, status)."""
+    src = Path(src).resolve()   # real letter case (scan keys are normcased) for the file name
+    _, per = sample(str(src))
+    left = residue(per, dst, [[v * (W if i % 2 == 0 else H) for i, v in enumerate(box)]]) if per is not None \
+        else "RESIDUE not checked (cannot decode)"
+    return (None, left) if left else commit(src, dst, location, project)
+
+
+def check_scan(cache, paths, location):
+    if bad := stale(cache, paths, bool(location)):
+        sys.exit(f"{len(bad)} file(s) changed since the scan or not in it ({', '.join(Path(p).name for p in bad[:10])}): "
+                 "scan the folder again, review, then rerun")
+
+
+def run_list(path, location=None):
+    """Delogo every active path of the reviewed list with its scan box -> NOLOGO copy, no relink; --location: each
+    copy without RESIDUE is filed into DIR (organize.py) instead."""
     cache = json.loads(CACHE.read_text()) if CACHE.exists() else {"files": {}, "default_box": None}
     paths = list_paths(Path(path).read_text("utf-8"))
     gone = [p for p in paths if not Path(p).is_file()]
+    check_scan(cache, [p for p in paths if p not in gone], location)
     done, failed = 0, []
     for p in (p for p in paths if Path(p).is_file()):   # one at a time: MiniMax needs the whole GPU
         box = cache["files"].get(os.path.normcase(p), {}).get("box") or cache["default_box"]
@@ -273,8 +368,12 @@ def run_list(path):
             continue
         src = original_of(p)
         dst, err = delogo(src, box)
-        if dst:
-            record(src, dst)
+        final, st = to_location(src, dst, box, location) if dst and location else (None, None)
+        if st:
+            print(f"{src} -> {final or dst} | {st}")
+        if final or dst:
+            if not final:
+                record(src, dst)
             done += 1
         else:
             failed.append(f"{Path(p).name}: {err}")
@@ -329,8 +428,48 @@ def nologo_path(src):
     return dst
 
 
-def delogo(src, box, start=0.0, end=None):
-    """MiniMax-Remover fill of one or more boxes (fractions of the frame) in [start, end) -> (copy, None) | (None, err)."""
+def telea(src, dst, mask, ox, oy, ctx=8):
+    """CPU fill of a small static logo (no GPU, ~1 s per clip; learned from the seedance watermark remover): OpenCV
+    TELEA of `mask` (source px, top-left ox, oy) in every frame, only that patch replaced. Patch frames are paired by
+    index (setpts=N), so VFR clips stay in sync (re-timed to their average rate). -> err | None."""
+    import cv2
+    fps = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate",
+                          "-of", "csv=p=0", src], capture_output=True, text=True).stdout.strip()
+    x0, y0 = max(0, ox - ctx), max(0, oy - ctx)
+    m = np.zeros((oy - y0 + mask.shape[0] + ctx, ox - x0 + mask.shape[1] + ctx), np.uint8)
+    m[oy - y0:oy - y0 + mask.shape[0], ox - x0:ox - x0 + mask.shape[1]] = mask
+    ch, cw = m.shape
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-vf", f"crop={cw}:{ch}:{x0}:{y0}", "-fps_mode", "passthrough",
+                          "-pix_fmt", "bgr24", "-f", "rawvideo", "-"], capture_output=True).stdout
+    out = b"".join(cv2.inpaint(f, m, 3, cv2.INPAINT_TELEA).tobytes()
+                   for f in np.frombuffer(raw, np.uint8).reshape(-1, ch, cw, 3))
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{cw}x{ch}",
+                        "-r", fps, "-i", "-", "-filter_complex", f"[0:v]setpts=N/({fps})/TB[m];[m][1:v]overlay={x0}:{y0}:shortest=1[v]",
+                        "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "fast", "-crf", "14", "-pix_fmt",
+                        "yuv420p", "-fps_mode", "passthrough", "-c:a", "copy", "-map_metadata", "0", "-movflags",
+                        "+faststart", str(dst)], input=out, capture_output=True)
+    return r.stderr.decode(errors="replace")[-200:] if r.returncode else None
+
+
+def delogo(src, box, start=0.0, end=None, known=None):
+    """Fill of one or more boxes (fractions of the frame) in [start, end) -> (copy, None) | (None, err). A known logo
+    with a glyph mask `logos/<name>.png` (the [AI] badge) through the whole clip: CPU telea() at its matched box;
+    every other logo: MiniMax-Remover."""
+    if start == 0 and end is None and known is None and any(LOGOS.glob("*.png")):   # False = the user's --box
+        med, _ = sample(src)
+        known = known_logo(med) if med is not None else None
+    mk = LOGOS / f"{known[2].split()[0]}.png" if known else None
+    if mk and mk.exists() and start == 0 and end is None:
+        import cv2
+        w, h, _ = probe(src)
+        b = [round(v * (w / W if i % 2 == 0 else h / H)) for i, v in enumerate(known[1])]   # box in source px
+        k = max(1, round(2 * w / 1280))   # mask grow: 2 px at 720p
+        mask = cv2.dilate(cv2.resize(cv2.imread(str(mk), 0), (b[2] - b[0], b[3] - b[1]), interpolation=cv2.INTER_NEAREST),
+                          np.ones((3, 3), np.uint8), iterations=k)
+        dst = nologo_path(src)
+        if err := telea(src, str(dst), (mask > 0).astype(np.uint8), b[0], b[1]):
+            return None, err
+        return (str(dst), None) if frame_count(src) == frame_count(dst) else (None, "frame count changed")
     if not MINIMAX_PY.exists():
         return None, f"MiniMax-Remover not installed ({MINIMAX_PY})"
     w, h, _ = probe(src)
@@ -347,11 +486,11 @@ def delogo(src, box, start=0.0, end=None):
     return str(dst), None
 
 
-def execute():
+def execute(location=None):
     if not CACHE.exists():
         sys.exit("No scan found. Run the scan on the folder first.")
     cache = json.loads(CACHE.read_text())
-    _, tl = edit_timeline()
+    project, tl = edit_timeline()
     base = tl.GetStartFrame()
     items = tl.GetItemListInTrack("video", 1)
     todo, used = {}, []
@@ -363,10 +502,17 @@ def execute():
         todo.setdefault(os.path.normcase(original_of(clip_path(it))), it.GetMediaPoolItem())
     if not todo:
         sys.exit("No markers on V1 clips.")
+    check_scan(cache, list(todo), location)
     done, failed = 0, []
     for src, mpi in todo.items():   # one at a time: MiniMax needs the whole GPU
-        dst, err = delogo(src, cache["files"].get(src, {}).get("box", cache["default_box"]))
-        if dst and mpi.ReplaceClip(dst):
+        box = cache["files"].get(src, {}).get("box", cache["default_box"])
+        dst, err = delogo(src, box)
+        final, st = to_location(src, dst, box, location, project) if dst and location else (None, None)
+        if st:
+            print(f"{src} -> {final or dst} | {st}")
+        if final:
+            done += 1
+        elif dst and mpi.ReplaceClip(dst):
             done += 1
             record(src, dst)
         else:
@@ -442,11 +588,9 @@ def static_edges(src, bx, t0, t1):
 def part_logo(src, corner, heads):
     """Logo on part of the clip only (head=True: at the start then gone; False: popping in late). Best share wins
     -> (corner, box@640x360, start_s, end_s | None) or None."""
-    bh, bw = H // 5, W * 3 // 10    # channel logos hug the frame edge: search a corner band, not a quadrant
-    bands = {"tl": (0, 0), "tr": (0, W - bw), "bl": (H - bh, 0), "br": (H - bh, W - bw)}
     best = None
     for head in heads:
-        f = late_logo(src, {c: bands[c] for c in ([corner] if corner else bands)}, bh, bw, head)
+        f = late_logo(src, {c: BANDS[c] for c in ([corner] if corner else BANDS)}, BH, BW, head)
         # late_logo also fires on water / animals: keep it only if the box holds persistent edges while the logo
         # is there (span pulled 0.5 s inward past the padded pop-in time)
         if f and static_edges(src, f[2], *((0.0, f[3] - 0.5) if head else (f[3] + 0.5, None))) >= 20 \
@@ -458,16 +602,17 @@ def part_logo(src, corner, heads):
     return (c, bx, 0.0, t) if head else (c, bx, t, None)
 
 
-def one_clip(name, corner=None, endpart=False, head=False, manual=None, known=None):
+def one_clip(name, corner=None, endpart=False, head=False, manual=None, known=None, in_place=False, location=None):
     """One shot name or video path: find its logo (known template, else persistent edges, else a logo on part of
-    the clip), fill it, relink the V1 clip using it (if any). A video path also works without Resolve (copy only)."""
+    the clip), fill it, relink the V1 clip using it (if any). A video path also works without Resolve (copy only).
+    in_place / location: the checked copy (no RESIDUE) replaces the source / is filed into location (commit)."""
     try:
-        _, tl = edit_timeline()
+        project, tl = edit_timeline()
         items = tl.GetItemListInTrack("video", 1)
     except (SystemExit, Exception):  # noqa: BLE001
         if not Path(name).is_file():
             raise
-        items = []
+        project, items = None, []
     if Path(name).is_file():
         src = str(Path(name).resolve())
         it = next((i for i in items if os.path.normcase(original_of(clip_path(i))) == os.path.normcase(src)), None)
@@ -478,8 +623,9 @@ def one_clip(name, corner=None, endpart=False, head=False, manual=None, known=No
         src = file_path(it.GetMediaPoolItem())
     mpi = it.GetMediaPoolItem() if it else None
     src = original_of(src)
-    h2, w2 = H // 2, W // 2
-    quads = {"tl": (0, 0), "tr": (0, w2), "bl": (h2, 0), "br": (h2, w2)}
+    if (in_place or location) and organize.fast_hash(Path(src)) in logo_done():   # logo removed before, maybe moved
+        final, st = commit(src, src, location, project) if location else (src, "skipped")
+        return print(f"{src} -> {final or src} | skipped (logo removed before)" + (f", {st}" if location else ""))
     start, end = 0.0, None
     med, per = sample(src)
     if not (manual or endpart or head):
@@ -498,9 +644,9 @@ def one_clip(name, corner=None, endpart=False, head=False, manual=None, known=No
         if per is None:
             sys.exit("could not decode " + src)
         want = corner
-        corner = corner or max(quads, key=lambda c: per[quads[c][0]:quads[c][0] + h2, quads[c][1]:quads[c][1] + w2].sum())
-        oy, ox = quads[corner]
-        ys, xs = np.nonzero(per[oy:oy + h2, ox:ox + w2])
+        corner = corner or max(QUADS, key=lambda c: per[QUADS[c][0]:QUADS[c][0] + H2, QUADS[c][1]:QUADS[c][1] + W2].sum())
+        oy, ox = QUADS[corner]
+        ys, xs = np.nonzero(per[oy:oy + H2, ox:ox + W2])
         if len(xs) >= 20:
             k = (abs(xs - np.median(xs)) < 80) & (abs(ys - np.median(ys)) < 40)   # densest cluster, drops stray edges
             bx = (ox + xs[k].min() - 2, oy + ys[k].min() - 2, ox + xs[k].max() + 3, oy + ys[k].max() + 3)
@@ -510,21 +656,26 @@ def one_clip(name, corner=None, endpart=False, head=False, manual=None, known=No
                 sys.exit(f"no logo found in corner {want or 'any'} (whole clip, start or late)")
             corner, bx, start, end = found
     boxes = manual or [bx]
-    dst, err = delogo(src, [[b[0] / W, b[1] / H, b[2] / W, b[3] / H] for b in boxes], start, end)
-    if not dst or (mpi and not mpi.ReplaceClip(dst)):
-        sys.exit(f"failed: {err or 'ReplaceClip failed'}")
-    record(src, dst)
+    dst, err = delogo(src, [[b[0] / W, b[1] / H, b[2] / W, b[3] / H] for b in boxes], start, end, known or False)
+    if not dst:
+        sys.exit(f"failed: {err}")
     DONE[os.path.normcase(src)] = Path(src).stem
-    left = None   # self-check: the logo's edges / template still there?
-    if start == 0 and end is None and per is not None:
-        ib = [[int(v) for v in b] for b in boxes]
-        dmed, dper = sample(dst)
-        before, after = edges_in(per, ib), (edges_in(dper, ib) if dper is not None else 0)
-        if (dmed is not None and known_logo(dmed)) or after > max(15, 0.3 * before):
-            left = f"RESIDUE edges {before}->{after}"
+    # self-check: the logo's edges / template still there? (only a logo through the whole clip can be checked)
+    checked = start == 0 and end is None and per is not None
+    left = residue(per, dst, boxes) if checked else None
+    final, st = None, None
+    if in_place or location:
+        final, st = commit(src, dst, location, project) if checked and not left else \
+            (None, left or "residue not checked (logo on part of the clip)")
+    if not final:
+        if mpi and not mpi.ReplaceClip(dst):
+            sys.exit("failed: ReplaceClip failed")
+        record(src, dst)
     when = f" 0-{end:.1f}s" if end is not None else f" from {start:.1f}s" if start else ""
-    print(f"{Path(src).stem}: {corner} {[int(v) for v in bx]}{when} -> _nologo, "
-          + ("relinked" if mpi else "file only") + (f" | {left}" if left else ""))
+    copy = "_nologo, " + ("relinked" if mpi else "file only")
+    print(f"{Path(src).stem}: {corner} {[int(v) for v in bx]}{when} -> "
+          + (f"{src} -> {final or dst} | {st}" + ("" if final else f"; source kept, copy in {copy}") if st
+             else copy + (f" | {left}" if left else "")))
 
 
 def at_clip(tc, corner=None):
@@ -534,8 +685,6 @@ def at_clip(tc, corner=None):
     fps, t0 = float(tl.GetSetting("timelineFrameRate")), int(tl.GetStartFrame())
     sec = sum(float(v) * 60 ** i for i, v in enumerate(reversed(tc.split(":"))))
     fr, pad = t0 + round(sec * fps), round(fps)
-    h2, w2 = H // 2, W // 2
-    quads = {"tl": (0, 0), "tr": (0, w2), "bl": (h2, 0), "br": (h2, w2)}
     best, srcs = None, []
     for it in tl.GetItemListInTrack("video", 1):
         if not (it.GetStart() <= fr + pad and it.GetEnd() > fr - pad) or not it.GetMediaPoolItem():
@@ -544,7 +693,7 @@ def at_clip(tc, corner=None):
         med, per = sample(src)
         if per is None:
             continue
-        score = max(int(np.count_nonzero(per[y:y + h2, x:x + w2])) for c, (y, x) in quads.items() if c in (corner or quads))
+        score = max(int(np.count_nonzero(per[y:y + H2, x:x + W2])) for c, (y, x) in QUADS.items() if c in (corner or QUADS))
         known = known_logo(med)
         # a known logo wins; else a clip starting at / after the time wins, a neighbour ending there only if alone
         rank = (known[0] if known else 0, score >= 20 and it.GetStart() >= fr - pad, score)
@@ -555,12 +704,10 @@ def at_clip(tc, corner=None):
         return print(f"{DONE[os.path.normcase(best[1])]}: same file, done above")
     if best and (best[3] or best[0] >= 20):
         return one_clip(best[1], corner, known=best[3])
-    bh, bw = H // 5, W * 3 // 10
-    bands = {"tl": (0, 0), "tr": (0, W - bw), "bl": (H - bh, 0), "br": (H - bh, W - bw)}
     part = None
     for src in srcs:
         for head in (True, False):
-            f = late_logo(src, {c: bands[c] for c in ([corner] if corner else bands)}, bh, bw, head)
+            f = late_logo(src, {c: BANDS[c] for c in ([corner] if corner else BANDS)}, BH, BW, head)
             if f and (part is None or f[0] > part[0]):
                 part = (f[0], src, head)
     if not part:
@@ -584,31 +731,6 @@ def _relink(project, pairs):
     return n
 
 
-def _move_id(ss, orig, old_id):
-    """Tags (library index), YOLO cache and clip ledger follow the file to its new content hash."""
-    new_id, moved = ss.fast_hash(orig), []
-    for key, (root, kind, _) in ss.ROOTS.items():
-        p = ss.index_of(root)
-        if root.drive.upper() == orig.drive.upper() and p.exists():
-            idx = json.loads(p.read_text("utf-8"))
-            if old_id in idx["clips"]:
-                idx["clips"][new_id] = idx["clips"].pop(old_id)
-                ss.save(root, kind, idx)
-                moved.append(key + " index")
-    p = ROOT / ".work" / "library" / "yolo.json"
-    if p.exists():
-        cache = json.loads(p.read_text("utf-8"))
-        if old_id in cache:
-            cache[new_id] = cache.pop(old_id)
-            p.write_text(json.dumps(cache, separators=(",", ":")), "utf-8")
-            moved.append("yolo cache")
-    for led in (ROOT / ".work" / "doc_edit" / "ledgers").glob("*.json"):
-        if old_id in led.read_text("utf-8"):
-            led.write_text(led.read_text("utf-8").replace(old_id, new_id), "utf-8")
-            moved.append(f"ledger {led.stem}")
-    return f"id {old_id} -> {new_id} ({', '.join(moved) or 'not indexed'})"
-
-
 def pending():
     """Logo-free copies waiting for the overwrite question when the video is finished."""
     m = manifest()
@@ -629,7 +751,6 @@ def relink_pending():
 
 
 def _replace_all(jobs):
-    import time
     done, locked = [], []
     for c, o, old_id in jobs:
         for _ in range(10):  # Resolve releases the media handles a moment after the close
@@ -648,9 +769,6 @@ def overwrite_all():
     """Video finished, user said yes: each D: copy replaces its original (Z: stays), Resolve relinked to the original
     paths, tags / YOLO cache / ledger moved to the new content hash. The project is saved + closed around the
     replaces (Resolve holds the files) and reopened; a file still locked -> Resolve is quit, user reopens, --relink."""
-    import time
-    sys.path.insert(0, str(ROOT / ".claude" / "skills" / "scan-source" / "scripts"))
-    import scan_source as ss
     m = manifest()
     jobs, kept, bad = [], [], []
     for clean, orig in m.items():
@@ -661,7 +779,7 @@ def overwrite_all():
         elif not (c.is_file() and o.is_file()) or frame_count(c) != frame_count(o):
             bad.append(f"{o.name}: missing file or frame count differs")
         else:
-            jobs.append((c, o, ss.fast_hash(o)))
+            jobs.append((c, o, organize.fast_hash(o)))
     if not jobs:
         sys.exit(f"nothing to overwrite | kept (Z:) {kept} | problems {bad}")
     resolve = connect()
@@ -681,20 +799,23 @@ def overwrite_all():
             time.sleep(1)
         more, locked = _replace_all(locked)
         done += more
-    for c, o, old_id in done:
-        print(f"  {o.name}: {_move_id(ss, o, old_id)}")
+    for o, msg in organize.follow([(o, old_id, o) for _, o, old_id in done]).items():
+        print(f"  {o.name}: {msg}")
+    for c, o, _ in done:
         m.pop(str(c), None)
     MANIFEST.write_text(json.dumps(m, indent=1, ensure_ascii=False), "utf-8")
+    LOGO_DONE.write_text(json.dumps({**logo_done(), **{organize.fast_hash(o): str(o) for _, o, _ in done}}, indent=1,
+                                    ensure_ascii=False), "utf-8")
     back = {str(c): str(o) for c, o, _ in done}
     end = f" | kept (Z: read-only) {len(kept)} | still locked {[o.name for _, o, _ in locked]} | problems {bad}"
     if quit_:
-        OVERWRITTEN.write_text(json.dumps(back, indent=1, ensure_ascii=False), "utf-8")
+        remember(back)
         print(f"overwritten {len(done)}/{len(jobs)} originals | Resolve was quit to free the files: reopen project "
               f"'{name}', then run --relink" + end)
         return
     project = pm.LoadProject(name)
     if not project:
-        OVERWRITTEN.write_text(json.dumps(back, indent=1, ensure_ascii=False), "utf-8")
+        remember(back)
         sys.exit(f"overwritten {len(done)} originals; reopen project '{name}' by hand, then run --relink")
     tl = next((t for t in (project.GetTimelineByIndex(i) for i in range(1, project.GetTimelineCount() + 1))
                if t.GetName() == cur), None)
@@ -722,14 +843,67 @@ def selftest():
     med[10:20, 10:40] = med[12:18, 43:70] = 230
     assert tail(med, per, (10, 10, 40, 20)) == (10, 10, 70, 20), "tail: text after the squares"
     assert tail(med, per, (10, 10, 70, 20)) == (10, 10, 70, 20), "tail: nothing more"
+    # commit / stale scan on temp files (paths with spaces); state files redirected, Resolve not needed
+    import tempfile
+    global MANIFEST, OVERWRITTEN, LOGO_DONE
+    keep = MANIFEST, OVERWRITTEN, LOGO_DONE, organize.read_only
+    with tempfile.TemporaryDirectory(prefix="hide logo test ") as tmp:
+        t = Path(tmp)
+        MANIFEST, OVERWRITTEN, LOGO_DONE = t / "nologo.json", t / "overwritten.json", t / "done.json"
+        box, lib = t / "in box", t / "out lib"
+        box.mkdir()
+        # telea(): a white badge on a moving VFR clip is gone, frame count kept
+        v, o = t / "badge in.mp4", t / "badge out.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=1", "-vf",
+                        "drawbox=10:10:24:16:white:t=fill,setpts='N/24/TB+0.01*mod(N,3)/TB'", "-fps_mode", "vfr", str(v)],
+                       check=True)
+        assert telea(str(v), o, np.ones((16, 24), np.uint8), 10, 10) is None and frame_count(v) == frame_count(o)
+        g = lambda p: np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-vf", "crop=24:16:10:10",  # noqa: E731
+                                                    "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
+                                                   capture_output=True).stdout, np.uint8)
+        assert g(v).mean() > 230 > g(o).mean() + 40, "telea: badge still there"
+        src, cp = box / "shot 001.mp4", t / "copy.mp4"
+        src.write_bytes(b"logo")
+        cp.write_bytes(b"clean")
+        cache = {"files": {os.path.normcase(str(src)): {"stamp": stamp(src)}}}
+        assert stale(cache, [str(src)]) == [] and stale({"files": {}}, [str(src)]) == []
+        assert stale({"files": {}}, [str(src)], strict=True) == [str(src)], "--location: unscanned file accepted"
+        record(src, cp)
+        assert commit(src, cp) == (src, "done") and src.read_bytes() == b"clean" and not cp.exists(), "in place"
+        assert stale(cache, [str(src)]) == [str(src)], "changed file not stale"
+        assert manifest() == {} and logo_done() == {organize.fast_hash(src): str(src)}
+        assert json.loads(OVERWRITTEN.read_text("utf-8")) == {str(cp): str(src)}, "no --relink pair without Resolve"
+        try:
+            organize.read_only = lambda p: box == Path(p) or box in Path(p).parents   # in box = simulated Z:
+            cp.write_bytes(b"clean 2")
+            assert commit(src, cp) == (None, "kept copy (Z: read-only)") and src.read_bytes() == b"clean" and cp.exists()
+            final, st = commit(src, cp, lib)
+            assert final == lib / "_check" / src.name and st.startswith("needs tagging") and final.read_bytes() == b"clean 2"
+            assert src.read_bytes() == b"clean" and not cp.exists(), "read-only source touched"
+        finally:
+            MANIFEST, OVERWRITTEN, LOGO_DONE, organize.read_only = keep
+        for args, why in (([str(box)], "folder scan only marks"), (["--at", "01:00"], "folder scan only marks"),
+                          ([str(src)], "not a file")):
+            r = subprocess.run([sys.executable, __file__, *args, "--location", str(lib if args[0] != str(src) else src)],
+                               capture_output=True, text=True)
+            assert r.returncode and why in r.stderr, (args, r.stderr)
     print("selftest ok")
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     opt = lambda k: a[a.index(k) + 1] if k in a and len(a) > a.index(k) + 1 else None
+    loc = None
+    if "--location" in a:   # output root of a file path, --execute or --list; never a scan / timeline mode
+        i = a.index("--location")
+        loc, a = (a[i + 1] if len(a) > i + 1 else None), a[:i] + a[i + 2:]
+        if not loc or Path(loc).suffix.lower() in EXTS or organize.read_only(loc):
+            sys.exit("--location DIR: a writable output folder (not a file, not Z:)")
+        if not a or {"--at", "--timeline", "--pending", "--overwrite-all", "--relink", "--selftest"} & set(a) \
+                or Path(a[0]).is_dir():
+            sys.exit("--location works with a file path, --execute or --list; a folder scan only marks clips for review")
     if "--execute" in a:
-        execute()
+        execute(loc)
     elif "--at" in a:   # --at 21:38 tl 05:12 tr 07:40   (corner optional after each time)
         jobs = []
         for v in a[a.index("--at") + 1:]:
@@ -748,7 +922,7 @@ if __name__ == "__main__":
     elif "--selftest" in a:
         selftest()
     elif "--list" in a:
-        run_list(opt("--list") or LIST)
+        run_list(opt("--list") or LIST, loc)
     elif "--pending" in a:
         pending()
     elif "--overwrite-all" in a:
@@ -761,8 +935,9 @@ if __name__ == "__main__":
         boxes = [v for v in a if v.count(",") == 3]   # --box 584,302,607,324 619,346,638,355 (at 640x360)
         rest = [v for v in a if v not in ("--end", "--box") and v not in boxes]
         one_clip(rest[0], rest[1] if len(rest) > 1 else None, "--end" in a,
-                 manual=[[int(x) for x in b.split(",")] for b in boxes] or None)
+                 manual=[[int(x) for x in b.split(",")] for b in boxes] or None,
+                 in_place=Path(rest[0]).is_file(), location=loc)
     else:
-        sys.exit("usage: hide_logo.py <folder> | --execute | --list [file] | --timeline [name] | "
-                 "<shot_NNN|video path> [tl|tr|bl|br] [--end] [--box x0,y0,x1,y1 ...] | --at <mm:ss> [corner] ... | "
-                 "--pending | --overwrite-all | --relink")
+        sys.exit("usage: hide_logo.py <folder> | --execute [--location DIR] | --list [file] [--location DIR] | "
+                 "--timeline [name] | <shot_NNN|video path> [tl|tr|bl|br] [--end] [--box x0,y0,x1,y1 ...] "
+                 "[--location DIR] | --at <mm:ss> [corner] ... | --pending | --overwrite-all | --relink")

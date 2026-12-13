@@ -18,7 +18,8 @@ exact / a range / max only in the user's words; `dvr_cowork duration parse|show`
 - Folder `D:\Chann_N_<Name>\<f|fa|a>_<en|es>_<region>_DDMMYY_N` (lang = narrator; e.g. `fa_en_africa_151126_1`, `a_es_frozen_151126_2`); names without prefix / lang are older
   films. Type = `dvr_cowork profile detect <video>` (prefix, else the descriptor / files); `profile context <video>
   --phase <step>` = that step's numbers + the one reference to read. Stories = `profile stories --minutes N` (2+ stories,
-  5-12 min each, Story 1 longest; intro ~1:30, +-20 % = 72-108 s, `vtypes.INTRO_TOLERANCE`).
+  5-12 min each, Story 1 longest; intro 45-90 s, only Story 1 (>= 90 % of its shots), question then CTA last,
+  `vtypes.INTRO_MIN_S/INTRO_MAX_S`, `intro_mix`).
 - Region: `amazon` (Amazon, Congo jungle), `africa` (savanna, desert), `frozen` (snow, ice, high mountains, polar; old
   name `himalaya`; footage `Z:\AI Document` = real footage despite the name), `ocean` (disabled). Registry: `dvr_cowork/vtypes.py`. Full-AI amazon /
   africa have no prompt locks yet: `prompts` stops -> remind the user.
@@ -47,7 +48,9 @@ DaVinci MCP: general ops. Skills load on demand.
    list the full paths for the user. A footage / footage+AI video uses only its region's video roots (doc-edit SKILL.md).
 5. D: and other media drives: dry-run, Python `Path`, verify after; `rmdir`, never `rm -rf`. Claude never deletes
    files: write the exact command / a dry-run script in `.work/scripts/` for the user. Exceptions, only inside the named
-   command: `hide_logo.py --overwrite-all` after the user's "có"; `youtube login` creates / renames
+   command: `hide_logo.py --overwrite-all` after the user's "có"; `/process-ai-video <src>` / `/hide-logo <file>`
+   without `--location` replace the source in place after a verified output (with it: organize into DIR, the source
+   goes only after the destination is verified; never on Z:); `youtube login` creates / renames
    `D:\Chann_N_<Name>`. `/doc-edit done` = render + `SEO.md` into the video folder = the video is finished.
    `D:\Chann_*\_pushed` is the user's alone: never read, list, search, open, move or write inside it.
 6. Tokens: never open audio, transcripts, plan.json, `_library.json`, caches; read stdout summaries (report.md only for

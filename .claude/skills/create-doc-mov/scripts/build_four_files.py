@@ -29,7 +29,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from dvr_cowork import duration, pacing  # noqa: E402  natural duration + narration pacing (input/plan.md, plan_2.md)
 from dvr_cowork.videokey import channel_of  # noqa: E402
-from dvr_cowork.vtypes import MIN_MINUTES, parse as parse_name, stories  # noqa: E402  story count by runtime
+from dvr_cowork.vtypes import (MIN_MINUTES, INTRO_MIN_S, INTRO_MAX_S, intro_mix, intro_ok,  # noqa: E402
+                               parse as parse_name, stories)
 
 END = 3600.0  # the film's planned end = where its last scene ends (the story decides; META target: is nominal)
 LANGS = {"en": "English", "es": "Spanish"}  # narrator language (META lang:, user 2026-11-17)
@@ -176,6 +177,68 @@ def rests(scenes, lines):
                 sc["rests"].append((a2, b2, shots))
 
 
+CTA_VI = ("like", "đăng ký", "comment")  # the closing CTA's ideas (user 2026-12-13), checked on its VI text
+
+
+def src_story(s):
+    """Intro shot flag 'src:1' (story) / 'src:1.2-03' (that story shot, other frames) -> (story no, shot id | None)."""
+    f = next((x[4:] for x in s["flags"] if x.startswith("src:")), "")
+    m = re.fullmatch(r"(\d+)(?:\.\d+-\d+)?", f)
+    return (int(m[1]), f if "." in f else None) if m else (None, None)
+
+
+def intro_check(scenes, shot_at=None):
+    """Intro contract (user 2026-12-13) -> (errors, review notes, mix line). 0.x scenes = the intro: 45-90 s; scene
+    keys `form:` (on 0.1: the opening form + why), `question:` (the scene that poses it), `cta:` (the last intro scene,
+    its last line = the Like / subscribe / comment CTA); every picture shot (not black) has `src:` with >= 90 % from
+    Story 1 (vtypes.intro_mix); story 1's first scene has `link:` (what from the intro it continues). Story 1 timing
+    (action in its first 30 s, first event before 03:00) is a note: not every story has an attack."""
+    intro = [sc for sc in scenes if sc["id"].startswith("0.")]
+    if not intro:
+        return [], [], ""
+    err, note, end = [], [], intro[-1]["end"]
+    if not intro_ok(end):
+        err.append(f"intro ends {stamp(end)} = {end:.1f} s, outside {INTRO_MIN_S}-{INTRO_MAX_S} s (frame 0 to the black "
+                   "into story 1): cut or add real Story 1 beats, never scenery padding")
+    if not intro[0].get("form"):
+        err.append(f"{intro[0]['id']}: no `form:` (the opening form chosen for this film + why)")
+    q = [k for k, sc in enumerate(intro) if sc.get("question")]
+    c = intro[-1]
+    if not q:
+        err.append("intro: no scene with `question:` (the question Story 1 sets up)")
+    if not c.get("cta") or not c["lines"] or not all(w in c["lines"][-1]["vi"].lower() for w in CTA_VI):
+        err.append(f"{c['id']}: the last intro scene needs `cta:` and its last line = the CTA "
+                   f"(VI with {' / '.join(CTA_VI)})")
+    shot_at = shot_at or {s["id"]: s for sc in scenes for s in sc["shots"]}
+    pics = [s for sc in intro for s in sc["shots"] if "black" not in s["flags"]]
+    ids = []
+    for s in pics:
+        k, ref = src_story(s)
+        if k is None or k == 0 or (ref and (ref not in shot_at or ref.startswith("0."))):
+            err.append(f"{s['id']}: needs `src:<story>` or `src:<story shot id>` (Story 1+, an existing body shot)")
+            continue
+        ids.append(k)
+        if k != 1:
+            note.append(f"duyệt {s['id']} <- story {k}{' ' + ref if ref else ''}: only a motif match (same species / "
+                        "behaviour / place), never narrated, never cut as the same animal or event")
+    mix = intro_mix(ids) if ids else None
+    if mix and not mix["ok"]:
+        err.append(f"intro sources {mix['line']}: take Story 1 shots, or THIẾU for footage+AI / fewer shots")
+    s1 = [sc for sc in scenes if sc["id"].startswith("1.")]
+    if s1 and not s1[0].get("link"):
+        err.append(f"{s1[0]['id']}: no `link:` (the detail / action / sound / question from the intro it continues, "
+                   "with new information, not the intro again)")
+    if s1:
+        t1 = s1[0]["start"]
+        act = [sc["start"] for sc in s1 if sc.get("beat") == "action"] + \
+              [s["t"] for sc in s1 for s in sc["shots"] if "!" in s["flags"]]
+        if not any(t <= t1 + 30 for t in act):
+            note.append(f"story 1: no `beat: action` scene / ! shot in its first 30 s ({stamp(t1)}-{stamp(t1 + 30)})")
+        if not any(t < 180 for t in act):
+            note.append("story 1: first event (approach / clash / reversal / survival decision) not before 03:00")
+    return err, note, mix["line"] if mix else ""
+
+
 def build(src_path, out, check=False):
     global END
     meta, sec, scenes = parse(Path(src_path).read_text(encoding="utf-8"))
@@ -255,6 +318,10 @@ def build(src_path, out, check=False):
         if len(ks) not in opts:
             warn.append(f"{len(ks)} stories in {nominal:g} min; options {opts} (profile stories), "
                         "or a `stories_reason:` header line")
+    # intro contract for new typed films while planning; films already voiced / before 2026-12-13 get it as warnings
+    ierr, inote, imix = intro_check(scenes)
+    (err if named and named["type"] and not meas else warn).extend(ierr)
+    warn.extend(inote)
     for a, b in zip(lines, lines[1:]):
         if a["t"] + a["d"] > b["t"] + 0.05:
             err.append(f"voice block {a['n']} overlaps block {b['n']} by {a['t'] + a['d'] - b['t']:.1f} s")
@@ -292,6 +359,8 @@ def build(src_path, out, check=False):
           f"{sum(1 for l in lines if l['pin'])} blocks pinned to picture; no overlaps; last block ends {stamp(last_end)}.",
           f"- Rests without narrator ≥ {REST_LIST:.0f} s: {len(allrests)}, total {sum(b - a for a, b, _ in allrests) / 60:.1f} min; "
           f"each listed with its shots, sound and viewer hook (rests ≥ {REST_HOOK:.0f} s are checked for a hook).",
+          f"- Intro sources (picture shots, black not counted): {imix or 'no src: flags'}; a label count, "
+          "same individual / same event is checked by eye (duyệt lines below).",
           f"- Pacing (rules v{pace}): " + pacing.text(pr).replace("\n", "\n  ")]
     qa += [f"- WARN: {w}" for w in warn] or ["- Warnings: none."]
     report = "\n".join(qa)
@@ -377,7 +446,7 @@ def build(src_path, out, check=False):
         vp += [f"## Intro cut map, every second ({stamp(intro[0]['start'])}–{stamp(intro[-1]['end'])})", "",
                "Shot = what is on screen during that second (a cut inside the second is shown as `→`). "
                "Music bars are a 120 BPM planning grid; `/doc-edit intro` fits the real track and moves cuts onto its beats.", "",
-               "| s | Shot | Picture | Narrator | Music |", "| --- | --- | --- | --- | --- |"]
+               "| s | Shot | Source | Picture | Narrator | Music |", "| --- | --- | --- | --- | --- | --- |"]
         ishots = [s for sc in intro for s in sc["shots"]]
         for t in range(int(intro[0]["start"]), int(intro[-1]["end"])):
             on = [s for s in ishots if s["t"] < t + 1 - 1e-6 and s["t"] + s["dur"] > t + 1e-6]
@@ -390,7 +459,9 @@ def build(src_path, out, check=False):
             else:
                 mus = sc.get("music", "")
             pic = " → ".join(s["act"] for s in on if s["t"] >= t - 1e-6) or "(continues)"
-            vp.append(f"| {t // 60:02d}:{t % 60:02d} | {' → '.join(s['id'] for s in on)} | {pic} | {vtxt} | {mus} |")
+            srcs = " → ".join("black" if "black" in s["flags"] else f"S{k} {ref} {stamp(shot_at[ref]['t'])}"
+                              if ref in shot_at else f"S{k}" if k else "?" for s, (k, ref) in ((s, src_story(s)) for s in on))
+            vp.append(f"| {t // 60:02d}:{t % 60:02d} | {' → '.join(s['id'] for s in on)} | {srcs} | {pic} | {vtxt} | {mus} |")
         vp.append("")
     vp += ["## Footage status", "",
            "MUST = the scene cannot be cut as written without this footage. ALT = a named fallback keeps the voice. "
@@ -479,7 +550,7 @@ def selftest():
         sp = (Path(d) / "out" / "Test_Film_Screenplay_EN.md").read_text(encoding="utf-8")
         assert "strike at 00:18.0" in sp and "**002 · 00:10.0–00:30.0**" in sp
         vp = (Path(d) / "out" / "Test_Film_Visual_Edit_Plan_EN.md").read_text(encoding="utf-8")
-        assert "| 00:00 | 0.1-01 |" in vp and "| MUST | 1.1" in vp
+        assert "| 00:00 | 0.1-01 | ? |" in vp and "| MUST | 1.1" in vp
         bad = SELFTEST.replace("|| @4+0.2", "|| @2+0.1")  # second line pinned 0.1 s after the first: slips 1.7 s
         src.write_text(bad, encoding="utf-8")
         try:
@@ -507,7 +578,38 @@ def selftest():
             raise AssertionError("lang: fr was not refused")
         except SystemExit as e:
             assert "use en or es" in str(e), e
+    intro_selftest()
     print("selftest ok")
+
+
+def intro_selftest():
+    """Intro contract at 45 / ~70 / 90 s passes, 91 s fails; 18 + 2 sources pass, 17 + 3 fail; CTA / link checked."""
+    cta = {"en": "Thanks for watching ...", "vi": "Cảm ơn đã xem, hãy Like và Đăng ký kênh, comment nếu bạn yêu hoang dã."}
+
+    def film(end, other=2, n=20):
+        ids = ["src:1.1-01"] * (n - other) + ["src:2.1-01"] * other
+        intro = [{"id": "0.1", "start": 0.0, "end": end, "form": "danger coming: the flood rises", "question": "will she cross?",
+                  "cta": "yes", "lines": [cta],
+                  "shots": [{"id": f"0.1-{i:02d}", "t": i * end / n, "flags": [f]} for i, f in enumerate(ids)]}]
+        s1 = {"id": "1.1", "start": end, "end": end + 60, "link": "the same rising water", "beat": "action", "lines": [],
+              "shots": [{"id": "1.1-01", "t": end, "flags": []}]}
+        s2 = {"id": "2.1", "start": end + 60, "end": end + 99, "lines": [], "shots": [{"id": "2.1-01", "t": end + 60, "flags": []}]}
+        return intro + [s1, s2]
+
+    for end in (45.0, 70.0, 90.0):
+        e, note, mix = intro_check(film(end))
+        assert not e and mix.startswith("Story 1: 18/20"), (end, e)
+        assert len([x for x in note if x.startswith("duyệt")]) == 2, note  # other-story shots go to review
+    assert any("outside 45-90" in x for x in intro_check(film(91.0))[0])
+    assert any("FAIL" in x for x in intro_check(film(70.0, other=3))[0])
+    f = film(70.0)
+    f[0]["lines"] = [{"en": "x", "vi": "Cảm ơn đã xem."}]
+    f[1]["link"] = ""
+    e = intro_check(f)[0]
+    assert any("CTA" in x for x in e) and any("link:" in x for x in e), e
+    f = film(70.0)
+    f[0]["shots"][0]["flags"] = ["black"]  # black is not counted: 17 + 2 of 19 picture shots, need ceil(17.1) = 18
+    assert intro_check(f)[2] == "Story 1: 17/19, Other: 2/19 (need >= 18) FAIL", intro_check(f)[2]
 
 
 if __name__ == "__main__":

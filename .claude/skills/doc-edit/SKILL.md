@@ -30,9 +30,8 @@ candidate sets) -> one AskUserQuestion: each candidate (path, count, missing / e
 ## Working rules
 - The user calls each step; no "tiếp" chain, no "next step" line. Chains: `/scan-source /tag-source và tiếp` =
   `ingest --fill` -> stop for review; `/doc-edit after-gen-vid` (below).
-- Tokens: run the step's script, read only its summary stdout (`| tail` / `grep`); never dump candidate lists, never
-  explore code to run a step. Media is rendered only by `done`.
-- Replies in Vietnamese, short: result lines, problems, what the user must check.
+- Run the step's script, read only its summary stdout (`| tail` / `grep`); never explore code to run a step. Media is
+  rendered only by `done`.
 - Resolve steps need the day project `vid_DDMMYY` open (`dvr_cowork info` once per session; else stop, ask). One failing
   clip never stops a step (name it).
 - Calling a step's command = the yes for the change its row names (CLAUDE.md rule 2); other destructive flags
@@ -46,18 +45,12 @@ candidate sets) -> one AskUserQuestion: each candidate (path, count, missing / e
   remaining still, say so. Gemini error / no verdicts -> Read 6 stills (old way). Reply: frames checked (Gemini N,
   Claude K), flags confirmed / rejected, fixes.
 
-Tracks of `channN_vidK`: A1 empty (older videos keep theirs), except footage+AI films (any runtime): AI clips' own audio at -12 dB
-(`place.a1_ok`) · A2 narrator · A3/A4 bed (alternating, 4 s crossfades,
-~-32 LUFS) · A5 Ambience 3 (extra bed, story-1 pre-lap, music crossfade tails) · A6 natural · A7 music · A8 natural SFX · A9 designed SFX
-(0:00 riser -> impact). Bins: `7. Open/vidK`
-= that video's intro shots (0:00 -> story 1; one sub-bin per video, user 2026-11-09; plan.py prefers only the clips the
-user put in its own sub-bin, not `open_placed.txt`); every
-music / sound file -> `4. Audio/*`.
+Tracks / bins / timeline: CLAUDE.md rule 1 (`place.a1_ok`; A3/A4 bed alternating, 4 s crossfades, ~-32 LUFS; A5
+story-1 pre-lap + music crossfade tails). `7. Open/vidK`: plan.py prefers only the clips the user put in that sub-bin,
+not `open_placed.txt`.
 
 ## Day project
-Project `vid_DDMMYY` holds every video of that day: top bins `Chann_N` with sub-bins 1-7; one timeline per video
-`channN_vidK` (K = the folder's `_K`) in `Chann_N/6. Timeline`. A missing one is created as a copy of the template
-timeline `channN_vidK` of that channel's bin (empty only when the bin has none). The channel comes from the path
+Project `vid_DDMMYY`: top bins `Chann_N` with sub-bins 1-7. The channel comes from the path
 (`D:\Chann_2_*\...` -> `Chann_2`): vo-sync, place.py, intro.py, ledger, after_gen.py set it themselves; any other Resolve
 command runs with `DVR_TIMELINE=channN_vidK` in front. Same folder name in two channels: work key `<video>__Chann_N`
 (`dvr_cowork/videokey.py`); a bare name needs `DVR_CHANNEL=Chann_N`. File work of several videos in parallel agents;
@@ -107,7 +100,7 @@ The folder name says it (`fa_africa_*`; old `africa_*`, `himalaya_*` = frozen, `
 with truth tokens `sex=` `age=` `out=kill` `xact=` `no=` that plan.py enforces; no true clip = THIẾU). `story.py brief`
 -> beat sheet -> `story.py expand` -> spec.txt (new-video.md B1-B2). Before a spec read
 `references/biome-story-pacing.md` (`# BIOME savanna` / `rainforest`). Opening: black + riser -> impact at ~0:01, the
-epic opener on the hit, teaser to ~1:30.
+epic opener on the hit, then Story 1 only to the intro end (45-90 s; edit-grammar "Opening").
 
 ## Commands
 | command (user's words) | runs | reply |

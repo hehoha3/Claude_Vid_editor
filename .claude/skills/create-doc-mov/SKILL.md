@@ -18,7 +18,7 @@ An existing source (`.production\story.json` = full-AI, `four_files.src.md` = fo
    savanna) / frozen (snow, ice, high mountains, polar; old name himalaya); runtime >= 25 min, the user's choice;
    narrator `en` (English) or `es` (Spanish), only these two. Whatever the user's words leave open (language included:
    never assume en) -> one AskUserQuestion for it, never re-asked per phase. Any type with any region. Then `.venv/Scripts/python.exe -m
-   dvr_cowork profile stories --minutes N` = the story options (count + minutes each, intro 1:30), `range` (natural policy: N is nominal, "1h" = 60–90 min, "2h" = 120–180 min). `target:`
+   dvr_cowork profile stories --minutes N` = the story options (count + minutes each, intro 45–90 s), `range` (natural policy: N is nominal, "1h" = 60–90 min, "2h" = 120–180 min). `target:`
    = the user's words as said ("60", "1h"; "exact 60", "55-70", "max 70" only when they say so); the scenes end where
    the story ends (build checks the range; a :00 end gets its last shot 2–9 s longer by itself, not reported), never padded / cut to N; the card says the runtime.
    Full-AI -> `references/full-ai.md` (`$E8` = `.venv/Scripts/python.exe -m dvr_cowork ai`, `$Y` = `... -m dvr_cowork
@@ -88,8 +88,10 @@ each film's summary (step 7) posted as it finishes, no wait for "ok". For every 
 1. Read [storycraft.md](references/storycraft.md) and production.md. Format (user 2026-11-03; not given -> ask):
    **(1) central question** (each story answers a part) or **(2) multi-story** (linked or not, each its own question +
    ending). Story count and minutes = the option picked from `profile stories` (scene ids `k.x` = story k, `0.x`
-   intro; build warns on another count unless a `stories_reason:` header line says why). Intro ~01:30,
-   ± 20 % (72–108 s; user 2026-11-23: the narration decides). Story 1 the longest, fast action within its first 30 s, first attack by ~03:00; intro + Story 1 mostly strong motion shots; no slow motion in shot text (feeds AI prompts),
+   intro; build warns on another count unless a `stories_reason:` header line says why). Intro 45–90 s, only Story 1:
+   opening form + question + CTA last, ≥ 90 % Story 1 shots (storycraft.md "Intro"; build's intro contract). Story 1
+   the longest, opens on new information linked to the intro, action within its first 30 s, a first event before
+   03:00; intro + Story 1 mostly strong motion shots; no slow motion in shot text (feeds AI prompts),
    animals always moving (storycraft.md "Motion"). footage (f_): every shot must exist in the library (no AI).
 2. Research: `check_refs.py` every DOI (and `--abstract` when a sentence carries a number). Say only what the source
    supports; write each source's limit in SP_HEAD. No thoughts, kinship, kills or "deciding" without evidence.
@@ -117,8 +119,8 @@ each film's summary (step 7) posted as it finishes, no wait for "ok". For every 
 
    ```
    **<video>** · Chann_<n> · <type> · <runtime mm:ss> (asked <target>) · <en|es> — <title>
-   Intro 00:00–<00:30|01:30>: 2–3 lines (what is seen + the hook) · stories n × min
-   Story 1 (mm:ss–mm:ss): 3–5 short beat lines (who, what happens, first attack at mm:ss, outcome)
+   Intro 00:00–<mm:ss> (form <n>): 2–3 lines (what is seen + the question) · Story 1: X/Y shots · stories n × min
+   Story 1 (mm:ss–mm:ss): 3–5 short beat lines (link to the intro, who, first event at mm:ss, outcome)
    Sau đó: Story 2 <name> · Story 3 <name> · … · <lines> dòng (= mp3) · voice <x> % · MUST/PENDING: …
    File: [Screenplay](…) · [transcript](…) · [Timestamp](…) · [Visual_Edit_Plan](…)
    ```
@@ -144,20 +146,14 @@ line/word count, voice share, MUST / PENDING scenes, planned vs conformed.
   tells itself, a reveal). Narration adds what the picture cannot (context, cause, stakes, meaning), never describes
   the motion on screen. Fix every intro / opening REVIEW before the film counts as written (more or longer blocks on
   the beat, re-pin, a shorter scene, or `visual_only`); body REVIEW: real holes only. Never add lines only for a number.
-- Intro 00:00–01:30 (user 2026-11-06): doc-edit opens on black + a string riser into an impact (~0:01; not in the
-  source); on the hit the first shot (an epic wide: place, sun, sky) and the strong intro track (tense, heavy drums);
-  the narrator from 00:03.6 (the source's first line at 00:00.6, vo-sync shifts it); **00:03.6–01:15** action
-  teasers at 136–150 % (last 2 intro shots calm) using other frames than their story shots, no kill; **01:15–01:30**
-  breath; the music ends with the intro. To black on the last intro shot, 0.6 s black slug, Story 1's first shot
-  fades in. doc-edit fits the real track later.
+- Intro 45–90 s (user 2026-12-13; opener as 2026-11-06): doc-edit opens on black + a string riser into an impact
+  (~0:01; not in the source); on the hit the first shot (an epic wide: place, sun, sky) and the strong intro track
+  (tense, heavy drums); the narrator from 00:03.6 (the source's first line at 00:00.6, vo-sync shifts it); then Story 1
+  highlights at 136–150 % (other frames than their story shots, no kill), the question, the CTA, a calm last shot or
+  two — placed by this intro's own length; the music ends with the intro. To black on the last intro shot, 0.6 s
+  black slug, Story 1's first shot fades in. doc-edit fits the real track later.
 - Ending, measured from the film's own end E (where the story ends, not N): last line ends by E − 0:28 (`vend:`),
   ~8 s silent final wide, the last 20 s an end-screen zone of moving shots, fade out. Stories: `profile stories --minutes N`.
 - Plan tracks: A2 narrator, A3/A4 ambience, A5 natural, A6 music, A7/A8 SFX (Resolve timeline: A5→A6, A6→A7,
-  A7/A8→A8/A9; A1 empty, user 2026-11-05).
+  A7/A8→A8/A9; A1 = CLAUDE.md rule 1).
 - Screenplay beats `**NNN · mm:ss.s–mm:ss.s**` + `*Narrator:*` lines are what doc-edit `story.py brief` reads.
-
-## Pitfalls
-
-- Bash heredocs collapse `\\`: Windows paths in Python fix-ups go through the Write tool.
-- No static or repeated shot to fill time; a voice-free stretch needs new action, sound or information.
-- A footage gap is an editorial branch: change voice + VI + plans in the source before recording, never after.

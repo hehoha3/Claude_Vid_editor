@@ -1,6 +1,7 @@
 # Intro music (part of the new-video run, user 2026-10-31: no separate `/doc-edit intro` command)
 
-The intro runs 0:00 -> story 1 (`# INTRO` / `# STORY 1`, 1:30-2:00 by the screenplay); its music ends exactly there
+The intro runs 0:00 -> story 1 (`# INTRO` / `# STORY 1`, 45-90 s by the screenplay, user 2026-12-13; plan.py flags
+another length); its music ends exactly there
 (intro end = music end); it starts on the impact's hit (~0:01, user 2026-11-06), which intro.py picks at the same
 time (`dvr_cowork/impact.py`, written into intro_music.json; plan.py then puts black 0:00 -> hit and the opener on the
 hit). Needs: A2 placed (narrator from 0:03.6) and plan.json. Called from
@@ -26,7 +27,8 @@ hit). Needs: A2 placed (narrator from 0:03.6) and plan.json. Called from
    name the track without STALE; `intro beat:` = cuts on its hits / bars (cuts left off the beat sit on a narration
    onset: name them to listen to); `intro outro:` = the last landscape fades out at the music end, story 1 fades in.
    Intro THIẾU (WEAK picks count as THIẾU): judge them (edit-grammar Opening), fix the beats part / spec, re-run;
-   what stays THIẾU gets its prompt in step D.
+   what stays THIẾU gets its prompt in step D (a Story 1 prompt). `intro sources Story 1: X/Y` must not say FAIL;
+   every `duyệt` shot (another story) = look at it: motif only, never the same animal / event.
 3. Placed with the body by `place.py <video>` (backup; the music's source file on A7 from 0:00 as its pieces back to
    back, short fades at the bar joints, the tail fade on the last, the 1 s from black; story 1's bed pre-lap on A5;
    imported into bin "4. Audio/Music", user 2026-11-05). A user's other track or an intro re-cut later: `intro.py <video> "<file>"`, `plan.py`,
@@ -34,4 +36,5 @@ hit). Needs: A2 placed (narrator from 0:03.6) and plan.json. Called from
    `place.py <video> --intro`.
 
 Reply lines: music (picked: top 5 in one line each; or the user's), its `license:` line (NONE -> say so), fit line,
-intro cuts on the beat, intro THIẾU (timecodes), what to listen to (joints, the music end into story 1).
+intro cuts on the beat, intro length, `Story 1: X/Y` + `duyệt` shots, intro THIẾU (timecodes), what to listen to
+(joints, the music end into story 1).

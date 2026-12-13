@@ -7,6 +7,7 @@ follows the runtime (`stories`). `python -m dvr_cowork profile stories --minutes
 """
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 
@@ -22,9 +23,10 @@ REGION_ALIASES = {"himalaya": "frozen", "congo": "amazon", "jungle": "amazon", "
 AI_MAX = {"footage": 0.0, "footage_ai": 0.20, "full_ai": 1.0}  # share of the footage time (plan.py)
 MIN_MINUTES = 25  # user 2026-12-11: shortest film; no upper limit
 # Story math (user 2026-11-12): stories 5-12 min each, aim 8.5 (6-10 typical); Story 1 the longest (x1.3, <= 15).
-# Intro 1:30; the last line ends ~0:28 before the end.
-INTRO_S, END_S = 90, 28
-INTRO_TOLERANCE = 0.2  # user 2026-11-23: intro ~1:30 = 72-108 s; the narration / story decides
+# Intro 45-90 s from frame 0 to the black before story 1 (user 2026-12-13: the beats, narrator and music decide;
+# INTRO_AIM is only the story-math default); the last line ends ~0:28 before the end.
+INTRO_MIN_S, INTRO_MAX_S, INTRO_AIM, END_S = 45, 90, 70, 28
+INTRO_STORY1 = 0.9  # user 2026-12-13: >= 90 % of the intro's picture shots (black / GFX not counted) come from Story 1
 STORY_MIN, STORY_MAX, STORY_AIM, STORY1_GAIN, STORY1_MAX = 5.0, 12.0, 8.5, 1.3, 15.0
 LANGS = ("en", "es")  # narrator language in the folder name (user 2026-11-17): a_es_frozen_151126_2; older films: none
 NAME = re.compile(r"^(?:(fa|f|a)_(?:(en|es)_)?)?([a-z]+)_(\d{6})(?:_(\d+))?$", re.I)
@@ -83,6 +85,21 @@ def shot_media(video) -> list[Path]:
     return sorted(f for f in d.iterdir() if f.is_file() and f.suffix.lower() in SHOT_EXTS) if d.is_dir() else []
 
 
+def intro_ok(seconds) -> bool:
+    """Intro length (s, frame 0 -> end of the black into story 1) inside INTRO_MIN_S..INTRO_MAX_S."""
+    return INTRO_MIN_S <= float(seconds) <= INTRO_MAX_S
+
+
+def intro_mix(story_ids) -> dict:
+    """Intro picture shots by source story (1 = Story 1; black / GFX left out by the caller): PASS when
+    Story 1 >= ceil(INTRO_STORY1 x N). A label count only: same individual / same event still needs a look."""
+    ids = [int(x) for x in story_ids]
+    n, s1 = len(ids), sum(x == 1 for x in ids)
+    need = math.ceil(INTRO_STORY1 * n - 1e-9)
+    return {"n": n, "story1": s1, "other": n - s1, "need": need, "ok": s1 >= need,
+            "line": f"Story 1: {s1}/{n}, Other: {n - s1}/{n} (need >= {need})" + ("" if s1 >= need else " FAIL")}
+
+
 def split_minutes(body, n) -> list[float]:
     """Story lengths (min, 0.5 steps) for n stories in `body` minutes: Story 1 the longest, the rest even."""
     if n == 1:
@@ -98,16 +115,15 @@ def stories(minutes, n=None) -> dict:
     m = float(minutes)
     if m < MIN_MINUTES:
         raise ValueError(f"runtime {m:g} min under {MIN_MINUTES}")
-    body = m - (INTRO_S + END_S) / 60
+    body = m - (INTRO_AIM + END_S) / 60
     ok = [k for k in range(2, int(body // STORY_MIN) + 1) if STORY_MIN <= body / k <= STORY_MAX]
     ok = ok or [max(1, round(body / STORY_AIM))]
     best = sorted(ok, key=lambda k: (abs(body / k - STORY_AIM), k))
     pick = [n] if n else sorted(best[:3])
-    i = INTRO_S
     from .duration import parse, ranges  # natural policy (input/plan.md): N is nominal, the story decides
     r = ranges(parse(f"{m:g}m"), floor_s=MIN_MINUTES * 60)
-    return {"minutes": m, "range": [round(x / 60, 2) for x in r["range"]], "intro_s": i,
-            "intro_range": (round(i * (1 - INTRO_TOLERANCE)), round(i * (1 + INTRO_TOLERANCE))), "end_s": END_S,
+    return {"minutes": m, "range": [round(x / 60, 2) for x in r["range"]], "intro_s": INTRO_AIM,
+            "intro_range": (INTRO_MIN_S, INTRO_MAX_S), "end_s": END_S,
             "body_min": round(body, 1),
             "recommended": best[0],
             "options": [{"stories": k, "story_min": split_minutes(body, k)} for k in pick]}
@@ -132,8 +148,11 @@ def selftest():
     assert got == {30: [3, 4, 5], 60: [6, 7, 8], 90: [10, 11, 12]}, got
     s = stories(60, 7)["options"][0]["story_min"]
     assert s[0] > s[1] and abs(sum(s) - stories(60)["body_min"]) < 1.5, s
-    assert stories(60)["intro_range"] == (72, 108) and stories(240)["range"] == [200, 360]
-    assert stories(60)["range"] == [50, 90] and stories(120)["range"] == [100, 180] and stories(25)["range"][0] == 25
+    assert stories(60)["intro_range"] == (45, 90) and stories(240)["range"] == [240, 360]
+    assert intro_ok(45) and intro_ok(70) and intro_ok(90) and not intro_ok(91) and not intro_ok(44.9)
+    assert intro_mix([1] * 18 + [2] * 2)["ok"] and not intro_mix([1] * 17 + [3] * 3)["ok"]
+    assert intro_mix([1] * 9 + [2])["ok"] and not intro_mix([1] * 8 + [2] * 3)["ok"]  # 11 shots: ceil(9.9) = 10
+    assert stories(60)["range"] == [60, 90] and stories(120)["range"] == [120, 180] and stories(25)["range"][0] == 25
     print("vtypes selftest ok")
 
 

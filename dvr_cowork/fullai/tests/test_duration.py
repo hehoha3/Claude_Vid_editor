@@ -147,19 +147,23 @@ class Manifest(unittest.TestCase):
 
 
 def source(total_s, target, lang="en"):
-    """A film whose scenes end at total_s (30 s scenes + one remainder), one voice line per scene."""
+    """A film whose scenes end at total_s (a 60 s intro meeting the intro contract, 30 s scenes + one remainder),
+    one voice line per scene."""
     spans, t = [], 0.0
     while t < total_s - 1e-6:
-        spans.append((t, min(t + 30, total_s)))
+        spans.append((t, min(t + (60 if not spans else 30), total_s)))
         t = spans[-1][1]
     out = [f"=== META\nslug: T\ntitle: T\ntarget: {target}\nlang: {lang}\n=== BIBLE\n| male female young | metaphor |",
            "=== SP_HEAD\nhead\n=== SP_TAIL\ntail\n=== VP_HEAD\nvp\n=== VP_TAIL\nvt\n=== SCENES"]
     for n, (a, b) in enumerate(spans):
         st = lambda x: f"{int(x // 60):02d}:{x % 60:04.1f}"  # noqa: E731
-        out.append(f"@ {'0.1' if n == 0 else f'1.{n}'} | {st(a)} | {st(b)} | Scene {n}\nneed: ALT — any")
+        keys = "\nform: danger coming\nquestion: q?\ncta: yes" if n == 0 else "\nlink: the same water" if n == 1 else ""
+        out.append(f"@ {'0.1' if n == 0 else f'1.{n}'} | {st(a)} | {st(b)} | Scene {n}\nneed: ALT — any{keys}")
         k = math.ceil((b - a) / 5) - 1
-        out += [f"- 5.0 | W | act {n}-{j} | water | why {n}-{j} |" for j in range(k)] + [f"- * | W | act {n}-end | water | why |"]
-        out.append(f"> {' '.join(f'word{n}x{j}' for j in range(20))}. || Lời dẫn số {n}.")
+        src = " src:1" if n == 0 else ""
+        out += [f"- 5.0 | W | act {n}-{j} | water | why {n}-{j} |{src}" for j in range(k)] + [f"- * | W | act {n}-end | water | why |{src}"]
+        vi = "Cảm ơn đã xem, hãy Like và Đăng ký kênh, comment nếu bạn yêu hoang dã." if n == 0 else f"Lời dẫn số {n}."
+        out.append(f"> {' '.join(f'word{n}x{j}' for j in range(20))}. || {vi}")
     return "\n".join(out) + "\n", len(spans)
 
 
@@ -196,10 +200,11 @@ class CreateDocMovBuild(unittest.TestCase):
         self.assertIn("(00:00–30:47)", next(v.glob("audios/*_Visual_Edit_Plan_EN.md")).read_text("utf-8"))
         r, m, _ = self.run_build(1787, "30", durations=12.5)  # measured narrator longer than the estimate
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(m["narrator_s"], 12.5 * 60)
+        n = source(1787, "30")[1]  # voice blocks (one per scene)
+        self.assertEqual(m["narrator_s"], 12.5 * n)
         self.assertTrue(m["estimated_narrator_s"] and m["narrator_wpm"])
         r, m, _ = self.run_build(1787, "30", durations=6.0)  # and shorter
-        self.assertEqual((r.returncode, m["narrator_s"]), (0, 360.0))
+        self.assertEqual((r.returncode, m["narrator_s"]), (0, 6.0 * n))
 
     def test_out_of_range_planned_error_conformed_warning(self):
         r, _, _ = self.run_build(1787, "60")
