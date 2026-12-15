@@ -1,7 +1,7 @@
 """Video types, regions and story math: the one registry every script imports (user 2026-11-12).
 
 Folder name = type + region + day + n: `f_` footage (no AI), `fa_` footage+AI (AI <= 20 % of the footage time, only
-in the intro + story 1, every region), `a_` full-AI; e.g. `fa_africa_121126_1`. Names without a prefix (before 2026-11-12: `africa_121126_2`,
+in story 1, every region), `a_` full-AI; e.g. `fa_africa_121126_1`. Names without a prefix (before 2026-11-12: `africa_121126_2`,
 `himalaya_101126_3`) are legacy: profile.detect reads their files. Runtime >= 25 min for every type, no upper limit; the story count
 follows the runtime (`stories`). `python -m dvr_cowork profile stories --minutes 60` prints the options.
 """
@@ -22,10 +22,14 @@ REGION_ALIASES = {"himalaya": "frozen", "congo": "amazon", "jungle": "amazon", "
                   "savannah": "africa", "desert": "africa", "snow": "frozen", "ice": "frozen", "polar": "frozen"}
 AI_MAX = {"footage": 0.0, "footage_ai": 0.20, "full_ai": 1.0}  # share of the footage time (plan.py)
 MIN_MINUTES = 25  # user 2026-12-11: shortest film; no upper limit
+# user 2026-12-13: fa_ films get exactly 66 s of Seedance clips (sum of --duration) on the earliest strong-action
+# shots of story 1; a Seedance slot is 3-8 s, its clip slot + 1 s (4-9 s). doc-edit scripts/seedance.py
+SEEDANCE_S, SEEDANCE_SLOT = 66, (3.0, 8.0)
 # Story math (user 2026-11-12): stories 5-12 min each, aim 8.5 (6-10 typical); Story 1 the longest (x1.3, <= 15).
-# Intro 45-90 s from frame 0 to the black before story 1 (user 2026-12-13: the beats, narrator and music decide;
+# Intro 30-75 s (user 2026-12-14) from frame 0 to the black before story 1 (user 2026-12-13: the beats, narrator and music decide;
 # INTRO_AIM is only the story-math default); the last line ends ~0:28 before the end.
-INTRO_MIN_S, INTRO_MAX_S, INTRO_AIM, END_S = 45, 90, 70, 28
+INTRO_MIN_S, INTRO_MAX_S, INTRO_AIM, END_S = 30, 75, 50, 28
+INTRO_SEEDANCE = 0.8  # user 2026-12-14: <= 80 % of the intro's picture shots are Story 1 Seedance clips; the rest footage + landscape
 INTRO_STORY1 = 0.9  # user 2026-12-13: >= 90 % of the intro's picture shots (black / GFX not counted) come from Story 1
 STORY_MIN, STORY_MAX, STORY_AIM, STORY1_GAIN, STORY1_MAX = 5.0, 12.0, 8.5, 1.3, 15.0
 LANGS = ("en", "es")  # narrator language in the folder name (user 2026-11-17): a_es_frozen_151126_2; older films: none
@@ -110,19 +114,22 @@ def split_minutes(body, n) -> list[float]:
     return [s1] + [round(rest * 2) / 2] * (n - 1)
 
 
-def stories(minutes, n=None) -> dict:
-    """Story options for a runtime: up to 3 counts closest to STORY_AIM, the best marked; n = only that count."""
+def stories(minutes, n=None, exact=False) -> dict:
+    """Story options for a runtime: up to 3 counts closest to STORY_AIM, the best marked; n = only that count.
+    The budget aims at minutes x duration.aim (1h -> 66 min, inside 60-90); exact = the user's own number."""
+    from .config import load_config
     m = float(minutes)
     if m < MIN_MINUTES:
         raise ValueError(f"runtime {m:g} min under {MIN_MINUTES}")
-    body = m - (INTRO_AIM + END_S) / 60
+    aim = round(m * (1.0 if exact else load_config()["duration"]["aim"]), 1)
+    body = aim - (INTRO_AIM + END_S) / 60
     ok = [k for k in range(2, int(body // STORY_MIN) + 1) if STORY_MIN <= body / k <= STORY_MAX]
     ok = ok or [max(1, round(body / STORY_AIM))]
     best = sorted(ok, key=lambda k: (abs(body / k - STORY_AIM), k))
     pick = [n] if n else sorted(best[:3])
     from .duration import parse, ranges  # natural policy (input/plan.md): N is nominal, the story decides
     r = ranges(parse(f"{m:g}m"), floor_s=MIN_MINUTES * 60)
-    return {"minutes": m, "range": [round(x / 60, 2) for x in r["range"]], "intro_s": INTRO_AIM,
+    return {"minutes": m, "aim_min": aim, "range": [round(x / 60, 2) for x in r["range"]], "intro_s": INTRO_AIM,
             "intro_range": (INTRO_MIN_S, INTRO_MAX_S), "end_s": END_S,
             "body_min": round(body, 1),
             "recommended": best[0],
@@ -145,11 +152,12 @@ def selftest():
         pass
     assert ai_max("fa_amazon_121126_1") == 0.20 and ai_max("f_africa_121126_1") == 0 and ai_max("africa_121126_2") == 0.20
     got = {m: [o["stories"] for o in stories(m)["options"]] for m in (30, 60, 90)}
-    assert got == {30: [3, 4, 5], 60: [6, 7, 8], 90: [10, 11, 12]}, got
+    assert got == {30: [3, 4, 5], 60: [7, 8, 9], 90: [11, 12, 13]}, got  # aim 1.1: 1h budgets 66 min
+    assert stories(60)["aim_min"] == 66 and stories(60, exact=True)["aim_min"] == 60
     s = stories(60, 7)["options"][0]["story_min"]
     assert s[0] > s[1] and abs(sum(s) - stories(60)["body_min"]) < 1.5, s
-    assert stories(60)["intro_range"] == (45, 90) and stories(240)["range"] == [240, 360]
-    assert intro_ok(45) and intro_ok(70) and intro_ok(90) and not intro_ok(91) and not intro_ok(44.9)
+    assert stories(60)["intro_range"] == (30, 75) and stories(240)["range"] == [240, 360]
+    assert intro_ok(30) and intro_ok(50) and intro_ok(75) and not intro_ok(76) and not intro_ok(29.9)
     assert intro_mix([1] * 18 + [2] * 2)["ok"] and not intro_mix([1] * 17 + [3] * 3)["ok"]
     assert intro_mix([1] * 9 + [2])["ok"] and not intro_mix([1] * 8 + [2] * 3)["ok"]  # 11 shots: ceil(9.9) = 10
     assert stories(60)["range"] == [60, 90] and stories(120)["range"] == [120, 180] and stories(25)["range"][0] == 25

@@ -8,8 +8,8 @@ prints the film's pinned numbers (runtime, body, intro cut range), stage and blo
 
 **Profile per film** (`video.project.json` + `.production/profile.lock.json`, written by `$E8 init`): the engine reads
 the pinned snapshot, never the workspace profile. full_ai v2 (user 2026-12-13): >= 25 min, 2+ stories (scenes
-`story: k`), regions frozen (ex-himalaya) / amazon / africa, hook 45–90 s of 2–4 s cuts from reviewed Story 1
-body sources, no animal contact / stare-down (`build`). Films pinned to full_ai v1 (hook 90 s ± 20 %, 30–36 cuts from
+`story: k`), regions frozen (ex-himalaya) / amazon / africa, hook 30–75 s of 2–4 s cuts from reviewed Story 1
+body sources, no gore / stare-down (`build`). Films pinned to full_ai v1 (hook 90 s ± 20 %, 30–36 cuts from
 every story) or full_ai_mountain v1-v3 finish on their pin. Descriptor / snapshot mismatch or a disabled profile -> stop before any write; never
 re-pin by hand. **Region prompt locks**: `prompts` stops when `dvr_cowork/fullai/config.toml` has no
 `[prompts.regions.<region>]` (amazon / africa until the user writes them): tell the user, never invent the locks.
@@ -26,10 +26,10 @@ re-pin by hand. **Region prompt locks**: `prompts` stops when `dvr_cowork/fullai
 - **Tracks**: V1 picture · A1 the sound of every V1 shot, the **whole** runtime, −12 dB · A2 narrator · A3/A4 wind bed
   per scene after the hook, alternating, 4 s crossfades · A5 birds on calm shots · A7/A8 intro song under the
   hook, fitted to its real end · A9 unused. Starting gains in `dvr_cowork/fullai/config.toml`, not a loudness guarantee. Fade handles 2 s.
-- **Runtime** = hook (v2 45–90 s from frame 0 to the black into story 1: `compile_story` fits it to its voice, aim
-  ~70, a voice past 90 s fails `build`; v1 pins 90 s ± 20 %) + 30 s setup + body (stories), total inside story.json `duration`'s range (natural policy; films without it: `target_minutes` as nominal); every body shot 3–7 s, mostly 3–5 s (v3 /
+- **Runtime** = hook (v2 30–75 s from frame 0 to the black into story 1: `compile_story` fits it to its voice, aim
+  ~50, a voice past 75 s fails `build`; v1 pins 90 s ± 20 %) + 30 s setup + body (stories), total inside story.json `duration`'s range (natural policy; films without it: `target_minutes` as nominal); every body shot 3–7 s, mostly 3–5 s (v3 /
   full_ai, user 2026-11-09; v1 / v2 films keep 6–9 s). Hook: cuts of 2–4 s (v2: count from the real hook length,
-  70 s ≈ 23; older pins: `preferred_cut_count`) tiling the hook minus the black gap, from body sources, each optionally retimed 1.1–1.25×. Black gap (user 2026-11-06, as
+  50 s ≈ 17; older pins: `preferred_cut_count`) tiling the hook minus the black gap, from body sources, each optionally retimed 1.1–1.25×. Black gap (user 2026-11-06, as
   the 1h films): V1 empty for `[intro] gap_black_s` (0.6 s, `config.toml`) at the window's end, between the last
   intro cut (to black 1.5 s) and story 1 (from black 2.5 s); `done` allows only this V1 gap. Every black fade on V1
   (0:00, intro end, story 1, last shot) is set on that shot's A1 too (user 2026-11-06). Sound bridge: A5
@@ -93,7 +93,7 @@ never a stop after step 1; one reply at the end. Then the user calls `/doc-edit 
    reused; other names in `shots\` -> stop, the user moves them) -> body on V1 / A1 -> contact sheets.
 2. **Hook review** (Claude views the sheets; never set `hook_ok` without viewing): every spoiler-free slot with a
    `hook_role` gets `hook_ok` + reviewer, notes, evidence and the clean range `hook_start_s` / `hook_end_s` (peak
-   action, no near-contact, no first-frame cut; `hook_speed` 1.1–1.25 only where gait / anatomy stay natural).
+   action, no first-frame cut; `hook_speed` 1.1–1.25 only where gait / anatomy stay natural).
    Mark about one Story 1 source per cut (hook s ÷ 3). The hook = Story 1's highlights, never a resolution or a
    generic vista; one cut per source, the opener as before (Story 1's first threat), then Story 1's own order (cause →
    reaction → risk), its unanswered cuts last (the question); retimed cuts have no A1. v2: ≥ 90 % of the cuts from

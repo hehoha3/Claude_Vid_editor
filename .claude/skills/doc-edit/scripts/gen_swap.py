@@ -107,6 +107,9 @@ def main(video, apply):
         if not new:
             fail.append(f"place {Path(s['path']).name} at {s['start']:.1f}s (empty now, backup has the old shot)"); continue
         new.SetClipColor(COLOR)
+        # an intro Seedance highlight (plan.py highlights, speed 1.36-1.5): same call as place.py, item length + in kept
+        if s.get("speed", 1) != 1 and not new.SetSpeed({"Percentage": round(s["speed"] * 100, 2), "RippleTimeline": False}):
+            fail.append(f"speed {s['speed']} on {Path(s['path']).name} at {s['start']:.1f}s")
         for fr, m in marks.items():
             if str(m.get("customData", "")).startswith("doc_edit") and ra - st <= fr < rb - st:
                 tl.DeleteMarkerAtFrame(fr)
@@ -124,11 +127,14 @@ def main(video, apply):
 
 def selftest():
     s = [{"start": 10.0, "dur": 2.0, "gen": True, "path": "g.mp4"}, {"start": 20.0, "dur": 2.0, "gen": True, "path": "h.mp4"},
-         {"start": 30.0, "dur": 2.0, "gen": True, "path": "k.mp4"}]
+         {"start": 30.0, "dur": 2.0, "gen": True, "path": "k.mp4"},
+         {"start": 2.0, "dur": 3.0, "gen": True, "path": "c1v1_seedance1.mp4", "intro": True, "speed": 1.4, "src_in": 0.0}]
     it = [(i, _norm(f), a, b) for i, f, a, b in
-          [(1, "x.mp4", 10.0, 12.0), (2, "h.mp4", 20.0, 22.0), (3, "y.mp4", 29.0, 31.0), (4, "z.mp4", 31.0, 32.0)]]
+          [(1, "x.mp4", 10.0, 12.0), (2, "h.mp4", 20.0, 22.0), (3, "y.mp4", 29.0, 31.0), (4, "z.mp4", 31.0, 32.0),
+           (5, "real.mp4", 2.0, 5.0)]]
     w = todo(s, it)
-    assert [x[0]["path"] for x in w] == ["g.mp4"], w  # h already there; k covered by a hand cut across its edge
+    # h already there; k covered by a hand cut across its edge; the intro Seedance highlight replaces the real shot
+    assert [x[0]["path"] for x in w] == ["g.mp4", "c1v1_seedance1.mp4"], w
     print("selftest ok")
 
 

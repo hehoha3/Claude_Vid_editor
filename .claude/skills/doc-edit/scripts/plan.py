@@ -10,7 +10,7 @@ and "Open" are gone, old ledgers keep their open_clips bans).
 
 spec.txt lives in .work/doc_edit/<video>/ (video = parent of the audios folder). Format:
     # END 29:50                optional timeline end; default = end of last sentence + 2 s, max + TAIL_MAX (film_end)
-    # INTRO 1:08               intro end = story 1 start, 0:45-1:30 for new films (vtypes.INTRO_MIN_S/MAX_S; old specs
+    # INTRO 1:08               intro end = story 1 start, 0:30-1:15 for new films (vtypes.INTRO_MIN_S/MAX_S; old specs
                                0:15-2:00 still parse, flagged); side-shot rules start after it; default 0:15
     # REGION africa            footage of this region only (scan_source.REGION); /doc-edit <audios> <region> writes it.
                                no line = amazon (every video before 2026-10-20)
@@ -38,11 +38,12 @@ from dvr_cowork.timestamps import parse_timestamp_file, to_vo_start  # noqa: E40
 from dvr_cowork.timecode import parse_clock  # noqa: E402
 from dvr_cowork.videokey import split as split_key, video_key  # noqa: E402  same name in two channels -> <video>__Chann_N
 from scan_source import REGIONS, ROOTS, audio_blocked, index_of, video_roots  # noqa: E402
-from dvr_cowork.vtypes import (AI_MAX as VT_AI_MAX, INTRO_MAX_S, INTRO_MIN_S, ai_max as type_ai_max,  # noqa: E402
+from dvr_cowork.vtypes import (AI_MAX as VT_AI_MAX, INTRO_MAX_S, INTRO_MIN_S, INTRO_SEEDANCE, ai_max as type_ai_max,  # noqa: E402
                                intro_mix, intro_ok, parse as parse_name, region_id, shot_media)
 from dvr_cowork.fullai.core import probe as probe_media  # noqa: E402  ffprobe; stops on a file still copying
 import beats  # noqa: E402
 import ledger  # noqa: E402
+import seedance  # noqa: E402  user 2026-12-13: 66 s of Seedance slots in story 1 (fa_)
 
 SRC = {"real", "ai", "any", "GFX"}
 KEYS = {"sp", "act", "size", "light", "set", "mood", "cam", "ang", "dir", "count", "kw", "no", "pin", "look",
@@ -83,10 +84,11 @@ LATE_COMPANION = {"chimpanzee": ("gorilla",), "gorilla": ("chimpanzee",), "spott
                   "forest buffalo": ("spotted hyena",), "macaw": ("scarlet macaw",), "scarlet macaw": ("macaw",),
                   "red lechwe": ("impala", "kob")}  # africa_1: no wetland antelope in the library
 SUB_BROAD = "--sub-broad" in sys.argv  # tier 4 after --sub-all, never on its own (user 2026-10-26)
+NO_SEEDANCE = "--no-seedance" in sys.argv  # user 2026-12-15: no Seedance -> the intro takes any clip generated for this film
 LATE_SUB = LATE_SUB or SUB_BROAD
 LATE_SUB_T = 0.0 if SUB_BROAD else LATE_SUB_T
 SUB_BROAD_MAX = 10
-# intro + story 1 (open_ok, main(): 0:00 -> story 2) = AI clips + prompts (footage+AI). Every THIẾU slot
+# Story 1 only (ai_ok blocks AI in the intro; open_ok spans 0:00 -> story 2) = AI clips + prompts (footage+AI). Every THIẾU slot
 # after it is filled at once by the --sub-all + --sub-broad tiers (FALLBACK markers), on every plan run. --no-body-sub: off.
 BODY_SUB = "--no-body-sub" not in sys.argv
 
@@ -152,10 +154,11 @@ OPEN15_UNTIL, OPEN15_PEN = 1800.0, 0.06
 # user 2026-11-09, always: intro + story 1 (0:00 -> STORY 2) keep the full ledger; after it a real ledger clip
 # (c["soft"], from c["soft_from"]) is allowed again, at most SOFT_MAX slots, OLD/OPEN15_PEN kept; AI keeps every ban
 SOFT_MAX = 2
-AI_MAX = VT_AI_MAX["footage_ai"]  # AI <= 20 % of the footage time, every region, intro + story 1 only; once spent, real
+AI_MAX = VT_AI_MAX["footage_ai"]  # AI <= 20 % of the footage time, every region, story 1 only (not the intro); once spent, real
 # footage only (match()). The film's own cap = its type (vtypes.ai_max: f_ 0, fa_ 0.20).
 AI_VIDEOS_MAX = ledger.AI_VIDEOS_MAX  # an AI clip on this many videos (every channel) is never planned again
-# bin "7. Open" (user 2026-10-26): AI clips the user made for the opening -> intro + story 1, any src, first pick
+# bin "7. Open" (user 2026-10-26): clips the user made for the opening -> any src in 0:00 -> story 2, first pick
+# (its AI clips reach story 1 only: ai_ok blocks AI in the intro)
 # (2026-11-05: not the ones place.py filed there itself, open_placed.txt),
 # repeated OPEN_GAP s apart (other frames first, window()); stand-in passes add OPEN_BONUS
 OPEN_GAP, OPEN_BONUS = 20.0, 0.3  # OPEN_BIN: resolve_ops (per video: open_bin_path)
@@ -486,7 +489,7 @@ def check_rhythm(slots):
     assert not (out := [f"{s['line']} ({s['dur']:.1f}s)" for s in sh if not HARD_MIN <= s["dur"] <= HARD_MAX]), \
         f"shots outside {HARD_MIN}-{HARD_MAX:.0f}s (split a long '*' into a sequence) in ## " + ", ".join(out)
     warn = []
-    if out := [f"{s['line']} ({s['dur']:.1f}s)" for s in sh if not SHOT_MIN <= s["dur"] <= SHOT_MAX]:
+    if out := [f"{s['line']} ({s['dur']:.1f}s)" for s in sh if not SHOT_MIN <= s["dur"] <= SHOT_MAX and not s.get("seedance")]:
         warn.append(f"shots outside {SHOT_MIN}-{SHOT_MAX}s (fine for a hold or a flash when the footage reads) in ## " + ", ".join(out))
     flat = [f"{sh[k]['line']}-{sh[k + FLAT - 1]['line']}" for k in range(len(sh) - FLAT + 1)
             if max(d := [s["dur"] for s in sh[k:k + FLAT]]) - min(d) < FLAT_SPAN]
@@ -1010,7 +1013,7 @@ def old_pen(c):
 def rank_key(x, need=None, open_ok=False):
     """Real footage first whenever it fits OK; AI where real footage cannot fill the shot. The semantic bonus only
     reorders clips inside the same band (OK / not OK): the status (OK, WEAK, THIẾU) stays the tags' verdict.
-    open_ok (intro + story 1): a "7. Open" clip goes before any other clip of its band (user 2026-10-26)."""
+    open_ok (0:00 -> story 2): a "7. Open" clip goes before any other clip of its band (user 2026-10-26)."""
     v, c = x[0], x[1]
     b = sem_bonus(c, need) if need else 0.0
     return v >= OK_FIT, bool(open_ok and c.get("open")), c["source"] == "real" and v >= OK_FIT, \
@@ -1018,22 +1021,45 @@ def rank_key(x, need=None, open_ok=False):
 
 
 def src_ok(s, c):
-    """The line's src (real / ai / any), or a "7. Open" clip in the intro + story 1 (user-made for them, any src)."""
+    """The line's src (real / ai / any), or a "7. Open" clip in 0:00 -> story 2 (user-made for them, any src; ai_ok still blocks AI in the intro)."""
     return s["src"] in ("any", c["source"]) or bool(c.get("open") and s.get("open_ok"))
 
 
 def open_bonus(s, c):
-    """Stand-in passes: a "7. Open" clip in the intro + story 1 beats scenery / other clips of similar fit."""
+    """Stand-in passes: a "7. Open" clip in 0:00 -> story 2 beats scenery / other clips of similar fit."""
     return OPEN_BONUS if c.get("open") and s.get("open_ok") else 0.0
 
 
 def gap_of(s, c, gap=None):
-    """Reuse gap: OPEN_GAP for a "7. Open" clip in the intro + story 1 (repeated where it fits), else the caller's."""
+    """Reuse gap: OPEN_GAP for a "7. Open" clip in 0:00 -> story 2 (repeated where it fits), else the caller's."""
     return OPEN_GAP if c.get("open") and s.get("open_ok") else gap
 
 
 GEN_BONUS = 0.25  # rank bonus of a clip generated for the slot (a fifth of it for any other slot)
 GEN_SHORT = 0.042  # a generated clip may be up to 1 frame (24 fps) shorter than its slot
+GEN_REUSE, GEN_APART, GEN_HANDLE = 6, 20.0, 0.5  # user 2026-12-14: a shots/ clip fills <= 6 more THIẾU slots of its group, >= 20 s apart
+
+
+def group_key(s):
+    """THIẾU group of a slot (missing.py groups, plan.py gen reuse): animals = character tag + species + main action
+    (setting comes from the screenplay context); no animal = setting + light."""
+    f = s["filter"]
+    tag = re.match(r"\[([^\]]+)\]", s.get("need", ""))
+    animal = f.get("sp", ["none"]) != ["none"]
+    return (tag[1] if tag else "-", ",".join(f.get("sp", ["none"])), (f.get("act") or ["-"])[0],
+            "" if animal else (f.get("set") or ["-"])[0], "" if animal else (f.get("light") or ["-"])[0])
+
+
+def gen_piece(length, d, used):
+    """src_in of a d s piece of a generated clip (length s) that overlaps its earlier uses [(start, in, out)] least,
+    inside the 0.5 s handles when the clip has room (the earliest of equals); None = clip too short."""
+    if length < d - GEN_SHORT:
+        return None
+    h = min(GEN_HANDLE, max(0.0, (length - d) / 2))
+    lo, hi = h, max(h, length - h - d)
+    cands = {lo, hi} | {w[2] for w in used} | {w[1] - d for w in used}
+    ov = lambda x: sum(max(0.0, min(x + d, w[2]) - max(x, w[1])) for w in used)  # noqa: E731
+    return round(min((x for x in cands if lo - 1e-6 <= x <= hi + 1e-6), key=lambda x: (round(ov(x), 3), x)), 2)
 
 
 def mark_generated(clips, video):
@@ -1055,8 +1081,8 @@ def mark_generated(clips, video):
 
 def shots_clips(video):
     """<video>\\shots (user 2026-11-12): one-time clips generated for this film only, named by their missing-prompt.txt
-    shot_id. Each goes onto its own slot (match() pre-pass, like a _check clip) and nowhere else: never another slot,
-    never the library / organize. -> (clips, message)."""
+    shot_id. Each goes onto its own slot (match() pre-pass, like a _check clip), then onto <= GEN_REUSE THIẾU slots of
+    its group (user 2026-12-14, match()); never the library / organize. -> (clips, message)."""
     files = shot_media(video)
     if not files:
         return [], "shots/: none"
@@ -1087,7 +1113,7 @@ def prompt_times(video):
         m, _, s = (x or "").rpartition(":")
         return int(m or 0) * 60 + float(s)
     at = {}
-    for r in prompt_rows(video):
+    for r in prompt_rows(video):  # Seedance blocks included
         rs = [(sec(a), sec(b)) for a, b in r.get("slots") or []] or ([(sec(r["tc_in"]), None)] if r.get("tc_in") else [])
         at[r["shot_id"]] = [(a, None if len(rs) == 1 else round(0.5 + sum(y - x for x, y in rs[:j]), 2))
                             for j, (a, _) in enumerate(rs)] or None
@@ -1114,15 +1140,15 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
     look ('# LOOK'): ground look of the first shot; after it each shot wants the look of the last green/dry shot
     (neighbours never jump green -> dry -> desert), a line's own look= wins; the look changes only where no clip
     of it fits better than LOOK_PEN."""
-    once = [c for c in clips if c.get("once")]  # <video>\shots: only the pre-pass below, on their own slot
+    once = [c for c in clips if c.get("once")]  # <video>\shots: the pre-pass below (own slot) + gen reuse (its group)
     clips = [c for c in clips if not c.get("once")]
     uses, prev_size, cur = {}, None, [look]  # clip path -> [(timeline start, src_in, src_out)]
-    # AI budget (AI_MAX of the footage time), spent in timeline order, intro + story 1 only (open_ok; no key = tests)
+    # AI budget (AI_MAX of the footage time), spent in timeline order, story 1 only (ai_ok blocks AI in the intro; open_ok spans 0:00 -> story 2; no key = tests)
     total = sum(s["dur"] for s in slots if s["src"] != "GFX" and s["filter"].get("pin") != ["none"])
     ai = [0.0]
 
-    def ai_ok(c, s):
-        return c["source"] != "ai" or "pin" in s["filter"] or s.get("open_ok", True) and \
+    def ai_ok(c, s):  # the intro: real footage only (user 2026-12-14; Story 1's Seedance clips come via highlights())
+        return c["source"] != "ai" or "pin" in s["filter"] or not s.get("intro") and s.get("open_ok", True) and \
             ai[0] + s["dur"] <= (AI_MAX if ai_max is None else ai_max) * total + 0.01
     last = {}  # line + screen direction of the shot just taken
     for c in clips:  # start -1e9: another timeline, so the REUSE_GAP check never applies to these
@@ -1208,8 +1234,9 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
         for t in c.get("gen", ()):
             s = min(body if c.get("once") else free, key=lambda x: abs(x["start"] - t), default=None)
             cin = c.get("gen_in", {}).get(t)  # its own part of a clip cut into several slots; None = centred
-            if s and not s.get("gen") and abs(s["start"] - t) < 0.5 and c["duration"] >= (cin or 0) + s["dur"] - GEN_SHORT \
-                    and (c["source"] != "ai" or s.get("open_ok", True)):
+            if s and not s.get("gen") and abs(s["start"] - t) < 0.5 and \
+                    (s.get("seedance") or {}).get("id", Path(c["abs"]).stem) == Path(c["abs"]).stem and c["duration"] >= (cin or 0) + s["dur"] - GEN_SHORT \
+                    and (c["source"] != "ai" or s.get("open_ok", True) and not s.get("intro")):
                 take(s, c, max(0.0, round((c["duration"] - s["dur"]) / 2, 2)) if cin is None else cin,
                      status="WEAK" if c.get("hold") else "OK", fit=1.0, top3=[],  # take() sets gen
                      alts=[[c["abs"], c["source"]]])
@@ -1259,6 +1286,23 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
         slots[:] = out
         for n, s in enumerate(slots, 1):
             s["slot"] = n
+    # user 2026-12-14: a shots/ clip (missing-prompt / Seedance) also fills up to GEN_REUSE THIẾU slots of the group
+    # of its own slot, each >= GEN_APART s from its other uses, the piece least used (a short slot = a piece of it)
+    own, extra = {}, Counter()
+    for s in slots:
+        if s.get("gen") and s.get("path"):
+            own.setdefault(s["path"], set()).add(group_key(s))
+    for s in slots:
+        if s.get("status") != "THIEU" or s["src"] == "GFX":
+            continue
+        for c in sorted((c for c in once if group_key(s) in own.get(c["abs"], ())), key=lambda c: extra[c["abs"]]):
+            u = uses.get(c["abs"], [])
+            if extra[c["abs"]] >= GEN_REUSE or not ai_ok(c, s) or any(abs(w[0] - s["start"]) < GEN_APART for w in u) \
+                    or (x := gen_piece(c["duration"], s["dur"], u)) is None:
+                continue
+            take(s, c, x, status="OK", fit=0.9, top3=[], why=f"gen reuse {Path(c['abs']).stem}")
+            extra[c["abs"]] += 1
+            break
     # second pass, after every strict match has taken its clip: THIẾU shots after FALLBACK_T take a related clip
     # (same species, any action) or a neutral side shot (scenery, insects, birds...), same light/setting/size.
     # Side shots only in narration pauses, within the SIDE_MAX budget, in runs of at most 2; else it stays THIẾU.
@@ -1416,7 +1460,7 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
                 take(s, c, usable(c)[0] if w is None else w, status="FALLBACK", fit=0.0, why="reuse / landscape", tier="reuse")
 
 # ------------------------------------------------------------------ intro highlights (user 2026-10-22, africa_1)
-HL_ACT = {"run", "fight", "attack", "hunt", "jump", "chase", "charge"}  # what a teaser shows: chases and fights
+HL_ACT = {"run", "fight", "attack", "hunt", "jump", "chase", "charge", "catch"}  # what a teaser shows: chases, fights, pounces
 HL_SPEEDS = (1.4, 1.5, 1.36, 1.45)  # intro highlights play at 136-150 %, varied shot to shot
 HL_NO = ("carcass", "meat", "kill", "dead", "eats", "eating", "feeding")  # the teaser shows the chase, not the meal
 # action zone (user 2026-10-28): every intro shot but the first HL_HEAD (the hook's set-up; user range 3-7) and the
@@ -1433,9 +1477,19 @@ def highlights(slots, clips, window=None, stories=()):
     SAME_GAP), a later story's only inside the intro's 10 % (vtypes.intro_mix over the picture shots, black / GFX
     out). Outside the action zone each story shot and each clip feeds the intro once and no fitting story shot -> the
     intro keeps its own pick. Inside the zone (HL_HEAD / HL_TAIL) library clips of the species count too and only
-    strong footage is taken. stories = spec '# STORY n' (n, start); none -> everything after the intro is Story 1."""
+    strong footage is taken. stories = spec '# STORY n' (n, start); none -> everything after the intro is Story 1.
+    A pick is real footage or a Story 1 Seedance clip (user 2026-12-14; --no-seedance: any clip generated for this film,
+    missing-prompt or Seedance slot, user 2026-12-15); in the zone such a clip goes first, even over
+    a strong real pick (HL_REUSE / HL_APART hold), on frames the intro has not shown yet, else the same ones (4-9 s)."""
     story = lambda t: max((k for k, t0 in stories if t0 <= t), default=1)  # noqa: E731
     by = {c["abs"]: c for c in clips}
+    seed = lambda c: bool(c.get("once") or c.get("gen")) if NO_SEEDANCE else \
+        bool(c.get("once")) and seedance.is_id(Path(c["abs"]).stem)  # noqa: E731
+    for L in slots:  # an untagged generated clip shows what its slot asked (missing.py QC held the prompt to it)
+        if (c := by.get(L.get("path"))) and seed(c) and not c["tags"].get("species"):
+            f = L["filter"]
+            c["tags"].update({k: v for k, v in (("species", f.get("sp")), ("action", f.get("act")),
+                              ("sex", (f.get("sex") or [None])[0]), ("age", (f.get("age") or [None])[0])) if v}, mood="dramatic")
     uses = {}
     for s in slots:
         if s.get("path"):
@@ -1446,6 +1500,7 @@ def highlights(slots, clips, window=None, stories=()):
         c["tags"].get("mood") in HL_MOOD and not cacts(c) <= STILL)
     later = [s for s in slots if not s.get("intro") and s.get("status") == "OK" and s.get("path") in by]
     intro = sorted((s for s in slots if s.get("intro") and s["src"] != "GFX"), key=lambda s: s["start"])
+    islots = {s["slot"] for s in intro}
     zone = {s["slot"] for s in intro[HL_HEAD:max(HL_HEAD, len(intro) - HL_TAIL)]} if not window else         {s["slot"] for s in intro if window[0] - 0.05 <= s["start"] < window[1]}  # '# ACTION a-b': only that window
     cast = {x for s in intro if s["slot"] in zone for x in s["filter"].get("sp", [])} - {"none"}  # zone: only these animals in frame
     lib = [c for c in clips if c["tags"].get("species")]  # a library clip counts when the line's animal is its main one (species[0])
@@ -1457,14 +1512,16 @@ def highlights(slots, clips, window=None, stories=()):
     pics = [s for s in intro if not s.get("black")]
     others = sum(src_of(by[s["path"]], None) != 1 for s in pics if s.get("path") in by)
     other_max = len(pics) - intro_mix([1] * len(pics))["need"]
-    took, n, iu = set(), 0, {}  # iu: zone uses per clip (start, in, out)
+    cap_seed, nseed = round(INTRO_SEEDANCE * len(pics)), 0  # Seedance <= 80 % of the picture shots, the rest footage + landscape
+    took, n, iu = set(), 0, {}  # iu: zone uses per clip (start, in, out), every intro use of a Seedance clip
     for s in slots:
         want = set(s["filter"].get("sp", [])) - {"none"}
         z = s["slot"] in zone
         cur = by.get(s.get("path"), {})
+        keep = z and cur and strong(cur, "act") and not any(w in Path(s["path"]).stem.lower() for w in HL_NO + ("attack",))
         if not s.get("intro") or s.get("opener") or not want or s["src"] == "GFX" or "pin" in s["filter"] or s.get("chain") or s.get("gen") \
-                or (cur.get("open") and not z) or (z and cur and strong(cur, "act") and not any(w in Path(s["path"]).stem.lower() for w in HL_NO + ("attack",))):
-            continue  # a '... same' chain keeps its one continuous clip; a "7. Open" pick stays outside the zone
+                or (cur.get("open") and not z) or (keep and seed(cur)):
+            continue  # a '... same' chain keeps its clip; a "7. Open" pick stays outside the zone; a strong real zone pick yields only to Seedance
         v = HL_SPEEDS[n % len(HL_SPEEDS)]
         need = round(s["dur"] * v, 2)
         own = [u for u in uses.get(s.get("path"), ()) if u[3] != s["slot"]]
@@ -1483,6 +1540,7 @@ def highlights(slots, clips, window=None, stories=()):
                 path, cap, sp = c["abs"], c["tags"]["caption"].lower(), set(c["tags"].get("species", []))
                 k1 = src_of(c, L) == 1
                 if (L and (L["start"] <= s["start"] or L["slot"] in took)) or (path in took and not z) \
+                        or (c["source"] != "real" and not seed(c)) or (keep and not seed(c)) or (seed(c) and nseed >= cap_seed) \
                         or (not k1 and others - was_other + 1 > other_max) \
                         or (c.get("recent") and not c.get("open") and s["start"] < BAN_UNTIL and not (c.get("soft") and s["start"] >= c["soft_from"])) or c.get("intro_week") \
                         or not want & sp or (z and not sp <= cast) or (tier and not strong(c, tier)) \
@@ -1491,18 +1549,19 @@ def highlights(slots, clips, window=None, stories=()):
                     continue
                 a, b = usable(c)
                 zu = iu.get(path, [])
-                if z and (len(zu) >= HL_REUSE or any(abs(w[0] - s["start"]) < HL_APART for w in zu)):
+                if (z or seed(c)) and (len(zu) >= HL_REUSE or any(abs(w[0] - s["start"]) < HL_APART for w in zu)):
                     continue
                 u = [w for w in uses.get(path, ()) if w[3] != s["slot"]]
                 # other frames only: the free range nearest the story shot's in point (never the moment shown twice)
                 near = L["src_in"] if L else a
-                x = next((round(o, 2) for o in sorted([a] + [w[2] for w in u] + [w[1] - need for w in u],
-                                                       key=lambda o: abs(o - near))
-                          if a <= o and o + need <= b and not any(w[1] < o + need and w[2] > o for w in u)), None)
-                if x is None or any(abs(w[0] - s["start"]) < REUSE_GAP for w in u
+                free = lambda fu: next((round(o, 2) for o in sorted([a] + [w[2] for w in fu] + [w[1] - need for w in fu],  # noqa: E731
+                                                                     key=lambda o: abs(o - near))
+                                        if a <= o and o + need <= b and not any(w[1] < o + need and w[2] > o for w in fu)), None)
+                x = free(u) if not seed(c) else next((x for fu in ([w for w in u if w[3] in islots], []) if (x := free(fu)) is not None), None)
+                if x is None or not seed(c) and any(abs(w[0] - s["start"]) < REUSE_GAP for w in u  # Seedance: HL_REUSE / HL_APART only
                                     if not (z and w[3] in zone) and not (L and w[3] == L["slot"])):
                     continue
-                k = (-len(zu), k1, bool(cacts(c) & HL_ACT), L is not None, bool(ask & cacts(c)), c["source"] == "real",
+                k = (z and seed(c), -len(zu), k1, bool(cacts(c) & HL_ACT), L is not None, bool(ask & cacts(c)),
                      L["fit"] if L else 0.5)
                 if best is None or k > best[0]:
                     best = (k, c, L, x, 0, len(u))
@@ -1514,8 +1573,9 @@ def highlights(slots, clips, window=None, stories=()):
         if s.get("path"):
             uses[s["path"]] = own
         uses.setdefault(c["abs"], []).append((s["start"], x, x + need, s["slot"]))
-        if z:
+        if z or seed(c):
             iu.setdefault(c["abs"], []).append((s["start"], x, x + need))
+        nseed += seed(c)
         took |= {c["abs"]} | ({L["slot"]} if L else set())
         n += 1
         unsure = hard(c, s["filter"])[1]
@@ -1523,7 +1583,8 @@ def highlights(slots, clips, window=None, stories=()):
         others += (k != 1) - (bool(cur) and src_of(cur, None) != 1)
         s.update(path=c["abs"], id=c.get("id"), source=c["source"], src_in=x, src_out=round(x + need, 2),
                  caption=c["tags"]["caption"], status="WEAK" if unsure else "OK", fit=L["fit"] if L else 0.5,
-                 reuse=ru + 1, same=same, speed=v, highlight=L["slot"] if L else "lib", story=k)
+                 reuse=ru + 1, same=same, speed=v, highlight=L["slot"] if L else "lib", story=k,
+                 **({"gen": True} if seed(c) else {}))  # gen_swap.py swaps it onto V1 (place --fill keeps the intro)
         s.pop("part", None); s.pop("why", None); s.pop("zoom", None)
         if unsure:
             s["why"] = f"kiểm tra {unsure}"
@@ -1547,7 +1608,7 @@ def highlights(slots, clips, window=None, stories=()):
 
 
 PICK_KEYS = ("path", "id", "source", "src_in", "src_out", "caption", "reuse", "same", "speed", "highlight", "part",
-             "zoom", "story")
+             "zoom", "story", "gen")
 
 
 def intro_guard(slots, banned):
@@ -1562,7 +1623,8 @@ def intro_guard(slots, banned):
 
 
 def intro_weak(slots):
-    """user 2026-11-05: an intro WEAK pick counts as THIẾU (red marker, a prompt, Case 1 fills the empty range); the
+    """user 2026-11-05: an intro WEAK pick counts as THIẾU (red marker; after-gen-vid / fill-THIEU fill it with real
+    footage, user 2026-12-14: no prompt for the intro); the
     pick goes first in alts so place.py still puts it in the bins for a hand swap. The opener (0:00) keeps its pick."""
     n = 0
     if SUB_BROAD:  # user 2026-11-06: fill-THIEU keeps the best (WEAK) pick of every intro slot, no prompt for it
@@ -2023,6 +2085,13 @@ def main(folder, sem=True):
 
     slots = build([c.t for c in cues], end, blocks, intro)
     story_rules(slots, meta)
+    for s in slots:  # user 2026-12-14: the intro = real footage + Story 1's Seedance clips (highlights), never a prompt
+        if s.get("intro") and s["src"] != "GFX":
+            s["src"] = "real"
+            if s["filter"].get("pin") == ["none"]:
+                s["filter"] = {k: v for k, v in s["filter"].items() if k != "pin"}
+    print(seedance.carve(slots, intro, next((t for k, t in meta["stories"] if k == 2), end), video)
+          if (parse_name(video) or {}).get("type") == "footage_ai" else "seedance: - (fa_ films only)")
     clips = load_clips(region)
     ai_max = type_ai_max(video)  # f_ 0 (real footage only), fa_ / legacy 0.20
     if (named := parse_name(video)) and named["region"] != region:
@@ -2234,6 +2303,11 @@ def selftest():
     assert sl[2]["status"] == "THIEU" and sl[3]["status"] == "THIEU"  # used up / too short
     assert sl[1]["src_in"] == 3.5  # centred in the AI-trimmed range 0.3..9.7
     assert sl[0]["alts"][0] == ["j_wide", "real"] and ["j_close", "ai"] in sl[0]["alts"]  # options for the bins
+    it = [dict(sl[1], intro=True, start=0.0)]  # user 2026-12-14: an intro slot never takes an AI clip
+    for k in ("path", "status"):
+        it[0].pop(k, None)
+    match(it, [clips[1]])
+    assert it[0]["status"] == "THIEU", it[0]
     # a _check clip that fits perfectly is still only WEAK, and says why
     h = [dict(mk("held", "ai", species=["jaguar"], action=["walk"], shot_size="wide", issues=["dark"]), hold=True)]
     hs = [{"slot": 1, "dur": 3, "src": "any", "filter": {"sp": ["jaguar"], "act": ["walk"]}, "start": 0.0}]
@@ -2244,12 +2318,22 @@ def selftest():
     gs[0]["filter"]["pin"] = ["none"]  # a slot forced THIẾU for its prompt takes the clip made for it
     match(gs, [dict(h[0], gen=[10.2], issues=["blur"])])
     assert gs[0]["path"] == "held" and gs[0].get("gen") and gs[0]["status"] == "WEAK", gs
-    # <video>\shots (user 2026-11-12): a one-time clip takes its own slot (no pin needed), never another one
+    # <video>\shots (user 2026-11-12): a one-time clip takes its own slot (no pin needed); user 2026-12-14: then <= 6
+    # THIẾU slots of its group >= 20 s apart, the least-used piece; never another group, never closer
     one = {"abs": "shots/c1v1_3.mp4", "id": "shots/c1v1_3.mp4", "source": "ai", "duration": 4.0, "once": True,
            "gen": [20.0], "fps": 24, "tags": {"caption": "one-time generated clip c1v1_3"}}
-    os2 = [{"slot": k, "dur": 3, "src": "any", "filter": {"sp": ["none"]}, "start": t} for k, t in ((1, 20.0), (2, 40.0))]
+    os2 = [{"slot": k, "dur": d, "src": "any", "filter": f, "start": t} for k, d, t, f in (
+        (1, 3, 20.0, {"sp": ["none"]}), (2, 1.5, 30.0, {"sp": ["none"]}), (3, 1.5, 45.0, {"sp": ["none"]}),
+        (4, 2, 70.0, {"sp": ["tapir"]}))]
     match(os2, [one])
-    assert os2[0]["path"] == "shots/c1v1_3.mp4" and os2[0].get("gen") and os2[1].get("path") != one["abs"], os2
+    assert os2[0]["path"] == one["abs"] and os2[0].get("gen") and os2[0]["src_in"] == 0.5, os2
+    assert os2[1].get("path") != one["abs"] and os2[3].get("path") != one["abs"], os2  # 10 s away / other group
+    assert os2[2]["path"] == one["abs"] and os2[2].get("gen") and os2[2]["why"].startswith("gen reuse"), os2
+    many = [{"slot": k, "dur": 2, "src": "any", "filter": {"sp": ["none"]}, "start": 20.0 + 25 * (k - 1)} for k in range(1, 10)]
+    match(many, [one])
+    assert sum(s.get("path") == one["abs"] for s in many) == 1 + GEN_REUSE, many
+    assert gen_piece(9, 2, []) == 0.5 and gen_piece(9, 2, [(0, 0.5, 2.5)]) == 2.5 and gen_piece(4, 4, []) == 0.0
+    assert gen_piece(4, 3, [(0, 0.5, 3.5)]) == 0.5 and gen_piece(3, 4, []) is None  # 4 s clip: both pieces overlap
     # one clip cut into two slots (user 2026-11-28): each slot its own part, in order
     two = gen_of(dict(one, gen=None, duration=7.0), [(20.0, 0.5), (40.0, 3.5)])
     os3 = [{"slot": k, "dur": 3, "src": "any", "filter": {"sp": ["none"]}, "start": t} for k, t in ((1, 20.0), (2, 40.0))]
@@ -2338,7 +2422,7 @@ def selftest():
     # action zone (2026-10-28): intro shots HL_HEAD+1 .. -HL_TAIL-1 take library chase footage of the species (a clip
     # <= HL_REUSE times, other frames, >= HL_APART s apart), then tense footage; head / tail shots keep their pick
     zc = [mk("z_walk", "real", species=["impala"], action=["walk"]),
-          dict(mk("z_run", "ai", species=["impala"], action=["run"], best=[0, 7]), duration=7.0),  # room for 2 shots
+          dict(mk("z_run", "real", species=["impala"], action=["run"], best=[0, 7]), duration=7.0),  # room for 2 shots
           mk("z_tense", "real", species=["impala"], action=["walk"], mood="tense")]
     zsl = [dict(sh(i + 1, 10.0 * i, "z_walk", "walk"), intro=True) for i in range(10)]
     highlights(zsl, zc)
@@ -2346,6 +2430,30 @@ def selftest():
     assert got[:HL_HEAD] == ["z_walk"] * HL_HEAD and got[-HL_TAIL:] == ["z_walk"] * HL_TAIL, got
     assert got[HL_HEAD:-HL_TAIL] == ["z_run", "z_run", "z_tense"], got
     assert zsl[HL_HEAD]["src_out"] <= zsl[HL_HEAD + 1]["src_in"], zsl[HL_HEAD:HL_HEAD + 2]  # other frames
+    # user 2026-12-14: the intro shows real footage or Story 1's Seedance clip (its frames again), never other AI
+    sd = {"abs": "c1v1_seedance1", "source": "ai", "duration": 5.0, "once": True, "gen": [200.0],
+          "tags": {"caption": "one-time generated clip c1v1_seedance1"}}
+    qc = [mk("q_walk", "real", species=["impala"], action=["walk"]), mk("q_ai", "ai", species=["impala"], action=["run"])]
+    qs = [sh(1, 0.0, "q_walk", "run"), sh(3, 300.0, "q_ai", "run")]
+    highlights(qs, qc)
+    assert qs[0]["path"] == "q_walk" and not qs[0].get("highlight"), qs[0]  # an AI story shot: refused
+    qs = [sh(1, 0.0, "q_walk", "run"), dict(sh(2, 200.0, "c1v1_seedance1", "run"), src_in=0.5, src_out=4.5), qs[1]]
+    highlights(qs, qc + [sd])
+    assert qs[0]["path"] == "c1v1_seedance1" and qs[0]["highlight"] == 2 and qs[0].get("gen"), qs[0]  # gen_swap places it
+    global NO_SEEDANCE  # user 2026-12-15: --no-seedance -> a missing-prompt clip of this film serves the intro too
+    mp = dict(sd, abs="c1v1_3", tags={"caption": "one-time generated clip c1v1_3"})
+    for flag, want in ((False, "q_walk"), (True, "c1v1_3")):
+        NO_SEEDANCE, qs = flag, [sh(1, 0.0, "q_walk", "run"), dict(sh(2, 200.0, "c1v1_3", "run"), src_in=0.5, src_out=4.5)]
+        highlights(qs, qc + [mp])
+        assert qs[0]["path"] == want, (flag, qs[0])
+    NO_SEEDANCE = False
+    # user 2026-12-14: in the zone Seedance goes first, even over strong real footage; its own story shot 30 s on
+    # (REUSE_GAP) does not block it, HL_REUSE does (every intro use counted)
+    zs2 = [dict(sh(i + 1, 10.0 * i, "z_walk", "walk"), intro=True) for i in range(10)] + \
+          [dict(sh(11, 130.0, "c1v1_seedance1", "run"), src_in=0.0, src_out=5.0)]
+    highlights(zs2, zc + [dict(sd, gen=[130.0], tags={"caption": "c1v1_seedance1"})])
+    got = [x["path"] for x in zs2[:10]]
+    assert got.count("c1v1_seedance1") == HL_REUSE and got[HL_HEAD] == "c1v1_seedance1" and "z_run" in got, got
     # story truth (plan.md T11): "lionesses hiding to watch prey" never takes a resting male lion, even the best caption
     tc_ = [mk("male lion resting in the grass, watching", "real", species=["lion"], action=["rest"], shot_size="medium"),
            mk("maned lion crouches and stalks", "real", species=["lion"], action=["stalk"], shot_size="medium"),
@@ -2531,8 +2639,8 @@ def selftest():
     nj = [{"slot": 1, "dur": 3, "src": "any", "filter": {"sp": ["capybara"], "no": ["jaguar"]}, "start": 0.0}]
     match(nj, mixed)
     assert nj[0]["status"] == "THIEU"
-    # body THIẾU (after story 1, open_ok False) always takes the substitute tiers; intro + story 1 stay
-    # THIẾU for prompts; slots without open_ok (benchmarks, old tests) keep the flag-only behaviour
+    # body THIẾU (after story 1, open_ok False) always takes the substitute tiers; 0:00 -> story 2 stays
+    # THIẾU (story 1: prompts; the intro: real footage); slots without open_ok (benchmarks, old tests) keep the flag-only behaviour
     assert subbed({"open_ok": False, "start": 10.0}) and subbed({"open_ok": False, "start": 10.0}, True)
     assert not subbed({"open_ok": True, "start": 10.0}, True) and not subbed({"start": 10.0}, True)
     iw = [{"slot": 1, "intro": True, "status": "WEAK", "path": "p1", "source": "ai", "alts": [["p2", "real"]]},
@@ -2732,7 +2840,7 @@ def selftest():
         old = build([3.6, 9.0], 81.0, ob, 90.0)
         intro_music(old, Path(d), 90.0)
         assert old[0]["opener"] and old[0]["start"] == 0.0 and [e["track"] for e in old[0]["audio"]] == [3, 7]
-    # bin "7. Open" (user 2026-10-26): its AI clip fills a 'real' line in intro + story 1 only, goes first in its band,
+    # bin "7. Open" (user 2026-10-26): its clip fills a 'real' line in 0:00 -> story 2 only (AI: story 1, ai_ok), goes first in its band,
     # comes back OPEN_GAP s apart and is not held by the ledger ban
     oc = {"source": "ai", "open": True, "recent": True, "abs": "o", "duration": 10.0, "tags": {}}
     rc = {"source": "real", "abs": "r", "tags": {}}

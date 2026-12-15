@@ -62,7 +62,7 @@ anchors. Pin only lines that describe a visible event (reveal, strike, miss, sto
 - every Vietnamese line present and translated (empty, equal to the EN line or without any Vietnamese letter = error);
 - warning: a voice-free rest ≥ 6 s without any shot hook — write what the viewer learns or feels there;
 - intro contract (`intro_check`; error for new typed films while planning, warning once voiced / for older films):
-  intro 45–90 s, `form:` on 0.1, a `question:` scene, `cta:` on the last intro scene whose last line's VI carries
+  intro 30–75 s, `form:` on 0.1, a `question:` scene, `cta:` on the last intro scene whose last line's VI carries
   Like / Đăng ký / comment, `src:` on every picture shot with Story 1 ≥ `ceil(0.9 × N)` (`Story 1: X/Y, Other: Z/Y`
   in the QA; each other-story shot listed `duyệt …` for an eye check), `link:` on 1.1. Notes: Story 1 action
   (`beat: action` / `!` shot) in its first 30 s and before 03:00.
@@ -92,5 +92,5 @@ what it wrote (with `--durations-json` after conform) and fails if the validator
 rest window and intro cut is a plan; the lines, their order, EN = VI count, scene spans and shot order are fixed.
 
 `python build_four_files.py --selftest` checks pins, placeholders, the per-second intro map, footage table, the
-validator run, the overlap gate and the untranslated-VI gate on a 30-second fixture, and the intro contract at 45 / 70 /
-90 s (91 s fails; 18 + 2 sources pass, 17 + 3 fail). Run it after changing the script.
+validator run, the overlap gate and the untranslated-VI gate on a 30-second fixture, and the intro contract at 30 / 50 /
+75 s (76 s fails; 18 + 2 sources pass, 17 + 3 fail). Run it after changing the script.

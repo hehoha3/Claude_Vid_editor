@@ -29,7 +29,7 @@ bed_crossfade_s = 4
 prelap_s = 4
 
 [prompts]
-# Clip length = slot + 1 s, up to the half second (6 s -> 7, 8.7 -> 10; prompt_rules.dur_s, user 2026-11-09), beats at 20/50/70 %.
+# Clip length = slot + 1 s, up to the whole second, >= 4 s (prompt_rules.dur_s, user 2026-12-14), beats at 20/50/70 %.
 # Prefix of every prompt, then the shot. `motion` follows the location, right before the timed beats.
 # No "Cinematic / BBC Earth / national geographic photography" (user 2026-11-10: those pulled slow-motion looks);
 # prompt_rules.SPEED is said before this style.

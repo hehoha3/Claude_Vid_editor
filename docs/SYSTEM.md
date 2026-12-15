@@ -24,7 +24,7 @@ clip mỗi lần dựng.
 
 **Ba loại video (tiền tố folder `f_` / `fa_` / `a_`), 8–180 phút, đi hai con đường:**
 - **footage (`f_`) và footage+AI (`fa_`)**: kịch bản → giọng đọc → Claude tìm footage trong kho cho từng câu → `fa_`:
-  chỗ nào không có thì viết câu lệnh để bạn tạo clip AI (tối đa 20 % thời lượng hình, chỉ trong 21 phút đầu); `f_`: lấp bằng footage thay thế
+  chỗ nào không có thì viết câu lệnh để bạn tạo clip AI (tối đa 20 % thời lượng hình, chỉ trong story 1 (intro: footage + clip Seedance của story 1)); `f_`: lấp bằng footage thay thế
   → chỉnh màu → xuất phim.
 - **full-AI (`a_`)**: kịch bản → giọng đọc → Claude viết câu lệnh cho **mọi** shot → bạn tạo hết → Claude ghép cả
   phim (mở đầu 30 giây gay cấn, câu chuyện, nhạc, tiếng gió, chim hót) → bạn xem → xuất phim (không chỉnh màu).
@@ -81,7 +81,7 @@ hầu như không cần gõ nó: Claude tự gọi.
 | `.claude/settings.local.json` | Quyền riêng từng người | không |
 | `dvr_cowork/` | Engine Python duy nhất, một CLI `python -m dvr_cowork` (`.\dvr.cmd`): kết nối Resolve, vo-sync, `info/at/find/offline/frames/backups`, `backup_timeline`; `jobs.py` (trạng thái từng video, khoá ghi Resolve), `profile.py` (loại + vùng của video), `prompt_rules.py` (luật prompt chung), `youtube.py` (login / remove / channels, chỉ đọc, không upload), `seo.py` (SEO.md mọi loại; full-AI qua `fullai/seo.py`), `vtypes.py` (loại, vùng, số story, `shots\`) | có |
 | `dvr_cowork/fullai/` | Engine full-AI >= 25p (`.\dvr.cmd ai ...`): story → voice → prompts → shots → hook → âm thanh → render; `config.toml` riêng (gain, bộ khoá prompt theo vùng); `tests/` (mock Resolve) | có |
-| `config/profiles/` | Profile có phiên bản: `footage.v1`, `footage_ai.v1`, `full_ai.v2` (hook 45-90 s, Story 1 ≥ 90 %, từ 2026-12-13; phim ghim `full_ai.v1` giữ hook cũ); `footage_ai_long`, `full_ai_mountain` chỉ cho phim cũ đã ghim; `ocean_long` (tắt). Loại / vùng / số story: `dvr_cowork/vtypes.py` | có |
+| `config/profiles/` | Profile có phiên bản: `footage.v1`, `footage_ai.v1`, `full_ai.v2` (hook 30-75 s (user 2026-12-14), Story 1 ≥ 90 %, từ 2026-12-13; phim ghim `full_ai.v1` giữ hook cũ); `footage_ai_long`, `full_ai_mountain` chỉ cho phim cũ đã ghim; `ocean_long` (tắt). Loại / vùng / số story: `dvr_cowork/vtypes.py` | có |
 | `.secrets/youtube/` | `client_secret.json`, `channels.json` (Chann_N → channel ID), `tokens/` | không |
 | `.work/automation/jobs.sqlite3` | Trạng thái video, quyết định Case 1 / 2, log ghi Resolve (SQLite, tự tạo) | không |
 | `.work/gemini/`, `.work/seo/cache/` | Cache + log token Gemini; kết quả tìm trend YouTube (7 ngày) | không |
@@ -275,7 +275,7 @@ shot ≤ 2 s 0 % → 30 %, `# TURN` 0 → 11, SFX 5 → 27, âm thanh tự nhiê
    đa 3 lần, cách ≥ 5 phút. Shot dài hơn mọi clip → 2-3 clip (⧉).
 6. **YOLO**: chỉ lấy đoạn có con vật trong khung; **vary**: tốc độ gốc frame-exact, slow-mo thật cho shot tĩnh dài,
    punch-in trên nguồn 4K.
-7. **Intro** (45-90 s, user 2026-12-13): shot con vật ở intro lấy frame khác (không chồng) của shot Story 1 cùng loài
+7. **Intro** (30-75 s, user 2026-12-14): shot con vật ở intro lấy frame khác (không chồng) của shot Story 1 cùng loài
    (136-150 %), Story 1 ≥ 90 % số shot hình (`ceil(0.9 × N)`), story khác ≤ 10 % chỉ là hình tương đồng (`duyệt`);
    plan.py báo `intro sources Story 1: X/Y`; cắt theo hit/bar của nhạc intro; 4 s cuối intro là phong cảnh fade.
 8. **Âm thanh**: từ khoá khớp tên file. SFX / âm thanh tự nhiên không bao giờ thay bằng thứ gần giống (thiếu → audio
@@ -299,7 +299,7 @@ không ưu tiên clip place.py tự đưa vào: `open_placed.txt`); mọi nhạc
 
 0:00 → ~0:01 đen + A9 tiếng dây đàn rít lên → cú impact (`D:\Audio_lib\SXF\impact`, mỗi phim một file, hai phim cùng
 ngày không trùng; intro.py chọn cùng lúc với nhạc, code `dvr_cowork/impact.py`); đúng cú hit: shot mở đầu (cảnh epic)
-+ nhạc intro mạnh (A7); narrator từ 0:03.6; intro 45-90 s theo kịch bản (chỉ Story 1: câu hỏi, rồi lời cảm ơn / Like /
++ nhạc intro mạnh (A7); narrator từ 0:03.6; intro 30-75 s (user 2026-12-14) theo kịch bản (chỉ Story 1: câu hỏi, rồi lời cảm ơn / Like /
 Đăng ký / comment ở cuối; phim cũ giữ intro của nó). Phim chưa có impact
 (intro_music.json cũ) giữ shot mở đầu từ 0:00. Full-AI không có: hook 30 s bắt đầu từ 0:00.
 

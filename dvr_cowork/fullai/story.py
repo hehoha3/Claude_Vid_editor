@@ -50,7 +50,7 @@ def compile_story(source, durations=None, profile=None):
     sk = [int(sc.get("story", 1)) for sc in s["scenes"]]
     if sk and (sk[1:2] not in ([], [1]) or any(b not in (a, a + 1) for a, b in zip(sk[1:], sk[2:]))):
         raise Stop(f"Scene story numbers must start at 1 and rise by one: {sk}")
-    allowed = [o["stories"] for o in story_options(target / 60)["options"]]
+    allowed = sorted({o["stories"] for e in (True, False) for o in story_options(target / 60, exact=e)["options"]})
     if allowed and max(sk[1:] or [1]) not in allowed and not s.get("stories_reason"):
         raise Stop(f"{max(sk[1:] or [1])} stories in {target / 60:g} min; options {allowed} "
                    "(dvr_cowork profile stories), or state stories_reason")
@@ -110,7 +110,7 @@ def compile_story(source, durations=None, profile=None):
         if window:
             # The hook (frame 0 -> end of the black into story 1) is ~duration_s, not fixed: it grows to fit its voice
             # (or shrinks so no gap passes PAUSE_S); story 1 and the runtime move with it. Inside min_s-max_s (v2, user
-            # 2026-12-13: 45-90 s; a voice past max_s fails the timing check below); pins without them: duration_s ± 20 %.
+            # 2026-12-13: 30-75 s; a voice past max_s fails the timing check below); pins without them: duration_s ± 20 %.
             base, vf, n = float(intro["duration_s"]), sum(v["duration_f"] for v in lines), len(lines)
             pad = frames(.3, fps) + frames(.5, fps)
             loose = vf + (pad if n > 1 else frames(.3, fps)) + max(n-1, 1)*frames(PAUSE_S, fps)  # widest gaps allowed
@@ -153,14 +153,14 @@ def compile_story(source, durations=None, profile=None):
                 if calm:
                     words.append(f"{sc['id']} '{sh['title']}': beats must be fast, continuous action; rewrite without: "
                                  + ", ".join(calm))
-                if pace := paced(sh["beats"], dur_s(d)):  # shared with 1h: a lone slow beat renders slow motion
+                if pace := paced(sh["beats"]):  # shared with 1h: a slow beat renders slow motion
                     words.append(f"{sc['id']} '{sh['title']}': {pace}")
                 tint = sorted({m.lower() for k in ("location", "camera", "direction") for m in TINT.findall(sh.get(k) or "")}
                               | {m.lower() for b in sh["beats"] for m in TINT.findall(b)})
                 if tint:
                     words.append(f"{sc['id']} '{sh['title']}': light words that render a blue grade; use neutral "
                                  "daylight or warm low sun instead of: " + ", ".join(tint))
-                # Shared with 1h (prompt_rules): no contact, no silent stare-down, in action / end state / beats.
+                # Shared with 1h (prompt_rules): no gore / stare-down / slow-mo / rear POV / oversat, in action / end state / beats.
                 touch = sorted({x for t in [sh.get("action"), sh.get("end_state"), *sh["beats"]] if t
                                 for x in issues(t) if not x.startswith("motion")})
                 if touch:
@@ -312,7 +312,7 @@ def prompt_text(plan, shot, region="frozen"):
     absent = [c for c in source["characters"] if c["id"] not in shot["characters"]]
     total = sum(c["count"] for c in cast)
     p = config().get("prompts", {}) | region_locks(region)
-    g = dur_s(d)  # clip length = slot + 1 s, up to the half second (6 -> 7, 8.7 -> 10), user 2026-11-09
+    g = dur_s(d)  # clip length = slot + 1 s, up to the whole second, >= 4 s (6 -> 7, 8.7 -> 10), user 2026-12-14
     # Cast first: generators weight early text, and the absent list is the only thing stopping them adding the rest.
     cast_text = "; ".join(c["lock"] + (f" (ABSOLUTE: {c['absolute_lock']})" if c.get("absolute_lock") else "") for c in cast)
     absent_text = ("NOT IN FRAME: " + "; ".join(c["species"] for c in absent) + " — absent from the entire take, "

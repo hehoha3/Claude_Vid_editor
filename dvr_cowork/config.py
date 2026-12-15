@@ -50,6 +50,9 @@ DEFAULTS: dict = {
     # wpm_* = planning narrator rate until the film's own / earlier films' measured MP3s replace it.
     "duration": {
         "min": 1.0, "max": 1.5,  # natural range = nominal x [min, max]: "1h" = 60-90 min
+        # the story budget aims at nominal x aim (1h -> 66 min) and a planned script under nominal x plan_min (63:00)
+        # fails: the measured narrator + the cut shrink a film 20-50 s (films at 60:02 planned ended 59:15-59:59)
+        "aim": 1.1, "plan_min": 1.05,
         "exact_tolerance_s": 1.0,
         "wpm_en": 150.0, "wpm_es": 150.0,
     },

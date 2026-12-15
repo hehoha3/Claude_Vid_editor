@@ -1,14 +1,14 @@
 ## New video (footage f_ / footage+AI fa_, >= 25 min): `/doc-edit <audios-folder> [amazon|africa|frozen]`
 
 Order (user 2026-11-05): **0 preflight -> A narration (background) + B plan (foreground) -> C intro music + re-plan
--> D prompts (intro + story 1 only) -> E place**. One run, no pause (user 2026-11-23): A2 + subtitles placed ->
+-> D prompts (story 1 + Seedance; the intro gets none) -> E place**. One run, no pause (user 2026-11-23): A2 + subtitles placed ->
 straight on to B, C, D, E with no status reply or "làm tiếp?" question between steps; stop only on a STOP / error
 the user must decide, or at the end (prompts out, Case 1 / 2). Progress = one short line between steps, the full
 reply at the end. The body (after story 1) is filled at once by plan.py (BODY_SUB: the
 `--sub-all` + `--sub-broad` tiers, FALLBACK markers): no prompts there. Prompts come after C because the intro fit
 renumbers the groups (2026-11-05: prompts written before it had to be regenerated). **f_ films** (no AI): skip D
 and reply part 5; plan's THIẾU go to the reply, the user then calls fill-THIEU / fallback-species. The intro = the
-screenplay's 0.x scenes, 45-90 s (`# INTRO` = `# STORY 1` = where 1.1 starts; user 2026-12-13), only Story 1.
+screenplay's 0.x scenes, 30-75 s (`# INTRO` = `# STORY 1` = where 1.1 starts; user 2026-12-14), only Story 1.
 
 Region = the video folder's name (`fa_africa_…`; old `africa_` / `amazon_`, `himalaya_` = frozen, `congo_` = amazon) or the command's
 word; neither -> ask, stop. `<video>` = the folder's parent (`D:\Chann_1_shadowCanopy\amazon_2\audios` -> `amazon_2`);
@@ -68,7 +68,7 @@ or opening REVIEW -> name the beats in the reply; never move, stretch or regener
    routing uses other track numbers: take its intent; the layout is SKILL.md "Tracks".
    Species in the library, one call: `plan.py --species lion,hyena,baboon --region <region> --video "<video>"` (comma
    or space list; `--video` adds `usable in intro + story 1: lion:614/881 ...` = clips outside the recent / opening
-   ledger). Ledger (user 2026-11-09, always, no question): intro + story 1 keep it in full (THIẾU -> prompts);
+   ledger). Ledger (user 2026-11-09, always, no question): intro + story 1 keep it in full (story 1 THIẾU -> prompts; the intro: real footage);
    from story 2 real footage of the ledger comes back (<= 2 slots a clip, penalised), AI clips never; `# LEDGER off` is gone.
 1b. **africa only, tag by species** (user 2026-10-20): cast species with < ~60 tagged clips per source ->
    `tag_source.py prepare africa_video africa_ai africa_ai_check --subject <cast,comma> --sample 60` (+ `savannah
@@ -125,7 +125,7 @@ or opening REVIEW -> name the beats in the reply; never move, stretch or regener
 
        # REGION africa                   <- always, first line of part 01
        # END 29:50                       <- target length; omit = last sentence end + 2 s
-       # INTRO 1:08                      <- the screenplay's intro end, 0:45-1:30 (mostly character shots, all Story 1)
+       # INTRO 1:08                      <- the screenplay's intro end, 0:30-1:15 (mostly character shots, all Story 1)
        # OPENING action                  <- optional: landscape (default) | action; with # BIOME savanna|rainforest (frozen: mountain|polar),
        # BIOME savanna                      # STORY 1 01:08 (chapter starts), # FAST_UNTIL, '# TURN' under a ## N:
        # STORY 1 01:08                      edit-grammar "Opening ... the hook" + biome-story-pacing.md
@@ -157,9 +157,10 @@ or opening REVIEW -> name the beats in the reply; never move, stretch or regener
      --sample 60` + the tag loop), `hook blueprint:` (ok for an intro > 0:30), `recent ledger` (clips of the last 6
      checked videos never fill slots before 15:00), a shot no clip is long enough for -> 2-3 parts (⧉).
    - Body (after story 1): THIẾU slots are filled by the substitute tiers on every run (FALLBACK "late substitute",
-     cyan); `--no-body-sub` turns it off (benchmarks). Intro WEAK picks become THIẾU (`intro WEAK -> THIẾU: n`): they
-     get prompts, their old pick stays first in the bins' alternatives.
-   - Character WEAK slots: keep plan.py's pick, except the intro + story 1 ones: judge them by the opening's hard
+     cyan); `--no-body-sub` turns it off (benchmarks). Intro WEAK picks become THIẾU (`intro WEAK -> THIẾU: n`): filled with real footage by
+     after-gen-vid / fill-THIEU, their old pick stays first in the bins' alternatives.
+   - Character WEAK slots: keep plan.py's pick, except the story 1 ones (the intro: `pin=<fragment>` only; `pin=none` is dropped
+     there, no intro prompt): judge them by the opening's hard
      rejects and continuity (`pin=<fragment>` / `pin=none`, re-run). `/doc-edit plan` judges all.
    - Audio files in `.work/library/audio_blocked.txt` (claimed tracks) are never picked. `audio thieu` -> audio-expert
      fetch, or the user says no (remove the token).
@@ -172,10 +173,9 @@ channel's last 6, fits it to 0:00 -> story 1), then `plan.py "<folder>"` again: 
 bars. Read `intro music:` / `intro beat:` (cuts not on a beat = narration onsets: say which to listen to) /
 `intro outro:` + the HOOK line. Two films of one day: run C film by film (the second skips the first's track).
 
-### D. Prompts: intro + story 1 (`references/missing-prompts.md`; a new agent per video, see above)
-`missing.py <key>` lists the THIẾU groups of the intro + story 1 (body slots are filled, never prompted; `--range=A-B` narrows
-it). Claude writes `.work/doc_edit/<key>/prompts.txt` by hand (at most 54 prompts: no bank
-generator), `--check`, `--write` -> `<video>\missing-prompt.txt`. No THIẾU there -> skip, say so.
+### D. Prompts: story 1 + Seedance (`references/missing-prompts.md`; a new agent per video, see above)
+`references/missing-prompts.md` (story 1 + Seedance; the intro gets none, user 2026-12-14; at most 54 prompts).
+No THIẾU and no Seedance slot -> skip, say so. Stop: the user generates.
 
 ### E. Place (after C and D; Resolve one video at a time)
 `place.py <key>` (no flag; `DVR_TIMELINE=channN_vidK` in front in a day project): intro + body on empty tracks (not
@@ -187,13 +187,15 @@ Then `dvr_cowork gaps` (must say 0 gaps to fill) and `dvr_cowork backups`.
 2. A2: sentences placed, backup, flagged lines (number, timecode, flag, what to listen for); or why not yet.
 3. Intro music: picked track (top 5 one line each), license line, fit, cuts not on the beat (timecodes to listen).
 4. Plan: shots, OK / WEAK / THIẾU / FALLBACK, body fallbacks to look at (scenery stand-ins), THIẾU by character in
-   the intro + story 1, audio THIẾU (slot, timecode, sound), the `truth:` numbers in one line. Opening: the hook
+   the intro (real footage: after-gen-vid / fill-THIEU fill it) + story 1, audio THIẾU (slot, timecode, sound), the `truth:` numbers in one line. Opening: the hook
    promise and form, the mute test at 0:30 / 1:00 / 1:30 (subject, event, outcome, open question), teaser integrity
    (no preview acts on the anchor animal, no outcome shown), the 1:30 reset, opening THIẾU, how story 1 ends on screen.
 5. Prompts: `<video>\missing-prompt.txt` path, count, roles per character ("báo: 3 predator_burst, 1 reaction"),
    relationship_wide clips, biology flags; the user saves the clips into `D:\AI_video\_check` (amazon),
    `D:\AI_video\_africa\_check` (africa, flat) or `D:\AI_video\_frozen\_check` (library, reusable), or one-time
    clips of this film into `<video>\shots` (same names).
+6. Seedance (the last blocks of `missing-prompt.txt`): shots, s, timecode range; the user saves the clips into
+   `<video>\shots` as the ids (`cNvK_seedanceH.mp4`).
 No "next step" line: the user calls the next command (Case 1 / Case 2, SKILL.md).
 
 User edits later -> change the beats part, expand, re-run (`/doc-edit plan`); never hand-edit plan.json. Videos placed

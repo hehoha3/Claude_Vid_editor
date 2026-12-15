@@ -123,12 +123,15 @@ class ProfileTests(unittest.TestCase):
         s = source(); s["scenes"][0]["shots"] = [{"duration_s": 6}] * 5
         with self.assertRaisesRegex(core.Stop, "voice only"): story.compile_story(s, None, p)
 
-    def test_v2_contact_words_and_calm_setup_rejected_in_one_run(self):
-        p = v2_profile(); s = source()
-        s["scenes"][3]["shots"][1]["beats"][2] = "the leopard bites the kid's flank"
+    def test_v2_gore_words_and_calm_setup_rejected_in_one_run(self):
+        p = v2_profile(); s = source()  # user 2026-12-14: contact is fine, gore / slow motion are not
+        s["scenes"][3]["shots"][1]["beats"][2] = "the leopard bites the kid's flank, then bolts"
         s["scenes"][4]["shots"][0]["action"] = "Horns clash on the ledge"
+        story.compile_story(s, None, p)
+        s["scenes"][3]["shots"][1]["beats"][2] = "the leopard bolts, blood on the kid's flank"
+        s["scenes"][4]["shots"][0]["action"] = "Horns clash in slow motion"
         with self.assertRaises(core.Stop) as e: story.compile_story(s, None, p)
-        self.assertIn("bites", str(e.exception)); self.assertIn("horns clash", str(e.exception))
+        self.assertIn("gore: 'blood'", str(e.exception)); self.assertIn("slowmo: 'slow motion'", str(e.exception))
         s2 = source(); s2["scenes"][5]["shots"][2]["beats"][1] = "mother and kid stare at each other"
         with self.assertRaisesRegex(core.Stop, "stare"): story.compile_story(s2, None, p)
         s = source()

@@ -77,8 +77,8 @@ def parse(text) -> dict:
 
 
 def ranges(intent, cfg=None, floor_s=None) -> dict:
-    """{range: [lo, hi]} in seconds ("1h" = 60-90 min). floor_s: the pipeline's shortest film (8 min), applied
-    to the policy's own lower bound only (a user's explicit minimum stays theirs)."""
+    """{range: [lo, hi], plan_floor} in seconds ("1h" = 60-90 min). floor_s: the pipeline's shortest film
+    (MIN_MINUTES = 25), applied to the policy's own lower bound only (a user's explicit minimum stays theirs)."""
     c, n = (cfg or load_config())["duration"], intent["nominal_s"]
     if intent["mode"] == "exact":
         r = (n, n)
@@ -88,7 +88,9 @@ def ranges(intent, cfg=None, floor_s=None) -> dict:
         lo, hi = intent.get("min_s"), intent.get("max_s")
         lo = lo if lo is not None else max(n * c["min"], floor_s or 0)
         r = (lo, hi if hi is not None else max(n * c["max"], lo))
-    return {"range": [round(x, 1) for x in r]}
+    # the planned script keeps a margin over the floor ("1h": >= 63:00)
+    floor = min(max(r[0], n * c["plan_min"]), r[1]) if intent["mode"] == "natural" and intent.get("min_s") is None else r[0]
+    return {"range": [round(x, 1) for x in r], "plan_floor": round(floor, 1)}
 
 
 def validate(d, actual_s, cfg=None) -> dict:

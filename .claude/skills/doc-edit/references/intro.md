@@ -1,6 +1,6 @@
 # Intro music (part of the new-video run, user 2026-10-31: no separate `/doc-edit intro` command)
 
-The intro runs 0:00 -> story 1 (`# INTRO` / `# STORY 1`, 45-90 s by the screenplay, user 2026-12-13; plan.py flags
+The intro runs 0:00 -> story 1 (`# INTRO` / `# STORY 1`, 30-75 s by the screenplay, user 2026-12-14; plan.py flags
 another length); its music ends exactly there
 (intro end = music end); it starts on the impact's hit (~0:01, user 2026-11-06), which intro.py picks at the same
 time (`dvr_cowork/impact.py`, written into intro_music.json; plan.py then puts black 0:00 -> hit and the opener on the

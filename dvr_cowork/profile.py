@@ -230,8 +230,7 @@ def context(video, phase):
         pack["contract"] = {"runtime_min": [p["runtime"]["min_minutes"], p["runtime"]["max_minutes"]],
                             "body_s": [p["body"]["shot_min_s"], p["body"]["shot_max_s"]],
                             "intro": {k: intro.get(k) for k in ("mode", "duration_s", "min_s", "max_s", "cut_min_s", "cut_max_s",
-                                                                "preferred_cut_count", "selective_speed_range") if k in intro},
-                            "animal_contact": p.get("story", {}).get("animal_contact")}
+                                                                "preferred_cut_count", "selective_speed_range") if k in intro}}
         blockers = [f"{k}: {state[k]}" for k in ("error", "blocker") if state.get(k)]
         if phase in ("voice", "prompts") and not any((v / f).is_dir() for f in ("voice", "audios/mp3")):
             blockers.append("no voice/ folder with numbered MP3s")
@@ -316,10 +315,11 @@ def main(argv=None):
     q = sub.add_parser("migrate"); q.add_argument("video"); q.add_argument("--to", type=int); q.add_argument("--apply", action="store_true")
     q = sub.add_parser("stories", help="story count + minutes per story for a runtime (vtypes)")
     q.add_argument("--minutes", type=float, required=True); q.add_argument("--n", type=int)
+    q.add_argument("--exact", action="store_true", help="the user's exact runtime: no aim above the nominal")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "detect": out = detect(a.video)
-        elif a.cmd == "stories": out = vtypes.stories(a.minutes, a.n)
+        elif a.cmd == "stories": out = vtypes.stories(a.minutes, a.n, a.exact)
         elif a.cmd == "migrate": out = migrate(a.video, a.to, a.apply)
         elif a.cmd == "context": out = context(a.video, a.phase)
         elif a.cmd == "backfill": out = backfill(a.video, a.apply)

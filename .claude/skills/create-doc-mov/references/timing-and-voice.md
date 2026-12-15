@@ -2,7 +2,7 @@
 
 ## First calculate a film budget
 
-Runtime T is not a quota: the asked N is nominal (`dvr_cowork duration parse`), T comes out of the story. With words per minute R (the measured voice; build picks it), voice word count W, nonvoice holds H and transitions X: V = 60W/R and T ≈ V + H + X; check T lands in the range, else change the story (a beat more / less), never filler. At 60:00 with R = 125:
+Runtime T is not a quota: the asked N is nominal (`dvr_cowork duration parse`), T comes out of the story. With words per minute R (the measured voice; build picks it), voice word count W, nonvoice holds H and transitions X: V = 60W/R and T ≈ V + H + X; aim T at `profile stories` `aim_min` (1h: 66:00; the planned T must be >= 63:00), else change the story (a beat more / less), never filler. At 60:00 with R = 125:
 
 | W | Approximate spoken duration | Picture/sound time left |
 | --- | ---: | ---: |
@@ -36,4 +36,4 @@ The validator confirms one duration for every block and flags any overlap or fin
 
 ## Chapter example
 
-For a 60-minute film, an editorial option is 00:00–01:10 intro (45–90 s, its own beats decide), 01:10–07:30 fast Story 1, 07:30–21:00 Story 2, 21:00–35:00 Story 3, 35:00–52:00 Story 4, 52:00–60:00 finale. This is a design example, never a fixed requirement. The first two stories may be faster when requested; later stories should develop different stakes, not replay the same chase with different animals.
+For a 60-minute film, an editorial option is 00:00–01:10 intro (30–75 s, its own beats decide), 01:10–07:30 fast Story 1, 07:30–21:00 Story 2, 21:00–35:00 Story 3, 35:00–52:00 Story 4, 52:00–60:00 finale. This is a design example, never a fixed requirement. The first two stories may be faster when requested; later stories should develop different stakes, not replay the same chase with different animals.

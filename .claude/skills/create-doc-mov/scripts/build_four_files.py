@@ -188,7 +188,7 @@ def src_story(s):
 
 
 def intro_check(scenes, shot_at=None):
-    """Intro contract (user 2026-12-13) -> (errors, review notes, mix line). 0.x scenes = the intro: 45-90 s; scene
+    """Intro contract (user 2026-12-13) -> (errors, review notes, mix line). 0.x scenes = the intro: vtypes.INTRO_MIN_S-MAX_S (30-75 s); scene
     keys `form:` (on 0.1: the opening form + why), `question:` (the scene that poses it), `cta:` (the last intro scene,
     its last line = the Like / subscribe / comment CTA); every picture shot (not black) has `src:` with >= 90 % from
     Story 1 (vtypes.intro_mix); story 1's first scene has `link:` (what from the intro it continues). Story 1 timing
@@ -306,15 +306,16 @@ def build(src_path, out, check=False):
             err.append(f"{sc['id']}: last voice block runs past the scene's voice end")
         if not sc.get("need"):
             warn.append(f"{sc['id']}: no footage status (need:)")
-    fit = duration.validate(rng, END)
-    if note := duration.advice(rng, fit):  # planned: the writer fixes the story; conformed: diagnostic only
+    chk = rng if meas else {**rng, "range": [rng.get("plan_floor", rng["range"][0]), rng["range"][1]]}
+    fit = duration.validate(chk, END)  # planned: >= plan_floor (1h: 63:00), the cut + measured voice shrink it
+    if note := duration.advice(chk, fit):  # planned: the writer fixes the story; conformed: diagnostic only
         (err if not fit["ok"] and not meas else warn).append(
-            f"runtime {duration.fmt(END)} for {intent['text']!r} ({intent['mode']}, range "
-            f"{'-'.join(map(duration.fmt, rng['range']))}): {note}")
+            f"runtime {duration.fmt(END)} for {intent['text']!r} ({intent['mode']}, {'range' if meas else 'planned'} "
+            f"{'-'.join(map(duration.fmt, chk['range']))}): {note}")
     # story count from the runtime (user 2026-11-12, dvr_cowork.vtypes.stories): scene ids k.x, 0.x = intro
     ks = {int(sc["id"].split(".")[0]) for sc in scenes if sc["id"].split(".")[0].isdigit()} - {0}
     if named and named["type"] and nominal >= MIN_MINUTES and not meta.get("stories_reason"):
-        opts = [o["stories"] for o in stories(nominal)["options"]]
+        opts = [o["stories"] for o in stories(nominal, exact=intent["mode"] != "natural")["options"]]
         if len(ks) not in opts:
             warn.append(f"{len(ks)} stories in {nominal:g} min; options {opts} (profile stories), "
                         "or a `stories_reason:` header line")
@@ -508,7 +509,7 @@ def build(src_path, out, check=False):
 SELFTEST = """=== META
 slug: Test_Film
 title: Test Film
-target: 0.5
+target: 0.5-0.75
 === BIBLE
 | ID | Species | Sex / age | Young | Markers | metaphor |
 === SP_HEAD
@@ -564,7 +565,7 @@ def selftest():
             raise AssertionError("untranslated Vietnamese was not caught")
         except SystemExit as e:
             assert "untranslated" in str(e), e
-        es = SELFTEST.replace("target: 0.5", "target: 0.5\nlang: es").replace("The river is calm.", "El río está en calma.")
+        es = SELFTEST.replace("target: 0.5-0.75", "target: 0.5-0.75\nlang: es").replace("The river is calm.", "El río está en calma.")
         src.write_text(es, encoding="utf-8")
         build(src, Path(d) / "es")  # the validator inside must accept the ES names
         names = sorted(x.name for x in (Path(d) / "es").iterdir())
@@ -583,7 +584,7 @@ def selftest():
 
 
 def intro_selftest():
-    """Intro contract at 45 / ~70 / 90 s passes, 91 s fails; 18 + 2 sources pass, 17 + 3 fail; CTA / link checked."""
+    """Intro contract at 30 / ~50 / 75 s passes, 76 s fails; 18 + 2 sources pass, 17 + 3 fail; CTA / link checked."""
     cta = {"en": "Thanks for watching ...", "vi": "Cảm ơn đã xem, hãy Like và Đăng ký kênh, comment nếu bạn yêu hoang dã."}
 
     def film(end, other=2, n=20):
@@ -596,11 +597,11 @@ def intro_selftest():
         s2 = {"id": "2.1", "start": end + 60, "end": end + 99, "lines": [], "shots": [{"id": "2.1-01", "t": end + 60, "flags": []}]}
         return intro + [s1, s2]
 
-    for end in (45.0, 70.0, 90.0):
+    for end in (30.0, 50.0, 75.0):
         e, note, mix = intro_check(film(end))
         assert not e and mix.startswith("Story 1: 18/20"), (end, e)
         assert len([x for x in note if x.startswith("duyệt")]) == 2, note  # other-story shots go to review
-    assert any("outside 45-90" in x for x in intro_check(film(91.0))[0])
+    assert any("outside 30-75" in x for x in intro_check(film(76.0))[0])
     assert any("FAIL" in x for x in intro_check(film(70.0, other=3))[0])
     f = film(70.0)
     f[0]["lines"] = [{"en": "x", "vi": "Cảm ơn đã xem."}]

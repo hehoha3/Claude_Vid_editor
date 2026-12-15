@@ -183,7 +183,7 @@ def video_report(video, project=None, tl=None) -> dict:
     ex = [tuple(e) for e in m.get("pacing_exceptions", [])]
     end = m.get("timeline_s") or m.get("planned_s")
     job = ROOT / ".work" / f"{video_key(v)}_mp3" / "plan.json"
-    de = ROOT / ".work" / "doc_edit" / video_key(v) / "plan.json"  # the intro zone = this film's real intro (45-90 s)
+    de = ROOT / ".work" / "doc_edit" / video_key(v) / "plan.json"  # the intro zone = this film's real intro (30-75 s)
     P = policy()
     if job.is_file():
         placed = None

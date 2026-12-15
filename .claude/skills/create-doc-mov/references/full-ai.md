@@ -29,10 +29,10 @@ Web search only for one specific factual claim you keep; otherwise narrate obser
   set pieces, escape method, all wording, title; no next scene a reference viewer could predict, no names, signature
   lines or distinctive images. Record `"reference_url"` + one-line `"adaptation_note"`. No transcript -> summarise
   title / description / tags, offer that the user pastes it; never invent its plot.
-- **Runtime** = nominal (>= 25; `$E8 init --duration "<the user's words>"` records it: "1h" = 60–90 min accepted,
+- **Runtime** = nominal (>= 25; `$E8 init --duration "<the user's words>"` records it: "1h" = 60–90 min accepted, write to `aim_min` (66 min),
   `exact` / a range / `max` only when said): `range` of `python -m dvr_cowork profile stories --minutes N`,
   then its stories (2+ stories, 5–12 min
-  each, Story 1 longest; hook 45–90 s, set by its voice, aim ~70). Turns (new obstacle, changed tactic, shrinking
+  each, Story 1 longest; hook 30–75 s, set by its voice, aim ~50). Turns (new obstacle, changed tactic, shrinking
   clock, reversal, decisive attempt) ~one per 1.5–2 min: 4–5 ≈ 8–9 min, 6 ≈ 10–11, 7–8 ≈ 12–15. Never stretch a
   5-turn story: a longer film gets more stories.
 - Cards + "changes?": cast as two sides with exact counts (protagonist: ibex mother + one kid; antagonist: one snow
@@ -41,7 +41,7 @@ Web search only for one specific factual claim you keep; otherwise narrate obser
 ## Write
 
 1. After "changes?": `$E8 init "<video>" --minutes <m> --title "<title>"` once (region from the folder name, wpm 155,
-   day project `vid_DDMMYY`; pins profile full_ai v2: no-contact / no-stare build check). Its `reminder` (amazon /
+   day project `vid_DDMMYY`; pins profile full_ai v2: no-gore / no-stare build check). Its `reminder` (amazon /
    africa: no prompt locks yet) -> user at once: `prompts` stops until the locks exist. Existing source: revise it, not
    the outputs; once voice or shots are issued keep that version, new folder for an incompatible rewrite. Film's
    numbers: `python -m dvr_cowork profile context "<video>" --phase author`.
@@ -59,22 +59,22 @@ Web search only for one specific factual claim you keep; otherwise narrate obser
    field; each scene changes the situation; each shot one action with start / end state; shots cover the scene
    exactly; a shot's `characters` = its complete visible cast, its text (+ inherited scene `direction` / `location`)
    names only them. `hook_role` + `spoiler:false` only on strong unresolved body moments: ≥ 1 each for threat,
-   vulnerability, pursuit, obstacle, unanswered, about one per hook cut **in Story 1** (hook s ÷ 3: 70 s ≈ 23; a role
-   may hold several): the hook takes ≥ 90 % of its cuts from Story 1, never fills from Story 2+. `build` rejects contact
-   verbs in `action` / `end_state` / beats (bite, gore, ram, grab, pin, shove, knock down, kill, wound, blood, horns
-   clash…): write the miss ("swipes past a body length short"). `"lang"` (en / es, step 1) at the top; `vi` by Claude
+   vulnerability, pursuit, obstacle, unanswered, about one per hook cut **in Story 1** (hook s ÷ 3: 50 s ≈ 17; a role
+   may hold several): the hook takes ≥ 90 % of its cuts from Story 1, never fills from Story 2+. `build` rejects gore
+   words in `action` / `end_state` / beats (blood, wound, flesh, death, dead prey, feeding, suffering) and slow-motion /
+   rear-POV / oversaturated words: contact is fine (input/plan.md, user 2026-12-14). `"lang"` (en / es, step 1) at the top; `vi` by Claude
    in the same Write: complete, natural, the narrator's calm tone.
 6. `$E8 build "<video>" && $E8 validate "<video>"`; targeted Edits (never rewrite the file), rerun. Then judge what the
    compiler can't: hook / setup narration vs visible events and payoff, originality (adaptations: not the reference's
    beat order), factual claims.
-7. **Self-check**: first clash right after the setup (before 03:00), passages + reversal each, no standing / staring / posing shot, no body contact
+7. **Self-check**: first clash right after the setup (before 03:00), passages + reversal each, no standing / staring / posing shot, no gore
    in any beat.
 8. **Report** in Vietnamese, then **stop** (no voice, shots or Resolve):
    ```
    **<video>** · Chann_<n> · full-AI · <m:ss> — <title>
    Archetype + motive / dual peril / clock / chokepoint / reversal (one line each)
-   hook (00:00–m:ss, 45–90 s) · setup · per story: each passage one line (mm:ss) · ending
-   Story-1 DNA: first clash mm:ss · passages n (reversal each) · contact none
+   hook (00:00–m:ss, 30–75 s) · setup · per story: each passage one line (mm:ss) · ending
+   Story-1 DNA: first clash mm:ss · passages n (reversal each) · contact shots n · gore none · slow-mo words none
    Build: runtime · voice blocks (= mp3) · words · occupancy · prompts
    File: [screenplay] · [transcript] · [timestamp] · [visual_plan] · voice -> <video>\voice\1.mp3…N.mp3
    ```
@@ -121,13 +121,12 @@ respect; a hunt ends in a failed attempt, a retreat or an off-screen implication
 - **Action palette** (most shots): run, sprint, chase across scree and snow, pounce, lunge, wall jump (off
   near-vertical rock), rock / cliff climb, gap leap, skid down a snow chute, flight from rockfall / snow slide, rear
   and charge.
-- **No contact**: charges, rearing, feints, swipes and lunges that **miss** ("horns swing past a body length apart"),
-  dodges, chase-offs; no hit, bite, grab, shove or horns meeting. Near miss = climax beat; outcome = retreat, fall-back,
-  chase-off. Ingest QC rejects contact clips.
+- **Contact, no gore** (user 2026-12-14): pounces that land, grapples, horns clashing are fine; no blood / wounds /
+  death / feeding (build gate `gore`). Near miss or contact = climax beat; outcome = retreat, fall-back, chase-off.
 - **Dual peril**: a living + a natural threat that interact (the blizzard hides the leopard's approach), both by 00:18,
   both active through the body: predator pauses -> nature presses, and vice versa.
 
-### 3. Opening: hook 45–90 s + 30 s setup (triangle hook by ~00:18)
+### 3. Opening: hook 30–75 s + 30 s setup (triangle hook by ~00:18)
 
 - 0–6 s **visual hook**: the most arresting unresolved image the body will produce, with its natural sound. The first
   voice block opens with the **narrative hook**: one film-specific stakes sentence, *situation + why it's fatal + the
@@ -150,7 +149,7 @@ respect; a hunt ends in a failed attempt, a retreat or an off-screen implication
 
 1. **Ticking clock**: a visible deadline (storm wall over the pass, sinking sun), re-shown as it shrinks.
 2. **Chokepoint**: escape narrows to one option (one-hoof ledge, snow bridge), established before it matters.
-3. **Role reversal**: the expected victim turns the tables without contact (prey wheels and feints, the herd forms a
+3. **Role reversal**: the expected victim turns the tables (prey wheels and feints, the herd forms a
    horn wall); tease 00:24–00:30, first clash at 01:00.
 
 Scene unit (~60 s): unstable situation → sudden failure → improvised defence using terrain → decisive leap / stand that
@@ -238,8 +237,8 @@ name anyone outside it.
   Locations describe rock, never animals.
 
 Scene fields: `id`, `title`, `phase` (hook/setup/story/ending), `change` (what changes), `shots`, `voice`. First scene =
-the hook: `voice` only, no `shots` key (`build` makes one `HOOK` window from its voice: v2 45–90 s, frame 0 to the
-black into story 1, aim ~70, a voice past 90 s fails; v1 pins 90 s ± 20 %; `/doc-edit hook` tiles it with 2–4 s cuts
+the hook: `voice` only, no `shots` key (`build` makes one `HOOK` window from its voice: v2 30–75 s, frame 0 to the
+black into story 1, aim ~50, a voice past 75 s fails; v1 pins 90 s ± 20 %; `/doc-edit hook` tiles it with 2–4 s cuts
 from reviewed body sources, no extra prompts). Second = the 30 s setup (v3: 6–10 shots of 3–5 s; v1 / v2: five
 6 s). Final = ending. Main scenes: any number of shots in the pinned range (v3: 3–7 s, mostly 3–5) summing to target
 runtime. IDs unique.

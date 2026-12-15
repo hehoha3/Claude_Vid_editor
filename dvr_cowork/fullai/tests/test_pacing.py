@@ -125,7 +125,7 @@ class LegacyGuard(unittest.TestCase):
 INTRO = """=== META
 slug: P
 title: P
-target: 2
+target: 2-3
 pacing: {v}
 === BIBLE
 | male female young | metaphor |

@@ -1,7 +1,7 @@
 """Prompt rules shared by both engines (user 2026-11-05): footage+AI missing.py and full-AI dvr_cowork.fullai.story.
 
-Every generated shot: no physical contact between animals, every animal in frame keeps moving, never a silent
-stare-down. 8p prompts add the character / environment / light locks; 1h prompts do not. Every prompt carries the
+Every generated shot (user 2026-12-14, input/plan.md): real contact allowed but no gore, every beat at real speed, no
+rear-diagonal POV, natural colors, every animal in frame keeps moving, never a silent stare-down. 8p prompts add the character / environment / light locks; 1h prompts do not. Every prompt carries the
 shot_id + slot + length and the prompt as one paragraph, in missing-prompt.txt (user 2026-11-17).
 """
 import csv
@@ -10,13 +10,26 @@ import math
 import re
 from pathlib import Path
 
-# Contact verbs (a keyword gate, not proof: QC still views the frames).
-CONTACT = re.compile(r"\b(?:bit(?:e|es|ing|ten)|gor(?:e|es|ed|ing)|ram(?:s|med|ming)|headbutt\w*|tackl\w+|"
-                     r"grab(?:s|bed|bing)?|seiz(?:e|es|ed|ing)|pins? (?:it|him|her|them|down)|(?<!ears )(?<!ear )pinned(?! back)|shov(?:e|es|ed|ing)|"
-                     r"knock(?:s|ed)? (?:down|over|into)|kill(?:s|ed|ing)?|wound(?:s|ed)?|blood(?:y)?|"
-                     r"makes? contact|jaws (?:close|clamp)\w*|claws? (?:rake|sink|into)\w*|horns (?:meet|lock|clash)\w*|"
-                     r"collid\w+|wrestl\w+|grappl\w+|drags? (?:it|him|her|the (?:prey|carcass|body))|"
-                     r"strikes? (?:it|him|her|the)|struck)\b", re.I)
+# Gore (user 2026-12-14: bites, grabs, pins, tackles, rams, grapples, claws hooking the hide are real contact and fine;
+# blood, wounds, death and feeding stay off screen). A keyword gate, not proof: QC still views the frames.
+GORE = re.compile(r"\b(?:blood\w*|gor(?:e|y)|wound(?:s|ed)?|flesh|entrails|guts|dismember\w*|disembowel\w*|"
+                  r"kill(?:s|ed|ing)|kills? (?:it|him|her|them|the)|maul\w* to death|dies|dying|death|corpse|carcass\w*|"
+                  r"lifeless|dead\b(?! (?:tree|wood|grass|branch\w*|leaves|logs?|reeds?|stumps?))|"
+                  r"(?:eat|eats|eating|feed|feeds|feeding) on (?:the |its |a )?(?:prey|carcass|meat|kill|body)|"
+                  r"suffer\w*|agony|in pain)\b", re.I)
+# Slow-motion words (user 2026-12-14: fights came back slow; "a slow push-in" camera move stays allowed). "drifts"
+# stays out: drifting mist / dust is the motion of an environment clip.
+SLOWMO = re.compile(r"\b(?:slow[- ]?(?:motion|mo)|slowly|high[- ]speed camera|phantom|(?:120|240) ?fps|cinematic|"
+                    r"bbc|nat ?geo|national geographic|majestic|graceful(?:ly)?|glid(?:e|es|ing)|soar\w*|"
+                    r"float(?:s|ing)?|hangs? in the air|suspended in mid-?air|launch\w* upward|time seems to stop|"
+                    r"every detail frozen)\b", re.I)
+# User 2026-12-14, permanent: never the POV from diagonally behind a running animal, past its body to the prey.
+CAMERA = re.compile(r"\b(?:over[- ](?:the[- ])?shoulder|from behind (?:its|the|a) (?:shoulder|hip|back|stalker|predator|hunter)|"
+                    r"(?:pov|point[- ]of[- ]view)\b[^.,;]{0,40}\b(?:behind|past|over)|looking (?:forward )?past (?:its|the) "
+                    r"(?:body|back|shoulder)|behind the (?:running|chasing) (?:cat|animal|predator))\b", re.I)
+# User 2026-12-14: rich / deep colors kill realism; ungraded true-to-life camera colors (HEAD says it).
+OVERSAT = re.compile(r"\b(?:vivid|vibrant|saturated|(?:rich|deep) colou?rs?|deep (?:gold|golden|orange|amber|green)|punchy|"
+                     r"hdr|teal[- ]and[- ]orange|colou?r[- ]graded|dramatic grade|golden[- ]hour glow)\b", re.I)
 # Silent stare-downs: two animals frozen, looking at each other.
 STARE = re.compile(r"\b(?:star(?:e|es|ing)|gaz(?:e|es|ing)|look(?:s|ing)?|glar(?:e|es|ing)) at each other\b|"
                    r"\blocks? eyes\b|\beyes lock(?:ed)?\b|\bface to face\b|\bstare-?down\b|\bstand-?off\b", re.I)
@@ -31,38 +44,39 @@ NEG = re.compile(r"\b(?:no|not|never|without|avoid)\b[^,.;]*", re.I)  # "no stan
 # one negative stays at the end of TAIL.
 SPEED = "Real-time footage at true natural speed (1x playback, 24 fps, natural motion blur, every movement at its real-world pace)"
 # Appended to every prompt of both engines, after the authored text (so the gates never read it).
-TAIL = ("Every animal in frame keeps moving for the whole shot (running, turning, stepping, scanning, ears and tail "
-        "alive); never standing still, never silently staring at each other. No physical contact between animals: "
-        "every lunge, swipe or charge misses by a body length. Natural anatomy, consistent screen direction, one "
-        "continuous shot with no cuts, no blood, no gore, no narration, no music, natural sound only, no text, "
-        "no logos, no watermark, no slow motion, no speed ramp.")
-# Real-speed verbs: a clip under 5 s with one beat needs one (or two actions joined by "then"), else the generator
-# stretches a single small action over the clip = slow motion (user 2026-11-10). "spring" stays out: "frozen spring".
+TAIL = ("Every animal in frame keeps moving for the whole shot, never standing still, never silently staring at each "
+        "other. Contact is real and forceful but shows no blood, no open wounds, no gore and no death on screen. "
+        "Natural anatomy, correct number of animals and limbs, no merging or morphing bodies, consistent screen "
+        "direction, one continuous shot with no cuts, natural sound only, no narration, no music, no text, no logos, "
+        "no watermark. Real-time speed throughout: no slow motion, no speed ramp, no high-frame-rate look.")
+# Real-speed verbs: every beat needs one (or two actions joined by "then"), else the generator stretches a single
+# small action over the clip = slow motion (user 2026-11-10; every beat of every clip, fight verbs too, user
+# 2026-12-14). "spring" stays out: "frozen spring".
 FAST = re.compile(r"\b(?:run|runs|running|ran|sprint\w*|bolt\w*|dash\w*|rac(?:e|es|ing)|gallop\w*|charg(?:e|es|ing)|"
                   r"lung(?:e|es|ing)|leap\w*|jump\w*|bound(?:s|ing)|pounc\w+|scrambl\w+|flee\w*|fled|chas(?:e|es|ing)|"
                   r"dart\w*|burst\w*|explod\w+|swerv\w+|veer\w*|wheel(?:s|ing)|whip\w*|spin\w*|plung\w+|div(?:e|es|ing)|"
                   r"dove|splash\w*|flap\w*|swoop\w*|launch\w*|scatter\w*|stamped\w+|hurtl\w+|careen\w*|skid\w*|"
                   r"tumbl\w+|surg(?:e|es|ing)|swing(?:s|ing)|swung|hop(?:s|ping)?|takes? off|taking off|zigzag\w*|"
-                  r"accelerat\w+|full[- ]speed|flat out)\b", re.I)
+                  r"accelerat\w+|full[- ]speed|flat out|slam\w*|snap\w*|clamp\w*|swat\w*|swip\w+|rak(?:e|es|ing)|"
+                  r"hook(?:s|ed|ing)?|tackl\w+|wrestl\w+|grappl\w+|twist\w*|thrash\w*|buck(?:s|ed|ing)|kick\w*|"
+                  r"rear(?:s|ed|ing)|clash\w*|shov\w+|drag(?:s|ged|ging)?|jerk\w*|wrench\w*|roll(?:s|ed|ing))\b", re.I)
 THEN = re.compile(r"\bthen\b", re.I)
-SIZES = re.compile(r"\b(extreme wide|very wide|wide|establishing|medium[- ]long|medium|close[- ]up|extreme close[- ]up|"
+SIZES = re.compile(r"\b(extreme wide|very wide|medium[- ]wide|wide|establishing|medium[- ]long|medium|close[- ]up|extreme close[- ]up|"
                    r"detail|aerial|top-down)\b", re.I)
 
 
 # Header of every 1h prompt (input/SKILL.md formula): the clip's own length, camera, place, light.
 HEAD = (SPEED + ". Wildlife documentary, ultra-photorealistic 4K, {s}single continuous shot, 16:9, shot on {cam}, "
-        "{place}, {light}.")
+        "{place}, {light}. Natural true-to-life colors like ungraded camera footage: neutral white balance, moderate "
+        "natural saturation, realistic skin, fur, grass and sky tones.")  # colors: user 2026-12-14
 
 
-def paced(beats, clip_s):
-    """Pace gate shared by both engines: None, or the problem of a clip under 5 s carried by one slow beat."""
-    if not clip_s or clip_s >= 5 or len(beats) != 1:
-        return None
-    b = NEG.sub("", beats[0])
-    if FAST.search(b) or THEN.search(b):
-        return None
-    return (f"pace: one beat in a {clip_s:g} s clip needs a real-speed verb (sprints, bolts, leaps, scrambles...) or "
-            "two actions joined by 'then'; one small action gets stretched into slow motion")
+def paced(beats):
+    """Pace gate shared by both engines (every beat, user 2026-12-14): None, or the first beat without a real-speed
+    verb or two actions joined by 'then'."""
+    slow = [b for b in beats if not (FAST.search(NEG.sub("", b)) or THEN.search(b))]
+    return slow and (f"pace: '{slow[0][:50]}' needs a real-speed verb (bolts, slams, snaps, tackles, bucks...) or two "
+                     "actions joined by 'then'; one small action gets stretched into slow motion") or None
 
 
 def shot_id(video, n):
@@ -85,18 +99,23 @@ def render(cam, place, light, beats, d=None):
 
 
 def dur_s(seconds):
-    """Generated clip length for a timeline slot: the slot + 1 s, up to the half second (user 2026-11-09, both video
-    types: 4 -> 5, 3.2 -> 4.5, 8.7 -> 10)."""
-    return math.ceil((float(seconds) + 1) * 2 - 1e-9) / 2
+    """Generated clip length for a timeline slot: the slot + 1 s, up to the whole second, at least 4 s (user
+    2026-12-14, every video type and Seedance: 4 -> 5, 3.2 -> 5, 2 -> 4, 8 -> 9)."""
+    return max(4, math.ceil(float(seconds) + 1 - 1e-9))
+
+
+GATES = (("gore", GORE, "contact is fine; no blood, wounds, death or feeding on screen"),
+         ("stare", STARE, "keep both animals moving"), ("motion", CALM, "every animal keeps moving"),
+         ("slowmo", SLOWMO, "every action at real 1x speed"),
+         ("camera", CAMERA, "rear-diagonal POV past the animal's body is banned, user 2026-12-14"),
+         ("color", OVERSAT, "natural ungraded colors, moderate saturation"))
 
 
 def issues(text):
-    """Contact / stare / pose words in what the prompt asks for (its 'no ...' clauses removed)."""
+    """Gore / stare / pose / slow-motion / banned-camera / oversaturation words in what the prompt asks for (its
+    'no ...' clauses removed)."""
     pos = NEG.sub("", text)
-    out = [f"contact: '{m[0].lower()}' (animals never touch; write the miss)" for m in CONTACT.finditer(pos)]
-    out += [f"stare: '{m[0].lower()}' (keep both animals moving)" for m in STARE.finditer(pos)]
-    out += [f"motion: '{m[0].lower()}' (every animal keeps moving)" for m in CALM.finditer(pos)]
-    return list(dict.fromkeys(out))
+    return list(dict.fromkeys(f"{k}: '{m[0].lower()}' ({why})" for k, rx, why in GATES for m in rx.finditer(pos)))
 
 
 def shot_size(camera):
@@ -146,16 +165,22 @@ def prompt_rows(vdir):
 
 
 if __name__ == "__main__":
-    assert [dur_s(x) for x in (3.2, 5, 3.5, 6, 8.7, 2.0, 4)] == [4.5, 6.0, 4.5, 7.0, 10.0, 3.0, 5.0]
-    assert issues("A lioness sprints left to right, no standing still, no bite") == []
-    assert issues("the leopard bites the kid")[0].startswith("contact")
+    assert [dur_s(x) for x in (3.2, 5, 3.5, 6, 8.7, 2.0, 4, 8, 1.2)] == [5.0, 6.0, 5.0, 7.0, 10.0, 4.0, 5.0, 9.0, 4.0]
+    assert issues("A lioness sprints left to right, no standing still, no blood") == []
+    assert issues("the leopard bites the kid") == [] and issues("jaws clamp onto the zebra's muzzle, it drags it") == []
+    assert issues("blood pours from the wound")[0].startswith("gore")
+    assert issues("a slow-motion leap")[0].startswith("slowmo") and issues("a slow push-in on the lion") == []
+    assert issues("over-shoulder POV behind the cheetah")[0].startswith("camera")
+    assert issues("vivid saturated colors")[0].startswith("color")
+    assert issues("hyenas drive the lioness off her kill past a dead tree") == []
     assert issues("two ibex stare at each other on the ledge")[0].startswith("stare")
     assert issues("the fox stands still, watching")[0].startswith("motion")
     assert issues(TAIL) == []
-    assert paced(["A golden cat trots left to right"], 4.5).startswith("pace")
-    assert paced(["A golden cat bolts left to right"], 4.5) is None and paced(["trots, then turns"], 4.5) is None
-    assert paced(["no running, it trots"], 4.5) and paced(["trots"], 6) is None and paced(["a", "b"], 4.5) is None
+    assert paced(["A golden cat trots left to right"]).startswith("pace")
+    assert paced(["A golden cat bolts left to right"]) is None and paced(["trots, then turns"]) is None
+    assert paced(["no running, it trots"]) and paced(["bolts", "trots"]) and paced(["rear, clash and crash"]) is None
     assert shot_id(r"D:\Chann_3_Wild\africa_101126_6", 9) == "c3v6_9" and shot_id(r"C:\tmp\x", 9) == "9"
+    assert shot_size("medium-wide 300mm pan") == "medium-wide" and shot_size("medium close-up") == "medium"
     assert render("long lens", "savanna", "daylight", ["a"], 4.5).startswith(SPEED + ". Wildlife documentary")
     import tempfile
     with tempfile.TemporaryDirectory() as d:

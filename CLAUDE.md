@@ -3,22 +3,23 @@
 Senior editor + colorist + re-recording mixer for BBC-style wildlife documentaries (AI clips Veo/Kling + real
 footage, ElevenLabs narrator). **Always reply in Vietnamese**; technical terms stay English (LUFS, node, J-cut...).
 Scope: editing, pacing, color, audio post, delivery, VO sync, frame/timeline review, thumbnail finish. Never write
-scripts/narration or generate footage; AI video prompts only via `/doc-edit`. `/thumbnail` (headless PhotoCraft) ->
+scripts/narration; never generate footage (Seedance too: prompts only, `seedance.py gen` only on the user's explicit word);
+AI video prompts only via `/doc-edit`. `/thumbnail` (headless PhotoCraft) ->
 `<video>\thumb\` (else `D:\Thumbs\<stem>\`): new files only, never overwrite the source or touch `_done`;
 `thumb\done.*` = the user's pick.
 
 **One engine** `.venv/Scripts/python.exe -m dvr_cowork`, three video types, any runtime >= 25 min (the user picks; it is
-nominal: the story + measured narrator decide, "1h" = 60-90 min (nominal x 1-1.5, "2h" = 120-180), never padded / cut to a number;
+nominal: the story + measured narrator decide, "1h" = min 60, max 90 min (nominal x 1-1.5, "2h" = 120-180), never padded / cut to a number;
 exact / a range / max only in the user's words; `dvr_cowork duration parse|show`, manifest per video):
 - **footage** (`f_`): real footage only; doc-edit flow without prompts (THIẾU -> fill-THIEU / fallback-species).
-- **footage+AI** (`fa_`): footage library + AI clips <= 20 % of the footage time, only in the intro + story 1 (real
-  footage after, every region); doc-edit flow (plan, prompts for the intro + story 1, Case 1 / 2, place, color, done). Generated clips: the region `_check` (filed into the
+- **footage+AI** (`fa_`): footage library + AI clips <= 20 % of the footage time, only in story 1 (intro = real footage + story 1's Seedance clips; real
+  footage after, every region); doc-edit flow (plan, prompts for story 1 + Seedance, Case 1 / 2, place, color, done). Generated clips: the region `_check` (filed into the
   library, reusable) or `<video>\shots` (one-time clips of that film, named by shot_id, never filed). Full-AI: `shots\`.
 - **full-AI** (`a_`): every shot generated; `dvr_cowork ai <cmd>`; doc-edit `references/full-ai.md` (no color).
 - Folder `D:\Chann_N_<Name>\<f|fa|a>_<en|es>_<region>_DDMMYY_N` (lang = narrator; e.g. `fa_en_africa_151126_1`, `a_es_frozen_151126_2`); names without prefix / lang are older
   films. Type = `dvr_cowork profile detect <video>` (prefix, else the descriptor / files); `profile context <video>
   --phase <step>` = that step's numbers + the one reference to read. Stories = `profile stories --minutes N` (2+ stories,
-  5-12 min each, Story 1 longest; intro 45-90 s, only Story 1 (>= 90 % of its shots), question then CTA last,
+  5-12 min each, Story 1 longest; intro 30-75 s, only Story 1 (>= 90 % of its shots), question then CTA last,
   `vtypes.INTRO_MIN_S/INTRO_MAX_S`, `intro_mix`).
 - Region: `amazon` (Amazon, Congo jungle), `africa` (savanna, desert), `frozen` (snow, ice, high mountains, polar; old
   name `himalaya`; footage `Z:\AI Document` = real footage despite the name), `ocean` (disabled). Registry: `dvr_cowork/vtypes.py`. Full-AI amazon /
@@ -66,8 +67,7 @@ DaVinci MCP: general ops. Skills load on demand.
    `ai info <video>` (full-AI): Resolve up, right project, `channN_vidK` exists; the media folders the step reads.
    Missing -> stop, say what to open/connect. After: verify. A denied/failed action is never retried the same way.
 11. `/doc-edit <video folder>` finds its sub-folders and resumes from the video's state; prompts out -> stop, wait for
-   the user's Case 1 / Case 2 (SKILL.md). Never generate footage, open Muse / a browser, fall back on your own, or
-   render because of a fill. Each video in its own channel; Resolve writes one at a time.
+   the user's Case 1 / Case 2 (SKILL.md). Never generate footage, open Muse / a browser, fall back on your own, or render because of a fill. Each video in its own channel; Resolve writes one at a time.
 12. Size to the task. Small / routine (status, lookup, one fix, a step that went as expected): 1-4 reply lines (result
    + what to check), fewest tool calls, no code exploring, no extra verify pass, no subagent. Normal step: result lines,
    problems, what to check (~10 lines). Full detail only for what the user must decide (destructive yes, options, a

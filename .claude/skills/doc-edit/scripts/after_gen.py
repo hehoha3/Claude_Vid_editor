@@ -5,7 +5,7 @@ User 2026-11-13: the generated clips of a video live ONLY in its own <video>\\sh
 shot_id; one-time: never tagged, never filed, never another video's slot). The region _check is the shared library
 folder (`/doc-edit ingest`), never read here.
 
-    .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/after_gen.py finish <video folder>
+    .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/after_gen.py finish <video folder> [--no-seedance]
         prep, then plan --sub-broad -> place --fill -> gen_swap --apply -> gaps -> fill-report -> reframe --fill-only (letterbox zoom) -> light.py plan + apply -> the 4 black fades
         (each Resolve write backs up first); full-AI (<video>\\.production): ai shots-ready --apply only, Claude goes on
         with references/full-ai.md B
@@ -22,13 +22,14 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path[:0] = [str(ROOT)]
 sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)  # a log file shows each step as it ends
 from dvr_cowork import jobs  # noqa: E402
-from dvr_cowork.prompt_rules import prompt_rows  # noqa: E402  missing-prompt.txt (or an older video's .csv)
+from dvr_cowork.prompt_rules import prompt_rows  # noqa: E402  missing-prompt.txt (Seedance blocks included) or an older video's .csv
 from dvr_cowork.resolve_ops import use_channel  # noqa: E402
 from dvr_cowork.videokey import video_key  # noqa: E402
 from dvr_cowork.vtypes import shot_media  # noqa: E402
 
 PY = str(ROOT / ".venv/Scripts/python.exe")
 SK = ROOT / ".claude/skills"
+NO_SEED = [x for x in sys.argv if x == "--no-seedance"]  # user 2026-12-15: intro takes the film's other generated clips
 
 
 def run(args, keep=r".", last=6, env=None):
@@ -84,7 +85,7 @@ def finish(vdir):
     key = prep(vdir)  # one call (2026-11-14): the check stops the run on copying / broken clips
     tl = os.environ["DVR_TIMELINE"]
     print("[2] plan --sub-broad (whole V1)")
-    run([SK / "doc-edit/scripts/plan.py", vdir / "audios", "--sub-broad"], keep=r"^generated|^shots/|spec errors|WARNING slot",
+    run([SK / "doc-edit/scripts/plan.py", vdir / "audios", "--sub-broad", *NO_SEED], keep=r"^generated|^shots/|spec errors|WARNING slot",
         last=15)  # DVR_CHANNEL: set by use_channel, inherited
     md = vdir / "plan.md"
     if md.exists():  # its 3rd line = the status counts; read only the head of a long plan.md
@@ -119,7 +120,7 @@ def finish(vdir):
 
 
 if __name__ == "__main__":
-    a = sys.argv[1:]
+    a = [x for x in sys.argv[1:] if x != "--no-seedance"]
     if len(a) < 2 or a[0] not in ("prep", "finish"):
         raise SystemExit(__doc__)
     v = Path(a[1])

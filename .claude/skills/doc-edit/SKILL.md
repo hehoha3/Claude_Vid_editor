@@ -1,6 +1,6 @@
 ---
 name: doc-edit
-description: Documentary edit in Resolve, three types (footage f_, footage+AI fa_, full-AI a_), any region (amazon / africa / frozen), >= 25 min - footage types: new video(s), plan, missing-prompts (fa_), logo, delogo, ingest, fill, fill-THIEU, after-gen-vid, color, place, reframe, done (render + SEO.md), seo, status; full-AI: voice -> prompts, shots -> film on its timeline, review, done. Use for /doc-edit, a pasted `D:\Chann_*\<video>` path, "lên plan / prompt cho shot thiếu", "lấp slot thiếu", "đồng bộ màu", "check folder _check", "đã gen video xong", "/scan-source /tag-source và tiếp", "voice xong / shots xong", "xong video", "viết SEO / title / tags".
+description: Documentary edit in Resolve, three types (footage f_, footage+AI fa_, full-AI a_), any region (amazon / africa / frozen), >= 25 min - footage types: new video(s), plan, missing-prompts (fa_, + Seedance), logo, delogo, ingest, fill, fill-THIEU, after-gen-vid, color, place, reframe, done (render + SEO.md), seo, status; full-AI: voice -> prompts, shots -> film on its timeline, review, done. Use for /doc-edit, a pasted `D:\Chann_*\<video>` path, "lên plan / prompt cho shot thiếu", "lấp slot thiếu", "đồng bộ màu", "check folder _check", "đã gen video xong", "/scan-source /tag-source và tiếp", "voice xong / shots xong", "xong video", "viết SEO / title / tags".
 model: sonnet
 ---
 
@@ -21,7 +21,7 @@ candidate sets) -> one AskUserQuestion: each candidate (path, count, missing / e
 `.venv/Scripts/python.exe -m dvr_cowork profile detect "<video>"` -> `type` + `engine` + `region` (prefix `f_` / `fa_` /
 `a_` of the folder, else the descriptor / files of an older film; `unknown` -> ask).
 - **full_ai** (a_, old full_ai_mountain) -> `references/full-ai.md` only (`dvr_cowork profile context "<video>" --phase <step>`).
-- **footage_ai** (fa_, old footage_ai_long) -> everything below; AI <= 20 % of the footage time, only in the intro + story 1 (plan.py open_ok, every region).
+- **footage_ai** (fa_, old footage_ai_long) -> everything below; AI <= 20 % of the footage time, only in story 1 (plan.py open_ok, every region); the intro = real footage + Story 1's Seedance clips (user says no Seedance -> `--no-seedance`: the film's other generated clips).
 - **footage** (f_) -> everything below without AI: plan.py leaves AI clips out, no missing-prompts / Case 1 / ingest /
   after-gen-vid / logo; THIẾU after the plan -> tell the user, then `fill-THIEU` or `fallback-species` on their word.
 - **ocean_long**: disabled, the router refuses it.
@@ -59,9 +59,9 @@ the intro of another video of its channel within 7 days (plan.py `intro week` li
 planned-only videos and "7. Open" clips included; never lift it by hand.
 
 ## After the prompts: Case 1 / Case 2 per video
-`/doc-edit <audios...>` ends when the video is placed and `missing-prompt.txt` (intro + story 1) is out: reply THIẾU
-count + timecode ranges + prompt numbers, then wait (never a fallback; Claude never opens Muse / Chrome or generates
-footage). State: `python -m dvr_cowork.jobs status`. The user decides per video; record it with
+`/doc-edit <audios...>` ends when the video is placed and `missing-prompt.txt` (story 1 + Seedance) is out: reply THIẾU
+count + timecode ranges + prompt numbers, then wait (never a fallback; Claude never opens Muse / Chrome and never
+generates footage; Seedance clips: `<video>\shots\cNvK_seedanceH.mp4`, placed by after-gen-vid like the others). State: `python -m dvr_cowork.jobs status`. The user decides per video; record it with
 `jobs decide <video> ingest|fill-existing "<their words>"`:
 - **Case 1** ("đã generate / lưu clip vào `shots`") = `/doc-edit after-gen-vid <video>`. Clip -> slot = its name
   (`shot_id` of `missing-prompt.txt`); `still copying` -> wait; `broken` -> list for the user; a clip not named after
@@ -100,16 +100,16 @@ The folder name says it (`fa_africa_*`; old `africa_*`, `himalaya_*` = frozen, `
 with truth tokens `sex=` `age=` `out=kill` `xact=` `no=` that plan.py enforces; no true clip = THIẾU). `story.py brief`
 -> beat sheet -> `story.py expand` -> spec.txt (new-video.md B1-B2). Before a spec read
 `references/biome-story-pacing.md` (`# BIOME savanna` / `rainforest`). Opening: black + riser -> impact at ~0:01, the
-epic opener on the hit, then Story 1 only to the intro end (45-90 s; edit-grammar "Opening").
+epic opener on the hit, then Story 1 only to the intro end (30-75 s; edit-grammar "Opening").
 
 ## Commands
 | command (user's words) | runs | reply |
 |---|---|---|
 | `/doc-edit <video folder>` of a full-AI film | `references/full-ai.md` A: audio on the timeline + `missing-prompt.txt`, stop (same as footage types, user 2026-11-24) | that file's replies |
-| `/doc-edit <audios-folder> [...]` | `references/new-video.md` per video: preflight -> A narration (background) + B plan -> C intro music + re-plan -> D prompts (intro + story 1) -> E place on empty tracks; several folders = one agent per video for B, then a new one per video for D (never resume B: expired cache), A / C / E one after the other | new-video reply |
-| `/doc-edit after-gen-vid <video>` ("đã gen video xong") | ONE `after_gen.py finish <video>` (run_in_background): jobs check of `<video>\shots` only (user 2026-11-13; no tagging; copying / broken -> STOP) -> plan `--sub-broad` (= fill-THIEU incl. last resort: THIẾU 0, no black slot) -> place `--fill` -> `gen_swap.py --apply` (V1 items at a generated clip's slot replaced, Orange, backup) -> `place.py --a1-only` (footage+AI: AI audio on free A1) -> gaps -> fill-report -> `reframe.py --fill-only --apply` (top/bottom bars -> light zoom, backup) -> light.py plan + apply (backup) -> the 4 black fades last (user 2026-11-24: on the timeline for review, not only at render) -> frame check (Working rules); the command = the yes for all of it. Full-AI film: the same command = `references/full-ai.md` B (after_gen.py runs `ai shots-ready`, then hook review, sounds, `ai finish`) | one reply: shots clips checked (stray / broken), generated used / unused, placed, swapped, THIẾU left, color spread, frames checked, backups |
+| `/doc-edit <audios-folder> [...]` | `references/new-video.md` per video: preflight -> A narration (background) + B plan -> C intro music + re-plan -> D prompts (story 1 + Seedance) -> E place on empty tracks; several folders = one agent per video for B, then a new one per video for D (never resume B: expired cache), A / C / E one after the other | new-video reply |
+| `/doc-edit after-gen-vid <video> [--no-seedance]` ("đã gen video xong"; "không có Seedance" = the flag) | ONE `after_gen.py finish <video> [--no-seedance]` (run_in_background): jobs check of `<video>\shots` only (user 2026-11-13; no tagging; copying / broken -> STOP) -> plan `--sub-broad` (= fill-THIEU incl. last resort: THIẾU 0, no black slot) -> place `--fill` -> `gen_swap.py --apply` (V1 items at a generated clip's slot replaced, Orange, backup) -> `place.py --a1-only` (footage+AI: AI audio on free A1) -> gaps -> fill-report -> `reframe.py --fill-only --apply` (top/bottom bars -> light zoom, backup) -> light.py plan + apply (backup) -> the 4 black fades last (user 2026-11-24: on the timeline for review, not only at render) -> frame check (Working rules); the command = the yes for all of it. Full-AI film: the same command = `references/full-ai.md` B (after_gen.py runs `ai shots-ready`, then hook review, sounds, `ai finish`) | one reply: shots clips checked (stray / broken), generated used / unused, placed, swapped, THIẾU left, color spread, frames checked, backups |
 | `/doc-edit plan` | B2-B3 of new-video.md (`story.py expand` when beats exist) with the WEAK pin round | B reply part 3 |
-| `/doc-edit missing-prompts [mm:ss-mm:ss]` | `references/missing-prompts.md` (intro + story 1; `--range=A-B` inside it) | prompts reply |
+| `/doc-edit missing-prompts [mm:ss-mm:ss]` | `references/missing-prompts.md` (story 1 + Seedance, never the intro; `--range=A-B` inside it); stop there | prompts reply + Seedance shots, s |
 | `/doc-edit logo` | `hide_logo.py "D:\AI_video\_check"` (africa: `_africa\_check`) | LOGO / SUSPECT + `.work\hide_logo\check_list.txt` |
 | `/doc-edit delogo` | `hide_logo.py --list` (background) -> `_nologo` copies (africa: env `NOLOGO_DIR`) | done, REVIEW FIRST, FAILED |
 | `/doc-edit ingest` | scan root (`ai` / `africa_ai_check`) -> tag-source prepare / agents / apply -> `organize.py [--africa] --apply` -> scan | tagged, filed, kept in `_check` (why) |

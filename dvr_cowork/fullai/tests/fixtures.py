@@ -16,7 +16,7 @@ def source(minutes=25):
             if phase!="hook":
                 shot.update(title=f"Fixture shot {j}/{k}",characters=["M","K"],action=f"Fixture action {j}/{k}",camera=f"camera {k}",
                     direction="left to right",start_state=f"shelf {j}-{k}",end_state=f"shelf {j}-{k+1}",
-                    beats=[f"Moment {j}/{k}/{i}" for i in range(4)],hook_role=roles[k] if phase=="story" else "none",
+                    beats=[f"Moment {j}/{k}/{i}, it bolts" for i in range(4)],hook_role=roles[k] if phase=="story" else "none",
                     intensity=min(k,5),spoiler=phase!="story")
             shots.append(shot)
         voice=[{"en":" ".join([f"fixture{j}_{i}"]*32),"vi":f"Đoạn lời dẫn thử nghiệm {j} phần {i}, chỉ dùng để kiểm tra thời gian."}

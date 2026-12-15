@@ -14,11 +14,11 @@ An existing source (`.production\story.json` = full-AI, `four_files.src.md` = fo
    calls), then steps 2–4 + write film by film in the order given, each film fully separate. No stop between films
    (user 2026-11-24): a film's four files PASS -> post its summary (step 7) and start the next film at once.
 1. **Type + region + minutes + narrator language** (user 2026-11-12; language 2026-11-17): type `footage` (f_, real
-   footage only) / `footage+AI` (fa_, AI <= 20 %, intro + story 1 only) / `full-AI` (a_); region amazon (jungle, Congo too) / africa (desert,
+   footage only) / `footage+AI` (fa_, AI <= 20 %, story 1 only; the intro = real footage + Seedance) / `full-AI` (a_); region amazon (jungle, Congo too) / africa (desert,
    savanna) / frozen (snow, ice, high mountains, polar; old name himalaya); runtime >= 25 min, the user's choice;
    narrator `en` (English) or `es` (Spanish), only these two. Whatever the user's words leave open (language included:
    never assume en) -> one AskUserQuestion for it, never re-asked per phase. Any type with any region. Then `.venv/Scripts/python.exe -m
-   dvr_cowork profile stories --minutes N` = the story options (count + minutes each, intro 45–90 s), `range` (natural policy: N is nominal, "1h" = 60–90 min, "2h" = 120–180 min). `target:`
+   dvr_cowork profile stories --minutes N` = the story options (count + minutes each, intro 30–75 s), `range` (natural policy: N is nominal, "1h" = 60–90 min, "2h" = 120–180 min); write to its `aim_min` (1h = 66 min: the measured narrator + the cut shrink a film 20–50 s), a planned end under nominal x 1.05 (1h: 63:00) is a build ERROR; `--exact` only for "exact N". `target:`
    = the user's words as said ("60", "1h"; "exact 60", "55-70", "max 70" only when they say so); the scenes end where
    the story ends (build checks the range; a :00 end gets its last shot 2–9 s longer by itself, not reported), never padded / cut to N; the card says the runtime.
    Full-AI -> `references/full-ai.md` (`$E8` = `.venv/Scripts/python.exe -m dvr_cowork ai`, `$Y` = `... -m dvr_cowork
@@ -88,7 +88,7 @@ each film's summary (step 7) posted as it finishes, no wait for "ok". For every 
 1. Read [storycraft.md](references/storycraft.md) and production.md. Format (user 2026-11-03; not given -> ask):
    **(1) central question** (each story answers a part) or **(2) multi-story** (linked or not, each its own question +
    ending). Story count and minutes = the option picked from `profile stories` (scene ids `k.x` = story k, `0.x`
-   intro; build warns on another count unless a `stories_reason:` header line says why). Intro 45–90 s, only Story 1:
+   intro; build warns on another count unless a `stories_reason:` header line says why). Intro 30–75 s, only Story 1:
    opening form + question + CTA last, ≥ 90 % Story 1 shots (storycraft.md "Intro"; build's intro contract). Story 1
    the longest, opens on new information linked to the intro, action within its first 30 s, a first event before
    03:00; intro + Story 1 mostly strong motion shots; no slow motion in shot text (feeds AI prompts),
@@ -146,7 +146,7 @@ line/word count, voice share, MUST / PENDING scenes, planned vs conformed.
   tells itself, a reveal). Narration adds what the picture cannot (context, cause, stakes, meaning), never describes
   the motion on screen. Fix every intro / opening REVIEW before the film counts as written (more or longer blocks on
   the beat, re-pin, a shorter scene, or `visual_only`); body REVIEW: real holes only. Never add lines only for a number.
-- Intro 45–90 s (user 2026-12-13; opener as 2026-11-06): doc-edit opens on black + a string riser into an impact
+- Intro 30–75 s (user 2026-12-14; opener as 2026-11-06): doc-edit opens on black + a string riser into an impact
   (~0:01; not in the source); on the hit the first shot (an epic wide: place, sun, sky) and the strong intro track
   (tense, heavy drums); the narrator from 00:03.6 (the source's first line at 00:00.6, vo-sync shifts it); then Story 1
   highlights at 136–150 % (other frames than their story shots, no kill), the question, the CTA, a calm last shot or

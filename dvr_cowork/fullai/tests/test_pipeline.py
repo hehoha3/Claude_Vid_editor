@@ -116,7 +116,7 @@ class ProductionTests(unittest.TestCase):
         sc["shots"][1]["beats"][2]="She bounds past the frozen spring";story.compile_story(s)
         sc["shots"][1].pop("beats")
         with self.assertRaisesRegex(core.Stop,"requires beats"):story.compile_story(s)
-        sc["shots"][1]["beats"]=["a","b","c","d"]
+        sc["shots"][1]["beats"]=["a bolts","b bolts","c bolts","d bolts"]  # every beat at real speed (user 2026-12-14)
         sc["shots"][2]["camera"]="low telephoto"
         with self.assertRaisesRegex(core.Stop,"share one camera"):story.compile_story(s)
 
@@ -170,8 +170,8 @@ class ProductionTests(unittest.TestCase):
         from dvr_cowork.prompt_rules import prompt_rows
         rows=prompt_rows(self.video)
         self.assertEqual(len(rows),197)
-        self.assertEqual((rows[0]["shot_id"],rows[0]["dur_s"]),("c1v1_1","7.0"))  # 6 s slot + 1 s
-        self.assertEqual(rows[6]["dur_s"],"10.0")
+        self.assertEqual((rows[0]["shot_id"],rows[0]["dur_s"]),("c1v1_1","7"))  # 6 s slot + 1 s
+        self.assertEqual(rows[6]["dur_s"],"10")
         self.assertIn("(ABSOLUTE: Notch on the RIGHT ear only.)",rows[0]["generation_prompt"])
         self.assertIn("7-second 16:9",rows[0]["generation_prompt"]);self.assertIn("5-7s: Moment",rows[0]["generation_prompt"])
         self.assertFalse((self.video/"missing-prompt.md").exists())

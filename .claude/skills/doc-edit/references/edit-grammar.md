@@ -36,9 +36,9 @@ continuity > beat intent > narrator words > beauty`. Story truth = filter tokens
   effect: predator sees -> stalks -> prey reacts -> strike -> outcome.
 - THIẾU beats a wrong animal; plan.py never puts a side shot fallback under narration.
 
-## Opening (intro 45-90 s) and story 1: the hook
-Biome tuning: `references/biome-story-pacing.md`. Headers (optional): `# INTRO m:ss` (new films 0:45-1:30, user
-2026-12-13; parse still takes 0:15-2:00 for old specs, plan.py flags it; > 0:30 needs >= 50% of intro on `[tag]`
+## Opening (intro 30-75 s) and story 1: the hook
+Biome tuning: `references/biome-story-pacing.md`. Headers (optional): `# INTRO m:ss` (new films 0:30-1:15, user
+2026-12-14; parse still takes 0:15-2:00 for old specs, plan.py flags it; > 0:30 needs >= 50% of intro on `[tag]`
 shots), `# OPENING action`, `# BIOME savanna|rainforest`, `# FAST_UNTIL m:ss` (cue for hook + first two stories, no
 cut-rate rule), `# STORY n m:ss` (rising, inside END, STORY 1 at/after INTRO, never inside a voice cue; plan.py's
 Story 1 / Other count needs them), `# TURN` under a `## N` where advantage really changes. Intro = stay or leave;
@@ -137,7 +137,7 @@ Side shot = footage whose `need` has no main-character `[tag]` (scenery, birds, 
 - Reuse: clips on the timeline (older ledgers: + "Open") of the last 6 checked videos of the workspace never in the
   first 15:00, after it any clip under in-video limits. Clip on 0:00-15:00 of the last 9 channel videos (ledger
   `open15`) never before 30:00, loses to fresh after.
-- AI <= 20 % of footage time, only in the intro + story 1, every region; f_ none (plan.py AI_MAX / vtypes.ai_max, open_ok;
+- AI <= 20 % of footage time, only in story 1 (the intro: real footage + Story 1's Seedance clips, user 2026-12-14), every region; f_ none (plan.py AI_MAX / vtypes.ai_max, open_ok;
   timeline order, then real only). AI clip on 42 videos (all channels) never planned again (ledger `retire` ->
   `.work/scripts/retire_ai_<date>.ps1`, user runs with -Apply).
 - In one video: clip <= 6 slots, >= 90 s apart, other part first; a frame max 3 times, >= 5 min apart (plan.md ↻n,

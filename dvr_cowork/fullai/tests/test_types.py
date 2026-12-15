@@ -55,9 +55,9 @@ class TypeTests(unittest.TestCase):
         self.assertEqual((info["source"], info["type"], info["profile"], info["region"]), ("name", "full_ai", "full_ai", "frozen"))
         dvr_profile.create(a, "full_ai", minutes=30)
         d, p = dvr_profile.pinned(a)
-        intro = p["intro"]  # v2 (user 2026-12-13): 45-90 s from the hook voice, no fixed cut count
+        intro = p["intro"]  # v2 (user 2026-12-13): 30-75 s from the hook voice, no fixed cut count
         self.assertEqual((d["region_id"], intro["min_s"], intro["max_s"], "preferred_cut_count" in intro, "intro_long" in p),
-                         ("frozen", 45, 90, False, False))
+                         ("frozen", 30, 75, False, False))
         self.assertEqual(dvr_profile.detect(a)["source"], "descriptor")
         f = self.root / "Chann_1_y" / "f_africa_121126_1"
         f.mkdir(parents=True)
@@ -87,16 +87,16 @@ class TypeTests(unittest.TestCase):
         with self.assertRaisesRegex(core.Stop, "setup only as scene 2"):
             story.compile_story(bad, None, p)
 
-    def test_v2_hook_length_from_its_voice_45_to_90(self):
+    def test_v2_hook_length_from_its_voice_30_to_75(self):
         p = dvr_profile.for_runtime(dvr_profile.load("full_ai", 2), 25)
-        for want_s, blocks in ((45, [40.5]), (70, [12] * 5), (90, [14.8] * 6), (91, [15] * 6)):
+        for want_s, blocks in ((31, [26.5]), (50, [9] * 5), (75, [12.3] * 6), (76, [12.5] * 6)):
             src = two_story_source()
-            src["scenes"].insert(-1, scene(99, "story", 60, 2))  # one more story-2 minute: a 45 s hook still makes 25 min
+            src["scenes"].insert(-1, scene(99, "story", 60, 2))  # one more story-2 minute: a 30 s hook still makes 25 min
             hook = src["scenes"][0]
             hook["voice"] = [dict(hook["voice"][0], en=f"hook line {i}") for i in range(len(blocks))]
             ds = list(blocks) + [len(v["en"].split()) * 60 / src["wpm"] for sc in src["scenes"][1:] for v in sc["voice"]]
-            if want_s > 90:
-                with self.assertRaisesRegex(core.Stop, r"hook voice needs 91\.00s; the intro is 45–90s"):
+            if want_s > 75:
+                with self.assertRaisesRegex(core.Stop, r"hook voice needs 76\.00s; the intro is 30–75s"):
                     story.compile_story(src, ds, p)
                 continue
             plan = story.compile_story(src, ds, p)
@@ -138,7 +138,7 @@ class TypeTests(unittest.TestCase):
 
     def test_region_alias_and_story_math(self):
         self.assertEqual(story.region_locks("himalaya"), story.region_locks("frozen"))
-        self.assertEqual(vtypes.stories(30)["options"][1]["story_min"], [9.0, 6.5, 6.5, 6.5])
+        self.assertEqual(vtypes.stories(30, exact=True)["options"][1]["story_min"], [9.5, 6.5, 6.5, 6.5])
         self.assertEqual(vtypes.check_dir("himalaya").parts[-2:], ("_frozen", "_check"))
 
 

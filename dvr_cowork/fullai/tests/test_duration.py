@@ -15,7 +15,7 @@ from dvr_cowork import duration as D
 from dvr_cowork.config import ROOT
 
 BUILD = ROOT / ".claude" / "skills" / "create-doc-mov" / "scripts" / "build_four_files.py"
-CFG = {"duration": {"min": 1.0, "max": 1.5,
+CFG = {"duration": {"min": 1.0, "max": 1.5, "aim": 1.1, "plan_min": 1.05,
                     "exact_tolerance_s": 1.0, "wpm_en": 150.0, "wpm_es": 140.0}}
 
 
@@ -192,12 +192,12 @@ class CreateDocMovBuild(unittest.TestCase):
         return r, json.loads(man.read_text("utf-8")), v
 
     def test_story_end_is_not_forced_to_the_request(self):
-        r, m, v = self.run_build(1847, "30")  # 30:47 for "30 minutes": the old build demanded 30:00 exactly
+        r, m, v = self.run_build(1900, "30")  # 31:40 for "30 minutes": >= the planned floor 31:30, not 30:00 exactly
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertIn("Runtime: 00:30:47", r.stdout)
+        self.assertIn("Runtime: 00:31:40", r.stdout)
         self.assertEqual((m["planned_s"], m["mode"], m["video_type"], m["validation"]["status"]),
-                         (1847.0, "natural", "footage", "ok"))
-        self.assertIn("(00:00–30:47)", next(v.glob("audios/*_Visual_Edit_Plan_EN.md")).read_text("utf-8"))
+                         (1900.0, "natural", "footage", "ok"))
+        self.assertIn("(00:00–31:40)", next(v.glob("audios/*_Visual_Edit_Plan_EN.md")).read_text("utf-8"))
         r, m, _ = self.run_build(1787, "30", durations=12.5)  # measured narrator longer than the estimate
         self.assertEqual(r.returncode, 0, r.stderr)
         n = source(1787, "30")[1]  # voice blocks (one per scene)
@@ -207,6 +207,9 @@ class CreateDocMovBuild(unittest.TestCase):
         self.assertEqual((r.returncode, m["narrator_s"]), (0, 6.0 * n))
 
     def test_out_of_range_planned_error_conformed_warning(self):
+        r, _, _ = self.run_build(1860, "30")  # 31:00 is inside 30-45 but under the planned floor 31:30 (x 1.05)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("planned 00:31:30-00:45:00", r.stderr)
         r, _, _ = self.run_build(1787, "60")
         self.assertEqual(r.returncode, 1)
         self.assertIn("short", r.stderr)
@@ -217,13 +220,13 @@ class CreateDocMovBuild(unittest.TestCase):
         self.assertIn("never black", m["exception"])
 
     def test_round_minute_and_exact(self):
-        r, m, v = self.run_build(1800, "30")  # ends 30:00 as written: the last shot grows 2-9 s, nothing reported
+        r, m, v = self.run_build(1920, "30")  # ends 32:00 as written: the last shot grows 2-9 s, nothing reported
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue(1802 <= m["planned_s"] <= 1809 and m["exception"] is None, m)
+        self.assertTrue(1922 <= m["planned_s"] <= 1929 and m["exception"] is None, m)
         self.assertNotIn("minute", r.stdout + r.stderr)
         ts = next(v.glob("audios/*_Visual_Edit_Plan_EN.md")).read_text("utf-8")
         self.assertIn(f"(00:00–{int(m['planned_s']) // 60:02d}:{int(m['planned_s']) % 60:02d})", ts)
-        r2, m2, _ = self.run_build(1800, "30")  # rebuilt (resume / conform): the same end
+        r2, m2, _ = self.run_build(1920, "30")  # rebuilt (resume / conform): the same end
         self.assertEqual(m2["planned_s"], m["planned_s"])
         r, m, _ = self.run_build(1800, "exact 30", name="fa_es_frozen_091299_2", lang="es")
         self.assertEqual(r.returncode, 0, r.stderr)
