@@ -120,7 +120,8 @@ INTRO_END = 95.0  # intro length when a plan.json has none (0:00 -> story 1, ~1:
 
 def plan_intro(p):
     """Intro end (s) of a plan.json path, INTRO_END when the file or its field is missing."""
-    return (json.loads(Path(p).read_text("utf-8")).get("intro") if Path(p).exists() else None) or INTRO_END
+    from dvr_cowork.jobs import plan_head
+    return plan_head(p).get("intro") or INTRO_END
 
 
 def day_of(name):
@@ -158,8 +159,8 @@ def intro_week(video, video_dir=None, work=None, days=INTRO_DAYS):
         if not near(name) or (kch.lower() != ch if kch else
                               not any(ws_of(h).lower() == ws.lower() for h in homes(name, GLOBS))):
             continue
-        end = plan_intro(p)
-        ids |= lib_ids(json.loads(p.read_text("utf-8"))["slots"], end)
+        pl = json.loads(p.read_text("utf-8"))
+        ids |= lib_ids(pl["slots"], pl.get("intro") or INTRO_END)
         names.add(name)
     return ids, sorted(names)
 
@@ -449,7 +450,7 @@ def licenses(project, vdir, fname="audio_licenses.md"):
     if cur:
         project.SetCurrentTimeline(cur)
     # user 2026-11-09: every audio file of the film (music, ambience, SFX, any drive); the narrator and other files
-    # of the video folder (ElevenLabs voice, full-AI shot sound) and video files need none
+    # of the video folder (ElevenLabs voice) and video files need none
     own = norm(str(vdir)) + os.sep
     used = {p: v for p, v in used.items() if p and Path(p).suffix.lower() in AUDIO_EXT and not norm(p).startswith(own)}
     first = lambda p: min(a for sp in used[p].values() for a, _ in sp)  # film order

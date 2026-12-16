@@ -1,4 +1,4 @@
-"""Natural duration engine (input/plan.md, 2026-12-09): one source of truth for create-doc-mov, doc-edit and full-AI.
+"""Natural duration engine (input/plan.md, 2026-12-09): one source of truth for create-doc-mov and doc-edit.
 
 An asked runtime ("1h", "60m", "about one hour", "khoảng 1 tiếng") is NOMINAL: the story, the measured narrator and the
 cut decide the real length inside the policy ranges (config.py DEFAULTS["duration"], [duration] in config.toml).
@@ -6,7 +6,7 @@ EXACT only when the user says so ("exact 60m", "đúng 60 phút"); a range ("55-
 ("max 70m", "ít nhất 50 phút") is the user's own and wins over the policy.
 
 Manifest: .work/doc_edit/<video key>/duration.json, one per video (two videos of one day project never share it).
-Writers: build_four_files.py (plan + estimated / measured narrator), fullai conform + render, ledger.py done
+Writers: build_four_files.py (plan + estimated / measured narrator), ledger.py done
 (timeline + render). Everything here is measured or computed; nothing asks an AI.
 
     python -m dvr_cowork duration parse "khoảng 1 tiếng"
@@ -163,7 +163,7 @@ def seconds(frames, fps) -> float:
 
 
 def path(video) -> Path:
-    """Full-AI films keep it with their other state in <video>\\.production; footage types in .work/doc_edit/<key>."""
+    """.work/doc_edit/<key>/duration.json; a manifest already in <video>\\.production wins (tests keep theirs there)."""
     from .videokey import video_key
     own = Path(str(video)) / ".production" / "duration.json"
     return own if own.is_file() else WORK / video_key(video) / "duration.json"
@@ -235,7 +235,7 @@ def main(argv=None):
         return 0
     p = path(a.video)
     if not p.is_file():
-        print(f"no duration manifest yet ({p}): build_four_files / ai conform writes it")
+        print(f"no duration manifest yet ({p}): build_four_files writes it")
         return 1
     print(summary(json.loads(p.read_text("utf-8"))))
     return 0

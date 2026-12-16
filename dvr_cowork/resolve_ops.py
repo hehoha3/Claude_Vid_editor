@@ -327,8 +327,38 @@ def apply_fades(want, t0, fps):
     return fixed, bad
 
 
+DISSOLVE = {"type": "Cross Dissolve", "category": "simple", "position": "end"}  # f_ V1 cuts (user 2026-12-16)
+
+
+def dissolve_cuts(spans, done=()):
+    """Left-item indexes of touching V1 neighbours (end == next start, frames) with no transition across that cut
+    yet: a gap stays a plain cut, a re-run never stacks a second dissolve."""
+    return [i for i, ((_, b), (c, _)) in enumerate(zip(spans, spans[1:])) if b == c and not any(x <= b <= y for x, y in done)]
+
+
+def apply_dissolves(tl, frames):
+    """Cross Dissolve of `frames` on every V1 cut (dissolve_cuts) of an f_ film: centred on the cut, else ending /
+    starting on it when a clip has no handle there. -> (added, [timeline frame of each cut left plain])."""
+    items = tl.GetItemListInTrack("video", 1) or []
+    done = [(int(t.GetStart()), int(t.GetEnd())) for t in items if t.GetType() == "transition"]
+    v = sorted((i for i in items if i.GetType() != "transition"), key=lambda i: int(i.GetStart()))
+    def add(it, a):
+        try:
+            return it.AddTransition(dict(DISSOLVE, alignment=a, duration=frames))
+        except Exception:  # noqa: BLE001  an API refusal leaves that cut plain, never stops the step
+            return None
+
+    added, bad = 0, []
+    for k in dissolve_cuts([(int(i.GetStart()), int(i.GetEnd())) for i in v], done):
+        if any(add(v[k], a) for a in ("center", "left", "right")):
+            added += 1
+        else:
+            bad.append(int(v[k].GetEnd()))
+    return added, bad
+
+
 def v1_clips(tl):
-    """V1 items by start, without transitions (none are made; old timelines of 2026-11-21 may still hold some)."""
+    """V1 items by start, without transitions (f_ films' cross dissolves, old timelines of 2026-11-21)."""
     items = [i for i in tl.GetItemListInTrack("video", 1) or [] if i.GetType() != "transition"]
     return sorted(items, key=lambda i: int(i.GetStart()))
 

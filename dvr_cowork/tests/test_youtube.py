@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from dvr_cowork.fullai.core import Stop
+from dvr_cowork.core import Stop
 from dvr_cowork.youtube import camel, channel_folder
 
 

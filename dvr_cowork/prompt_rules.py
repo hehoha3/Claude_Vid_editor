@@ -1,7 +1,7 @@
-"""Prompt rules shared by both engines (user 2026-11-05): footage+AI missing.py and full-AI dvr_cowork.fullai.story.
+"""Prompt rules of footage+AI prompts (missing.py, seedance.py; user 2026-11-05).
 
 Every generated shot (user 2026-12-14, input/plan.md): real contact allowed but no gore, every beat at real speed, no
-rear-diagonal POV, natural colors, every animal in frame keeps moving, never a silent stare-down. 8p prompts add the character / environment / light locks; 1h prompts do not. Every prompt carries the
+rear-diagonal POV, natural colors, every animal in frame keeps moving, never a silent stare-down. No character / environment / light locks. Every prompt carries the
 shot_id + slot + length and the prompt as one paragraph, in missing-prompt.txt (user 2026-11-17).
 """
 import csv

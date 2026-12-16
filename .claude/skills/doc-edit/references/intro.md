@@ -1,6 +1,11 @@
 # Intro music (part of the new-video run, user 2026-10-31: no separate `/doc-edit intro` command)
 
-The intro runs 0:00 -> story 1 (`# INTRO` / `# STORY 1`, 30-75 s by the screenplay, user 2026-12-14; plan.py flags
+f_ films (vtypes.INTRO style docs / music, user 2026-12-16): candidates = `D:\Audio_lib\music\BiAn_KhamPha` (mystery / wonder) + `music\HoangDa_ThoDan` (light tribal drums),
+quiet starts first, no drum filter, no impact / black: the music from 0:00 under the narrator, fitted to story 1's
+start; plan.py keeps the cuts on the narrator (no `intro beat` snaps, no outro landscape, no highlights). Everything
+below about the impact, drums, beat cuts and `Story 1: X/Y` is the fa_ trailer.
+
+The intro runs 0:00 -> story 1 (`# INTRO` / `# STORY 1`, fa_ 30-75 s / f_ 80-100 s by the screenplay; plan.py flags
 another length); its music ends exactly there
 (intro end = music end); it starts on the impact's hit (~0:01, user 2026-11-06), which intro.py picks at the same
 time (`dvr_cowork/impact.py`, written into intro_music.json; plan.py then puts black 0:00 -> hit and the opener on the

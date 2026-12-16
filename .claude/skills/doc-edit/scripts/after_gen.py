@@ -7,8 +7,7 @@ folder (`/doc-edit ingest`), never read here.
 
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/after_gen.py finish <video folder> [--no-seedance]
         prep, then plan --sub-broad -> place --fill -> gen_swap --apply -> gaps -> fill-report -> reframe --fill-only (letterbox zoom) -> light.py plan + apply -> the 4 black fades
-        (each Resolve write backs up first); full-AI (<video>\\.production): ai shots-ready --apply only, Claude goes on
-        with references/full-ai.md B
+        (each Resolve write backs up first)
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/after_gen.py prep <video folder>
         only the check: jobs check of <video>\\shots (still copying / broken / not a prompt of this video) + decide ingest
 
@@ -69,19 +68,7 @@ def prep(vdir):
     return key  # shots\ clips are never tagged (user 2026-11-12 / 2026-11-13)
 
 
-def finish_full_ai(vdir):
-    """User 2026-11-24: full-AI films take the same /doc-edit after-gen-vid. The engine part runs here (ingest ->
-    body on V1/A1 -> hook contact sheets); Claude then reviews the hook, picks the sounds and runs `ai finish`
-    (doc-edit references/full-ai.md B, steps 2-5)."""
-    run(["-m", "dvr_cowork", "ai", "shots-ready", vdir, "--apply"], keep=r'"(technical_pass|placed|verified|backup|black_fades)"',
-        last=20)
-    print(f"after-gen-vid {vdir.name} (full-AI): shots on the timeline -> hook review + sound picks + `ai finish` "
-          "(references/full-ai.md B 2-5)")
-
-
 def finish(vdir):
-    if (vdir / ".production").is_dir():
-        return finish_full_ai(vdir)
     key = prep(vdir)  # one call (2026-11-14): the check stops the run on copying / broken clips
     tl = os.environ["DVR_TIMELINE"]
     print("[2] plan --sub-broad (whole V1)")

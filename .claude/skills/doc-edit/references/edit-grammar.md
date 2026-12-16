@@ -36,8 +36,13 @@ continuity > beat intent > narrator words > beauty`. Story truth = filter tokens
   effect: predator sees -> stalks -> prey reacts -> strike -> outcome.
 - THIẾU beats a wrong animal; plan.py never puts a side shot fallback under narration.
 
-## Opening (intro 30-75 s) and story 1: the hook
-Biome tuning: `references/biome-story-pacing.md`. Headers (optional): `# INTRO m:ss` (new films 0:30-1:15, user
+## Opening (intro fa_ 30-75 s, f_ 80-100 s) and story 1: the hook
+f_ docs intro (user 2026-12-16): the picture fades in from black at 0:00 (no black / riser / impact), mystery / wonder
+music under the voice, one shot per thought (3-8 s, real speed; plan.py skips beat snaps, highlights and the landscape
+outro), animals of any story (each line names its own; never an outcome, never two animals as one), the problem ->
+facts -> the film's question -> CTA, then straight into Story 1 (no black gap; V1 cuts are Cross Dissolves). The
+rest of this section is the fa_ trailer; `# HOOK` lines are still written for both.
+Biome tuning: `references/biome-story-pacing.md`. Headers (optional): `# INTRO m:ss` (new films fa_ 0:30-1:15 / f_ 1:20-1:40, user
 2026-12-14; parse still takes 0:15-2:00 for old specs, plan.py flags it; > 0:30 needs >= 50% of intro on `[tag]`
 shots), `# OPENING action`, `# BIOME savanna|rainforest`, `# FAST_UNTIL m:ss` (cue for hook + first two stories, no
 cut-rate rule), `# STORY n m:ss` (rising, inside END, STORY 1 at/after INTRO, never inside a voice cue; plan.py's
@@ -113,13 +118,16 @@ Per sentence: tone (calm / tense / urgent) -> focal point (eyes, paw, water surf
 
 ## Rhythm
 Length follows emotion, never a metronome. With a beat sheet (new-video.md B2) `story.py expand` applies this and
-"Sound that moves the viewer"; raw beats by hand. Mostly 1.2-6 s:
-- Short 1.2-2 s: tension, chase, fight, reactions, lists ("ăn quả, bắt côn trùng..."); shrink as tension rises
-  (3.0 -> 2.2 -> 1.6 -> 1.3), then release.
-- Medium 2-3 s: ordinary narration.
-- Long 3.5-6 s: new place, majestic / calm, emotional beat, reveal, payoff; the shot after a climax is long.
-- Uneven splits: 3.8 + 1.7 + 2.3, not 2.6 + 2.6 + 2.6. Pause > 6 s = short sequence (1.6 + 2.0 + 4.0).
-- plan.py: errors < 0.8 s or > 10 s; warns outside 1.2-6 s and 4 in a row within 0.4 s; no film quota. Reply: per
+"Sound that moves the viewer"; raw beats by hand. Range per type (`vtypes.SHOT`, user 2026-12-15): **fa_ 1.2-6 s**;
+**f_ 4-12 s** from Story 1 on (slow, observational: let the action finish in frame); the f_ intro 3-8 s on the
+narrator (`vtypes.INTRO`, user 2026-12-16), the fa_ intro as fa_.
+- Short (fa_ 1.2-2 s, f_ 4-5 s): tension, chase, fight, reactions, lists ("ăn quả, bắt côn trùng..."); shrink as
+  tension rises (fa_ 3.0 -> 2.2 -> 1.6 -> 1.3), then release.
+- Medium (fa_ 2-3 s, f_ 6-8 s): ordinary narration.
+- Long (fa_ 3.5-6 s, f_ 9-12 s): new place, majestic / calm, emotional beat, reveal, payoff; the shot after a climax is long.
+- Uneven splits: 3.8 + 1.7 + 2.3, not 2.6 + 2.6 + 2.6. Pause > 6 s (f_: > 12 s) = short sequence.
+- plan.py (per slot, its type): errors fa_ < 0.8 / > 10 s, f_ body < 3 / > 15 s; warns outside the range and 4 in a
+  row within 0.4 s; no film quota. Reply: per
   chapter (HOOK / STORY n: shots, <=2 s and >=3.5 s share, side time, THIẾU, `# TURN`s); judge by job: action fast,
   waiting / consequence hold.
 
@@ -178,14 +186,20 @@ line of that animal); over-filtering -> WEAK.
   location / time-of-day change (`A3=night,insects` at dusk).
 - A5: layer (`A5=water`, `A5=rain`, `A5=wind`) until next A5 or `A5=off`; water / rain on screen.
 - A6: on-screen natural sound, this slot only (`A6=birds`, `A6=leaves`); on every action with a sound (breathing on
-  close-up, footsteps / rustle, lapping, bite / bone, splash, wings).
+  close-up, footsteps / rustle, lapping, bite / bone, splash, wings, a voice). Dense in both types (user 2026-12-15):
+  `story.py` writes one on most animal shots, >= 4 s apart, the same sound again >= 8 s later, side shots with an
+  animal too. Only what a microphone there would hear: `act=call` = the species' voice at any distance; foley only on
+  close_up / medium; a wide shot only running (`count=few|many` -> `herd`, one animal -> `footsteps`); a predator
+  fight `growl`, hoofed rivals `footsteps`; aerial none (the beds carry it).
+  Frozen keeps its own A6 (wind / story-edge birds).
 - A7: music once from this slot until next A7, `A7=off` or file end. Moods: `calm` (gentle, peaceful),
   `neutral`/`observe`, `mystery`/`wonder`/`explore`, `tense`/`danger`/`stalk`, `chase`/`action`/`epic` (Epidemic / Suno
   in D:\Audio_lib\music by mood folder) + older `tense`. Folder `opening` reserved (formerly "Open"), never used here.
 - A8/A9: SFX at slot start (`A8=branch,snap`, `A8=thunder`); busy A8 -> A9.
 - Keywords (others = audio THIẾU): beds `forest`, `birds`, `insects`, `crickets`, `night`, `water`, `stream`, `rain`,
   `wind`, `thunder`, `fire`; foley `breathing`, `growl`, `attack`, `footsteps`, `run`, `grass`, `rustle`, `drinking`,
-  `lapping`, `eating`, `bite`, `bone`, `splash`, `swim`, `underwater`, `wings`; species `crocodile`/`caiman`, `eagle`,
+  `lapping`, `eating`, `bite`, `bone`, `splash`, `swim`, `underwater`, `wings`, `herd`, `call` (the slot's species
+  voice: species_<animal>_call files); species `crocodile`/`caiman`, `eagle`,
   `snake`, `bird`, `big_cat` (leopard, cheetah), `lion`, `elephant`, `hyena`, `hippo`; SXF `hit`, `impact`, `whoosh`,
   `riser`, `heartbeat`, `drop`.
 - A6/A8/A9 never substitute: every keyword in the file name; an animal file only for that species or a relative (KIN in
@@ -201,7 +215,8 @@ Per story first: what to feel at start, peak, end (beat sheet emotions; expand w
 - Strike: `A7=off` 1-3 s before attack / reveal / fall (bed + natural only), hit on the strike slot (`A8=hit` or
   `impact`, `A9=whoosh` on fast movement), then a calm / sad cue on the long post-climax shot. `A8=riser` 2-4 s before
   a peak.
-- SXF only on state changes (danger, strike, escape, fall, splash, reveal): ~1 per 30-60 s calm, denser in action.
+- Designed SXF (A8/A9 hit, impact, whoosh, riser) only on state changes (danger, strike, escape, fall, splash,
+  reveal): ~1 per 30-60 s calm, denser in action. Natural A6 is the dense layer (Audio column).
 - Species voices only from the species or a close relative named in the text (leopard/cheetah growl or attack for
   jaguar/puma, crocodile for caiman, eagle for harpy eagle); never unrelated (no lion roar on a monkey); none ->
   breathing/foley, report the voice missing.

@@ -5,7 +5,7 @@ r"""YouTube SEO -> <video folder>\SEO.md, every video type (/doc-edit done write
     .venv/Scripts/python.exe -m dvr_cowork youtube seo <video folder> --write           seo_draft.json -> SEO.md
     .venv/Scripts/python.exe -m dvr_cowork.seo --selftest
 
-1. Trends (footage types: this module, facts from .work/doc_edit/<video>/spec.txt; full-AI: fullai.seo): the most
+1. Trends (facts from .work/doc_edit/<video>/spec.txt): the most
    viewed long videos of 90 days for 3 queries (YouTube Data API search bucket, shared research cache 7 days) -> title
    patterns, view-weighted words, frequent tags. No transcript is read.
 2. Draft .work/doc_edit/<video>/seo_draft.json: Claude writes it from the digest (default); --gemini = one Gemini

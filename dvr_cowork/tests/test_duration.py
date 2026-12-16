@@ -1,4 +1,4 @@
-"""Natural duration engine (input/plan.md 2026-12-09): policy, intent words, manifest, create-doc-mov build, full-AI,
+"""Natural duration engine (input/plan.md 2026-12-09): policy, intent words, manifest, create-doc-mov build,
 doc-edit render check. No Resolve, no real render: ffprobe and Resolve are mocked or skipped."""
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from dvr_cowork import duration as D
+from dvr_cowork import duration as D, vtypes
 from dvr_cowork.config import ROOT
 
 BUILD = ROOT / ".claude" / "skills" / "create-doc-mov" / "scripts" / "build_four_files.py"
@@ -127,8 +127,7 @@ class Manifest(unittest.TestCase):
         self.assertEqual(json.loads(D.path("fa_es_africa_091299_2").read_text("utf-8"))["mode"], "exact")
 
     def test_types_and_render_mismatch(self):
-        for name, t in (("f_en_amazon_091299_1", "footage"), ("fa_en_frozen_091299_1", "footage_ai"),
-                        ("a_es_africa_091299_1", "full_ai")):
+        for name, t in (("f_en_amazon_091299_1", "footage"), ("fa_en_frozen_091299_1", "footage_ai")):
             self.assertEqual(D.record(name, D.parse("20m"))["video_type"], t)
         m = D.record("f_en_amazon_091299_1", timeline_s=1290.0, rendered_s=1200.0)
         self.assertIn("differs from timeline", m["exception"])
@@ -146,12 +145,12 @@ class Manifest(unittest.TestCase):
         self.assertEqual(D.wpm("es", cfg=CFG), 131.0)
 
 
-def source(total_s, target, lang="en"):
-    """A film whose scenes end at total_s (a 60 s intro meeting the intro contract, 30 s scenes + one remainder),
-    one voice line per scene."""
+def source(total_s, target, lang="en", intro=60):
+    """A film whose scenes end at total_s (an intro meeting the type's intro contract: fa_ 60 s, f_ 90 s, then 30 s
+    scenes + one remainder), one voice line per scene."""
     spans, t = [], 0.0
     while t < total_s - 1e-6:
-        spans.append((t, min(t + (60 if not spans else 30), total_s)))
+        spans.append((t, min(t + (intro if not spans else 30), total_s)))
         t = spans[-1][1]
     out = [f"=== META\nslug: T\ntitle: T\ntarget: {target}\nlang: {lang}\n=== BIBLE\n| male female young | metaphor |",
            "=== SP_HEAD\nhead\n=== SP_TAIL\ntail\n=== VP_HEAD\nvp\n=== VP_TAIL\nvt\n=== SCENES"]
@@ -159,7 +158,7 @@ def source(total_s, target, lang="en"):
         st = lambda x: f"{int(x // 60):02d}:{x % 60:04.1f}"  # noqa: E731
         keys = "\nform: danger coming\nquestion: q?\ncta: yes" if n == 0 else "\nlink: the same water" if n == 1 else ""
         out.append(f"@ {'0.1' if n == 0 else f'1.{n}'} | {st(a)} | {st(b)} | Scene {n}\nneed: ALT — any{keys}")
-        k = math.ceil((b - a) / 5) - 1
+        k = max(0, math.ceil((b - a - 8) / 5))  # the '*' keeps 5-8 s: valid in fa_ (<= 8) and f_ (>= 3) scenes
         src = " src:1" if n == 0 else ""
         out += [f"- 5.0 | W | act {n}-{j} | water | why {n}-{j} |{src}" for j in range(k)] + [f"- * | W | act {n}-end | water | why |{src}"]
         vi = "Cảm ơn đã xem, hãy Like và Đăng ký kênh, comment nếu bạn yêu hoang dã." if n == 0 else f"Lời dẫn số {n}."
@@ -182,7 +181,7 @@ class CreateDocMovBuild(unittest.TestCase):
         man = v / ".production" / "duration.json"
         if not man.exists():
             man.write_text("{}", "utf-8")
-        src, n = source(total_s, target, lang)
+        src, n = source(total_s, target, lang, vtypes.intro_of(name)["aim"] if name.startswith("f_") else 60)
         (v / "t.src.md").write_text(src, "utf-8")
         cmd = [sys.executable, str(BUILD), str(v / "t.src.md"), str(v / "audios")]
         if durations:
@@ -200,7 +199,7 @@ class CreateDocMovBuild(unittest.TestCase):
         self.assertIn("(00:00–31:40)", next(v.glob("audios/*_Visual_Edit_Plan_EN.md")).read_text("utf-8"))
         r, m, _ = self.run_build(1787, "30", durations=12.5)  # measured narrator longer than the estimate
         self.assertEqual(r.returncode, 0, r.stderr)
-        n = source(1787, "30")[1]  # voice blocks (one per scene)
+        n = source(1787, "30", intro=vtypes.intro_of("footage")["aim"])[1]  # voice blocks (one per scene), the f_ intro
         self.assertEqual(m["narrator_s"], 12.5 * n)
         self.assertTrue(m["estimated_narrator_s"] and m["narrator_wpm"])
         r, m, _ = self.run_build(1787, "30", durations=6.0)  # and shorter
@@ -233,36 +232,6 @@ class CreateDocMovBuild(unittest.TestCase):
         self.assertEqual((m["mode"], m["lang"], m["video_type"], m["exception"]), ("exact", "es", "footage_ai", None))
         r, _, _ = self.run_build(1787, "exact 30", name="fa_es_frozen_091299_2", lang="es")
         self.assertEqual(r.returncode, 1)
-
-
-class FullAI(unittest.TestCase):
-    def test_story_window_natural_policy(self):
-        from dvr_cowork.fullai import core, story
-        from dvr_cowork import profile
-        from dvr_cowork.fullai.tests.fixtures import source as fsource
-        v2 = profile.load("full_ai_mountain", 2)  # the fixture film is a v2 one
-        s = {**fsource(40), "target_minutes": 25}  # no duration words: target_minutes is nominal, 25 -> 25-37.5 min
-        with self.assertRaisesRegex(core.Stop, "allowed 25–37.5 min"):
-            story.compile_story(s, None, v2)
-        s = {**fsource(25), "duration": "25m"}  # 25:00 on the dot -> the last shot grows
-        p = story.compile_story(s, None, v2)
-        self.assertTrue(25 * 60 * 24 < p["runtime_f"] <= 25 * 60 * 24 + 9 * 24 and not D.is_round(p["runtime_f"] / 24))
-        self.assertEqual(p["slots"][-1]["end_f"], p["runtime_f"])
-        self.assertEqual(p["scenes"][-1]["end_f"], p["runtime_f"])
-        s["duration"] = "exact 30m"
-        with self.assertRaisesRegex(core.Stop, "allowed 30–30 min"):
-            story.compile_story(s, None, v2)
-
-    def test_init_records_the_request(self):
-        from dvr_cowork.fullai import pipeline
-        with tempfile.TemporaryDirectory() as d:
-            v = Path(d) / "Chann_3_x" / "a_en_frozen_091299_1"
-            pipeline.initialize(v, None, None, None, "full_ai", "exact 30m")
-            st = json.loads((v / ".production" / "story.json").read_text("utf-8"))
-            m = json.loads((v / ".production" / "duration.json").read_text("utf-8"))
-            self.assertEqual((st["target_minutes"], st["duration"]), (30, "exact 30m"))
-            self.assertEqual((m["mode"], m["range"], m["video_type"]), ("exact", [1800, 1800], "full_ai"))
-            self.assertEqual(D.path(v), v / ".production" / "duration.json")
 
 
 class DocEditDone(unittest.TestCase):

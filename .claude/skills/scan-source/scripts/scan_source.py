@@ -22,6 +22,7 @@ that region's footage); audio roots are shared by every region.
 Drive Z: is READ + COPY only (user rule 2026-10-11). Every index lives in the workspace, .work/library/<name>_library.json
 (committed to git, so the team shares the tags; paths inside are relative to the root).
 Clips are keyed by a content hash, so moved/renamed files keep their entry (and any earlier tags)."""
+import functools
 import hashlib
 import json
 import os
@@ -95,8 +96,10 @@ for _v in set(AFRICA_FOLDERS.values()) | {"leopard", "banded mongoose", "cape bu
 AFRICA_ACTION = {"chạy", "rình", "đi bộ tới mồi", "hunting"}  # folders of clips where the animal does something
 
 
-def video_roots(region):
-    """{name: (root, kind, source)} of the video roots of one region (himalaya = frozen, congo = amazon)."""
+def video_roots(region=None):
+    """{name: (root, kind, source)} of the video roots of one region (himalaya = frozen, congo = amazon); None = all."""
+    if region is None:
+        return {n: ROOTS[n] for n in REGION}
     region = region_id(region) or region
     assert region in REGIONS, f"region {region!r} not in {REGIONS}"
     return {n: ROOTS[n] for n, r in REGION.items() if r == region}
@@ -112,10 +115,16 @@ def fold(name):
     return unicodedata.normalize("NFC", name).lower().replace("_", " ").strip()
 
 
+@functools.lru_cache(maxsize=1)
+def _blocked_frags():
+    """Lines of .work/library/audio_blocked.txt, read once per process (load_audio asks ~900 times)."""
+    f = WORK / "audio_blocked.txt"
+    return tuple(l.strip().lower() for l in f.read_text("utf-8").splitlines() if l.strip() and not l.startswith("#")) if f.exists() else ()
+
+
 def audio_blocked(path):
     """True if an audio path matches a line of .work/library/audio_blocked.txt (claimed tracks: never picked)."""
-    f = WORK / "audio_blocked.txt"
-    frags = [l.strip().lower() for l in f.read_text("utf-8").splitlines() if l.strip() and not l.startswith("#")] if f.exists() else []
+    frags = _blocked_frags()
     ch = os.environ.get("DVR_AUDIO_CHANNEL")  # set by plan.py / intro.py from the video's path (user 2026-11-20: Epidemic = Chann_2 / 4 only)
     if ch is not None:
         from dvr_cowork.videokey import epidemic_blocked

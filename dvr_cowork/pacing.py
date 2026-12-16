@@ -2,8 +2,7 @@
 
 gap = end of real speech -> start of the next real speech (not clip edges). Speech comes from vo-sync's Whisper
 onset / offset inside each clip (leading / trailing silence excluded) at the clip's A2 position (read back from Resolve
-with --timeline, else vo-sync's planned ts), from planned timestamps (build_four_files), or from full-AI voice clips
-(ESTIMATED: clip edges). Status PASS | REVIEW | BLOCK | UNKNOWN; numbers only, the editor decides. No AI.
+with --timeline, else vo-sync's planned ts) or from planned timestamps (build_four_files). Status PASS | REVIEW | BLOCK | UNKNOWN; numbers only, the editor decides. No AI.
 
     python -m dvr_cowork pacing <video> [--timeline]
 """
@@ -172,8 +171,8 @@ def read_a2(project, tl, track=2):
 
 
 def video_report(video, project=None, tl=None) -> dict:
-    """The video's pacing from its own evidence: footage types = vo-sync job (+ A2 readback when a timeline is given);
-    full-AI = its plan's voice clips (ESTIMATED). Approved exceptions and the end from its duration manifest."""
+    """The video's pacing from its own evidence: vo-sync job (+ A2 readback when a timeline is given).
+    Approved exceptions and the end from its duration manifest."""
     from pathlib import Path
     from . import duration
     from .videokey import video_key
@@ -194,11 +193,6 @@ def video_report(video, project=None, tl=None) -> dict:
             P = {**P, "intro_s": float(json.loads(de.read_text("utf-8")).get("intro") or P["intro_s"])}
         r = report(iv, end, {"pacing": P}, exceptions=ex, problems=problems,
                    quality="MEASURED A2" if tl is not None else "MEASURED")
-    elif (fa := v / ".production" / "plan.json").is_file():
-        p = json.loads(fa.read_text("utf-8"))
-        hook = next((x["end_f"] / p["fps"] for x in p.get("slots", []) if x.get("id") == "HOOK"), None)
-        r = report([(x["start_f"] / p["fps"], x["end_f"] / p["fps"]) for x in p["voice"]], p["runtime_f"] / p["fps"],
-                   {"pacing": {**P, "intro_s": hook or P["intro_s"]}}, quality="ESTIMATED clip edges")
     else:
         r = report([])
     return r

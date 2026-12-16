@@ -6,9 +6,15 @@ straight on to B, C, D, E with no status reply or "làm tiếp?" question betwee
 the user must decide, or at the end (prompts out, Case 1 / 2). Progress = one short line between steps, the full
 reply at the end. The body (after story 1) is filled at once by plan.py (BODY_SUB: the
 `--sub-all` + `--sub-broad` tiers, FALLBACK markers): no prompts there. Prompts come after C because the intro fit
-renumbers the groups (2026-11-05: prompts written before it had to be regenerated). **f_ films** (no AI): skip D
-and reply part 5; plan's THIẾU go to the reply, the user then calls fill-THIEU / fallback-species. The intro = the
-screenplay's 0.x scenes, 30-75 s (`# INTRO` = `# STORY 1` = where 1.1 starts; user 2026-12-14), only Story 1.
+renumbers the groups (2026-11-05: prompts written before it had to be regenerated). The intro = the screenplay's
+0.x scenes (`# INTRO` = `# STORY 1` = where 1.1 starts): fa_ 30-75 s, only Story 1 (user 2026-12-14); f_ 80-100 s docs
+intro, any story (user 2026-12-16).
+**f_ films** (user 2026-12-16: no generated video, no prompts / Seedance, no after-gen-vid / fill-THIEU): 0 -> A -> B
+-> C -> E in one run. plan.py fills every slot itself (the fill-THIEU tiers incl. last resort: THIẾU 0, no V1 gap);
+C = the docs intro music (intro.md); E = place, then `reframe.py <video> --fill-only --apply` (top/bottom bars ->
+light zoom, backup), `dvr_cowork gaps` (0), `jobs fill-report <video>` = the weak slots for the reply. V1: from
+black at 0:00, to black at the end, Cross Dissolves on every cut (place.py black_fades). Skip D and reply parts 5-6;
+reply part 4 lists the weak slots (tiers C / D, `any light`, WEAK) with timecodes for the user to look at.
 
 Region = the video folder's name (`fa_africa_…`; old `africa_` / `amazon_`, `himalaya_` = frozen, `congo_` = amazon) or the command's
 word; neither -> ask, stop. `<video>` = the folder's parent (`D:\Chann_1_shadowCanopy\amazon_2\audios` -> `amazon_2`);
@@ -125,7 +131,7 @@ or opening REVIEW -> name the beats in the reply; never move, stretch or regener
 
        # REGION africa                   <- always, first line of part 01
        # END 29:50                       <- target length; omit = last sentence end + 2 s
-       # INTRO 1:08                      <- the screenplay's intro end, 0:30-1:15 (mostly character shots, all Story 1)
+       # INTRO 1:08                      <- the screenplay's intro end, fa_ 0:30-1:15 (Story 1) / f_ 1:20-1:40 (any story)
        # OPENING action                  <- optional: landscape (default) | action; with # BIOME savanna|rainforest (frozen: mountain|polar),
        # BIOME savanna                      # STORY 1 01:08 (chapter starts), # FAST_UNTIL, '# TURN' under a ## N:
        # STORY 1 01:08                      edit-grammar "Opening ... the hook" + biome-story-pacing.md
@@ -172,6 +178,7 @@ or opening REVIEW -> name the beats in the reply; never move, stretch or regener
 channel's last 6, fits it to 0:00 -> story 1), then `plan.py "<folder>"` again: the intro cuts land on its hits /
 bars. Read `intro music:` / `intro beat:` (cuts not on a beat = narration onsets: say which to listen to) /
 `intro outro:` + the HOOK line. Two films of one day: run C film by film (the second skips the first's track).
+f_: intro.py picks a mystery / wonder or light tribal-drum track (`music\BiAn_KhamPha`, `music\HoangDa_ThoDan`, no impact) and plan.py keeps the cuts on the voice. Body A7 (user 2026-12-16): gentle music only; tense / chase / epic / dark cues become `tribal` (vtypes.MUSIC -> HoangDa_ThoDan), never DonDap / RinhRap.
 
 ### D. Prompts: story 1 + Seedance (`references/missing-prompts.md`; a new agent per video, see above)
 `references/missing-prompts.md` (story 1 + Seedance; the intro gets none, user 2026-12-14; at most 54 prompts).
@@ -179,7 +186,8 @@ No THIẾU and no Seedance slot -> skip, say so. Stop: the user generates.
 
 ### E. Place (after C and D; Resolve one video at a time)
 `place.py <key>` (no flag; `DVR_TIMELINE=channN_vidK` in front in a day project): intro + body on empty tracks (not
-empty -> stop, report); black 0:00 -> the impact's hit (A9, blue marker), the opener and the intro music from the hit; intro shots -> bin `7. Open/vidK`, music -> `4. Audio/Music`, story 1's bed pre-laps the black.
+empty -> stop, report); fa_: black 0:00 -> the impact's hit (A9, blue marker), the opener and the intro music from the hit; intro shots -> bin `7. Open/vidK`, music -> `4. Audio/Music`, story 1's bed pre-laps the black.
+f_: V1 from 0:00, its last line `black fades ...; cross dissolves N added` (cuts left plain = no handles: name them).
 Then `dvr_cowork gaps` (must say 0 gaps to fill) and `dvr_cowork backups`.
 
 ### Reply (Vietnamese), per video, in this order

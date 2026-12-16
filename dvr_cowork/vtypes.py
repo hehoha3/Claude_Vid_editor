@@ -1,7 +1,7 @@
 """Video types, regions and story math: the one registry every script imports (user 2026-11-12).
 
 Folder name = type + region + day + n: `f_` footage (no AI), `fa_` footage+AI (AI <= 20 % of the footage time, only
-in story 1, every region), `a_` full-AI; e.g. `fa_africa_121126_1`. Names without a prefix (before 2026-11-12: `africa_121126_2`,
+in story 1, every region); e.g. `fa_africa_121126_1`. Full-AI (`a_`) was removed (user 2026-12-15): such names are no film. Names without a prefix (before 2026-11-12: `africa_121126_2`,
 `himalaya_101126_3`) are legacy: profile.detect reads their files. Runtime >= 25 min for every type, no upper limit; the story count
 follows the runtime (`stories`). `python -m dvr_cowork profile stories --minutes 60` prints the options.
 """
@@ -11,29 +11,38 @@ import math
 import re
 from pathlib import Path
 
-TYPES = {"f": "footage", "fa": "footage_ai", "a": "full_ai"}  # folder prefix -> type id (= profile id)
+TYPES = {"f": "footage", "fa": "footage_ai"}  # folder prefix -> type id (= profile id)
 PREFIX = {v: k for k, v in TYPES.items()}
-LABEL = {"footage": "footage", "footage_ai": "footage+AI", "full_ai": "full-AI"}
 TYPE_ALIASES = {"footage+ai": "footage_ai", "footage-ai": "footage_ai", "fa": "footage_ai", "f": "footage",
-                "real": "footage", "full-ai": "full_ai", "fullai": "full_ai", "ai": "full_ai", "a": "full_ai"}
+                "real": "footage"}
 REGIONS = ("amazon", "africa", "frozen")  # amazon = jungle (Amazon, Congo); africa = savanna, desert;
 # frozen = snow, ice, high mountains, polar (user 2026-11-12: was himalaya)
 REGION_ALIASES = {"himalaya": "frozen", "congo": "amazon", "jungle": "amazon", "savanna": "africa",
                   "savannah": "africa", "desert": "africa", "snow": "frozen", "ice": "frozen", "polar": "frozen"}
-AI_MAX = {"footage": 0.0, "footage_ai": 0.20, "full_ai": 1.0}  # share of the footage time (plan.py)
+AI_MAX = {"footage": 0.0, "footage_ai": 0.20}  # share of the footage time (plan.py)
 MIN_MINUTES = 25  # user 2026-12-11: shortest film; no upper limit
+# Shot length (s) per type (user 2026-12-15): (error below, warn below, warn above, error above). f_ = slow,
+# observational 4-12 s from Story 1 on; its intro keeps the footage_ai bounds (fast cuts on the music).
+SHOT = {"footage": (3.0, 4.0, 12.0, 15.0), "footage_ai": (0.8, 1.2, 6.0, 10.0)}
 # user 2026-12-13: fa_ films get exactly 66 s of Seedance clips (sum of --duration) on the earliest strong-action
 # shots of story 1; a Seedance slot is 3-8 s, its clip slot + 1 s (4-9 s). doc-edit scripts/seedance.py
 SEEDANCE_S, SEEDANCE_SLOT = 66, (3.0, 8.0)
 # Story math (user 2026-11-12): stories 5-12 min each, aim 8.5 (6-10 typical); Story 1 the longest (x1.3, <= 15).
-# Intro 30-75 s (user 2026-12-14) from frame 0 to the black before story 1 (user 2026-12-13: the beats, narrator and music decide;
-# INTRO_AIM is only the story-math default); the last line ends ~0:28 before the end.
-INTRO_MIN_S, INTRO_MAX_S, INTRO_AIM, END_S = 30, 75, 50, 28
+# The last line ends ~0:28 before the end.
+END_S = 28
+# Intro per type, frame 0 -> story 1 (the beats, narrator and music decide; aim = only the story-math default).
+# footage_ai (user 2026-12-13/14): a trailer, 30-75 s, >= 90 % of its picture shots (black / GFX not counted) from
+# Story 1, cut on the music. footage (user 2026-12-16): a docs intro, 80-100 s, sets up the problem + the film's
+# question + a short CTA, shots from any story (no outcome shown), 3-8 s on the narrator, mystery music under the voice.
+# music = the intro track's D:\Audio_lib folders (intro.py); impact = black + riser -> impact opener (A9)
+INTRO = {"footage_ai": {"range": (30, 75), "aim": 50, "story1": 0.9, "style": "trailer", "shot": SHOT["footage_ai"],
+                        "music": ("intro",), "impact": True},
+         "footage": {"range": (80, 100), "aim": 90, "story1": 0.0, "style": "docs", "shot": (2.0, 3.0, 8.0, 12.0),
+                     "music": ("music/BiAn_KhamPha", "music/HoangDa_ThoDan"), "impact": False}}
 INTRO_SEEDANCE = 0.8  # user 2026-12-14: <= 80 % of the intro's picture shots are Story 1 Seedance clips; the rest footage + landscape
-INTRO_STORY1 = 0.9  # user 2026-12-13: >= 90 % of the intro's picture shots (black / GFX not counted) come from Story 1
 STORY_MIN, STORY_MAX, STORY_AIM, STORY1_GAIN, STORY1_MAX = 5.0, 12.0, 8.5, 1.3, 15.0
-LANGS = ("en", "es")  # narrator language in the folder name (user 2026-11-17): a_es_frozen_151126_2; older films: none
-NAME = re.compile(r"^(?:(fa|f|a)_(?:(en|es)_)?)?([a-z]+)_(\d{6})(?:_(\d+))?$", re.I)
+LANGS = ("en", "es")  # narrator language in the folder name (user 2026-11-17): fa_es_frozen_151126_2; older films: none
+NAME = re.compile(r"^(?:(fa|f)_(?:(en|es)_)?)?([a-z]+)_(\d{6})(?:_(\d+))?$", re.I)
 
 
 def type_id(x) -> str | None:
@@ -73,6 +82,46 @@ def ai_max(video) -> float:
     return AI_MAX[(p and p["type"]) or "footage_ai"]
 
 
+def kind(x) -> str:
+    """Type of a type id / alias ('f', 'footage_ai'), a film name / path / key, or None; None and legacy names
+    (no prefix) = footage_ai. Anything else (a typo, a non-film folder) raises ValueError: never a silent fa_."""
+    if x is None:
+        return "footage_ai"
+    if t := type_id(x):
+        return t
+    if (p := parse(x)) is None:
+        raise ValueError(f"type {x!r}: use one of {sorted(set(TYPE_ALIASES) | set(PREFIX))} or a film folder name")
+    return p["type"] or "footage_ai"
+
+
+# A7 mood words per type (plan.py, before the music match). footage (user 2026-12-16): gentle music (calm / wonder /
+# observe / mystery) + light tribal drums (audio_lib music/HoangDa_ThoDan) where a fa_ film goes epic or dark.
+MUSIC = {"footage": dict.fromkeys("tense chase action epic intense danger stalk suspense dark drums".split(), "tribal")}
+
+
+def music_kw(kw, x) -> list:
+    """A7 cue keywords of a type / film (kind()) after its MUSIC remap, order kept, no repeats."""
+    m = MUSIC.get(kind(x), {})
+    return list(dict.fromkeys(m.get(k, k) for k in kw))
+
+
+def intro_of(x) -> dict:
+    """INTRO row of a type id, a video name / path / key or None (legacy / unknown = footage_ai)."""
+    return INTRO[kind(x)]
+
+
+def shot_lim(video, intro=False) -> tuple:
+    """Shot bounds of a video from its folder name (legacy / unknown names = footage_ai): SHOT, or its INTRO row's."""
+    return intro_of(video)["shot"] if intro else SHOT[kind(video)]
+
+
+def screen_shot(x, intro=False) -> tuple:
+    """Screenplay shot (min, max, max marked `long`) of a type / film (create-doc-mov): f_ = shot_lim's (hard min,
+    max, hard max); fa_ 0.8 / 8 / 12 s, wider than its plan picks (a shot over 10 s = 2-3 clips in plan.py)."""
+    lo, _, hi, top = shot_lim(x, intro) if kind(x) == "footage" else (0.8, 0, 8.0, 12.0)
+    return lo, hi, top
+
+
 def check_dir(region):
     """Where the user saves generated clips of a region (jobs check, missing prompts)."""
     from .config import load_config
@@ -89,17 +138,19 @@ def shot_media(video) -> list[Path]:
     return sorted(f for f in d.iterdir() if f.is_file() and f.suffix.lower() in SHOT_EXTS) if d.is_dir() else []
 
 
-def intro_ok(seconds) -> bool:
-    """Intro length (s, frame 0 -> end of the black into story 1) inside INTRO_MIN_S..INTRO_MAX_S."""
-    return INTRO_MIN_S <= float(seconds) <= INTRO_MAX_S
+def intro_ok(seconds, vtype=None) -> bool:
+    """Intro length (s, frame 0 -> story 1) inside the type's INTRO range."""
+    a, b = intro_of(vtype)["range"]
+    return a <= float(seconds) <= b
 
 
-def intro_mix(story_ids) -> dict:
+def intro_mix(story_ids, vtype=None) -> dict:
     """Intro picture shots by source story (1 = Story 1; black / GFX left out by the caller): PASS when
-    Story 1 >= ceil(INTRO_STORY1 x N). A label count only: same individual / same event still needs a look."""
+    Story 1 >= ceil(share x N), share = the type's INTRO story1 (f_ 0: any story). A label count only: same
+    individual / same event still needs a look."""
     ids = [int(x) for x in story_ids]
     n, s1 = len(ids), sum(x == 1 for x in ids)
-    need = math.ceil(INTRO_STORY1 * n - 1e-9)
+    need = math.ceil(intro_of(vtype)["story1"] * n - 1e-9)
     return {"n": n, "story1": s1, "other": n - s1, "need": need, "ok": s1 >= need,
             "line": f"Story 1: {s1}/{n}, Other: {n - s1}/{n} (need >= {need})" + ("" if s1 >= need else " FAIL")}
 
@@ -114,37 +165,40 @@ def split_minutes(body, n) -> list[float]:
     return [s1] + [round(rest * 2) / 2] * (n - 1)
 
 
-def stories(minutes, n=None, exact=False) -> dict:
+def stories(minutes, n=None, exact=False, vtype=None) -> dict:
     """Story options for a runtime: up to 3 counts closest to STORY_AIM, the best marked; n = only that count.
-    The budget aims at minutes x duration.aim (1h -> 66 min, inside 60-90); exact = the user's own number."""
+    The budget aims at minutes x duration.aim (1h -> 66 min, inside 60-90); exact = the user's own number.
+    vtype: the film's type (its INTRO aim / range); None = footage_ai."""
     from .config import load_config
     m = float(minutes)
     if m < MIN_MINUTES:
         raise ValueError(f"runtime {m:g} min under {MIN_MINUTES}")
     aim = round(m * (1.0 if exact else load_config()["duration"]["aim"]), 1)
-    body = aim - (INTRO_AIM + END_S) / 60
+    intro = intro_of(vtype)
+    body = aim - (intro["aim"] + END_S) / 60
     ok = [k for k in range(2, int(body // STORY_MIN) + 1) if STORY_MIN <= body / k <= STORY_MAX]
     ok = ok or [max(1, round(body / STORY_AIM))]
     best = sorted(ok, key=lambda k: (abs(body / k - STORY_AIM), k))
     pick = [n] if n else sorted(best[:3])
     from .duration import parse, ranges  # natural policy (input/plan.md): N is nominal, the story decides
     r = ranges(parse(f"{m:g}m"), floor_s=MIN_MINUTES * 60)
-    return {"minutes": m, "aim_min": aim, "range": [round(x / 60, 2) for x in r["range"]], "intro_s": INTRO_AIM,
-            "intro_range": (INTRO_MIN_S, INTRO_MAX_S), "end_s": END_S,
+    return {"minutes": m, "aim_min": aim, "range": [round(x / 60, 2) for x in r["range"]], "intro_s": intro["aim"],
+            "intro_range": intro["range"], "end_s": END_S,
             "body_min": round(body, 1),
             "recommended": best[0],
             "options": [{"stories": k, "story_min": split_minutes(body, k)} for k in pick]}
 
 
 def selftest():
-    assert parse("fa_africa_121126_1")["type"] == "footage_ai" and parse(r"D:\Chann_3_x\a_frozen_121126_2")["n"] == 2
+    assert parse("fa_africa_121126_1")["type"] == "footage_ai" and parse(r"D:\Chann_3_x\fa_frozen_121126_2")["n"] == 2
     assert parse("f_amazon_121126_1__Chann_2")["type"] == "footage"
     h = parse("himalaya_101126_3")
     assert h["region"] == "frozen" and h["legacy"] and h["type"] is None
     assert parse("congo_1") is None and parse("vid_051126_1") is None and parse("amazon_311026")["n"] == 1
     assert folder("footage+AI", "himalaya", "121126", 1, "es") == "fa_es_frozen_121126_1" and type_id("8p") is None
-    p = parse("a_es_frozen_151126_2__Chann_1")
-    assert (p["lang"], p["region"], p["n"], p["type"]) == ("es", "frozen", 2, "full_ai") and parse("fa_africa_161126_1")["lang"] is None
+    p = parse("f_es_frozen_151126_2__Chann_1")
+    assert (p["lang"], p["region"], p["n"], p["type"]) == ("es", "frozen", 2, "footage") and parse("fa_africa_161126_1")["lang"] is None
+    assert parse("a_es_frozen_151126_2") is None and type_id("full-AI") is None  # user 2026-12-15: no full-AI type
     try:
         folder("fa", "africa", "151126", 1, None)
         raise AssertionError("lang is required")
@@ -161,6 +215,30 @@ def selftest():
     assert intro_mix([1] * 18 + [2] * 2)["ok"] and not intro_mix([1] * 17 + [3] * 3)["ok"]
     assert intro_mix([1] * 9 + [2])["ok"] and not intro_mix([1] * 8 + [2] * 3)["ok"]  # 11 shots: ceil(9.9) = 10
     assert stories(60)["range"] == [60, 90] and stories(120)["range"] == [120, 180] and stories(25)["range"][0] == 25
+    # user 2026-12-16: f_ docs intro 80-100 s (aim 90) from any story, shots 3-8 s; fa_ / legacy keep the trailer
+    f = "f_en_africa_151226_1"
+    assert intro_of(f)["range"] == (80, 100) and intro_of(None) is intro_of("africa_121126_2") is INTRO["footage_ai"]
+    assert intro_of("footage") is intro_of(r"D:\Chann_1_x\f_africa_161226_1") and intro_of(f)["style"] == "docs"
+    assert intro_ok(90, f) and intro_ok(80, "footage") and not intro_ok(79, "footage") and not intro_ok(101, f)
+    assert intro_ok(75) and not intro_ok(76, "fa_africa_121126_1") and not intro_ok(90)
+    assert intro_mix([2, 3], f)["ok"] and not intro_mix([2, 3])["ok"]
+    assert shot_lim(f, True) == (2.0, 3.0, 8.0, 12.0) and shot_lim(f) == SHOT["footage"]
+    assert shot_lim("fa_africa_121126_1", True) == shot_lim(None, True) == SHOT["footage_ai"]
+    assert screen_shot(f) == (3.0, 12.0, 15.0) and screen_shot(f, True) == (2.0, 8.0, 12.0)
+    assert screen_shot("footage_ai") == screen_shot(None, True) == (0.8, 8.0, 12.0)
+    assert stories(30, exact=True, vtype="footage")["intro_s"] == 90 and stories(30, exact=True)["intro_s"] == 50
+    assert stories(60, vtype="f")["intro_range"] == (80, 100)
+    # user 2026-12-16: a typo is an error, never a silent fa_ (profile stories --type prints STOP)
+    assert kind("f") == kind(" F ") == kind("real") == "footage" and kind(None) == kind("africa_121126_2") == "footage_ai"
+    for bad in ("fx", "f_", "", r"D:\tmp\test", "vid_051126_1"):
+        try:
+            stories(60, vtype=bad)
+            raise AssertionError(f"{bad!r} must raise")
+        except ValueError:
+            pass
+    # user 2026-12-16: f_ music = gentle + light tribal drums; its tense / chase cues never reach the epic / dark pools
+    assert music_kw(["tense"], "f_en_africa_151226_1") == ["tribal"] and music_kw(["chase", "epic"], "footage") == ["tribal"]
+    assert music_kw(["calm"], "footage") == ["calm"] and music_kw(["tense"], "fa_es_africa_141226_1") == ["tense"]
     print("vtypes selftest ok")
 
 

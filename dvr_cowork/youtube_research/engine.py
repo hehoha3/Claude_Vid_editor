@@ -1,6 +1,6 @@
 """Research engine: config, SQLite store with policy TTLs, read-only YouTube Data API with a per-bucket quota ledger.
 
-Every mode (modes.py), /doc-edit seo and full-AI `youtube trends` read YouTube through `Api` + this store, so one
+Every mode (modes.py) and /doc-edit seo read YouTube through `Api` + this store, so one
 search or stats fetch serves all of them. Read-only: search / videos / channels / playlistItems .list, nothing else.
 """
 from __future__ import annotations
@@ -333,7 +333,7 @@ def uploads(api, ch, days=30, max_age_h=6):
 
 
 def search_rows(yt, q, *, days, duration, lang=None, n=25, max_age_h=168, db=None, now=utcnow):
-    """For /doc-edit seo and full-AI trends: [{title, channel, views, days, tags}] + requests used (0 = cached).
+    """For /doc-edit seo: [{title, channel, views, days, tags}] + requests used (0 = cached).
     Same shape as their old private search(); one shared cache + ledger instead of three."""
     cfg = load_config()
     db = db or connect()

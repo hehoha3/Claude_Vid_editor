@@ -11,11 +11,6 @@
     "africa",
     "himalaya"
   ],
-  "runtime": {
-    "default_minutes": 60,
-    "min_minutes": 25,
-    "max_minutes": null
-  },
   "note": "Route only (user 2026-11-05): 1-3h, A1 empty, region = footage roots (scan_source). Every edit number stays in doc-edit.",
   "capabilities": {
     "footage_scan": true,

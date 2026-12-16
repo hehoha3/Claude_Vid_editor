@@ -5,7 +5,7 @@ from pathlib import Path
 
 from dvr_cowork import jobs
 from dvr_cowork.resolve_ops import OpsError, TIMELINE_ENV, append, place_exact
-from dvr_cowork.fullai.tests.fake_resolve import Clip, Project, Timeline
+from dvr_cowork.tests.fake_resolve import Clip, Project, Timeline
 
 ROOT = Path(__file__).resolve().parents[3]
 HOLD = "from dvr_cowork import jobs; import os, sys; jobs.resolve_lock(); print(os.getpid(), flush=True); sys.stdin.read()"

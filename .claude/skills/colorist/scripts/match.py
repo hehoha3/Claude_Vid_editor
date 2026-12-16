@@ -423,7 +423,7 @@ def plan(sheet=True):
     africa = is_africa(project.GetName(), tl.GetName())
     if africa:
         africa_targets()
-    light = {c["abs"].lower(): c["tags"].get("light") for r in P.REGIONS for c in P.load_clips(r)}  # every region: the timeline may hold either
+    light = {c["abs"].lower(): c["tags"].get("light") for c in P.load_clips()}  # every region: the timeline may hold either
     _, ov = overrides(pkey(project, tl))
     FR.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(6) as ex:

@@ -26,12 +26,7 @@ release); silence is a choice (pre-attack, aftermath), not a gap to fill.
 Doc-edit output on A6-A9 may be replaced after the backup (`--replace`); anything the user placed by hand on A5-A9 is
 protected: ask first. Never timeline "Master".
 
-**Full-AI videos** (a_; user 2026-11-05: lighter than the footage types, `dvr_cowork ai finish` places song + wind +
-birds by itself, doc-edit `references/full-ai.md` B; audio-expert only for a fetch or when the user asks for more):
-same timeline layout; `<video>` = `<folder name>__Chann_N`, every script with
-`DVR_TIMELINE=channN_vidK`. A3/A4 = the engine's wind beds, A5 = its birds, A7/A8 under the 30 s hook = its intro song: `execute.py
-... --additive` (keeps every existing item, refuses an overlap; never `--replace`). Beats from `audios/visual_plan.md` +
-screenplay. Only licensed files (`D:\Audio_lib`, fetched with their `.license.txt`); a missing sound -> mode fetch from
+Only licensed files (`D:\Audio_lib`, fetched with their `.license.txt`); a missing sound -> mode fetch from
 Epidemic without asking.
 
 ## Modes
@@ -59,7 +54,8 @@ Data in `.work/audio_expert/`: `audio_index.jsonl` (never open whole; filter in 
   sound carry it; no happy music after an escape. Reuse a track only as a named motif (M-calm = hypnotic journey,
   M-danger = suspicions, M-drop = sub drop at act changes).
 - Species sounds: Z:\Unseen\SFX has some (lion, hyena, hippo, elephant, baboon...); a missing one -> Epidemic
-  SearchSoundEffects (mode fetch), never a bird or generic hit passed off as a species voice; still missing -> report.
+  SearchSoundEffects (mode fetch), else Suno Sounds judged by `audio-listen` (online_sources.md, user 2026-12-16), never
+  a bird or generic hit passed off as a species voice; still missing -> report.
 - Evidence labels: music = `waveform_analysis` (mood from filename), else `filename_only`, confidence <= 0.6. Never
   say "listened". Confidence below ~0.6 on a cue that matters -> leave the slot empty, say so.
 - Starting level and 0-4 s edge fades reuse doc-edit's TARGET / FADE tables (place.py) so new clips do not bury the

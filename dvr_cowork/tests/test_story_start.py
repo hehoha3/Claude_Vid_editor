@@ -1,6 +1,6 @@
 import unittest
 from dvr_cowork.resolve_ops import story_start
-from dvr_cowork.fullai.tests.fake_resolve import Item
+from dvr_cowork.tests.fake_resolve import Item
 
 
 class StoryStart(unittest.TestCase):

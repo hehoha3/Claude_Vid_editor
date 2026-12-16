@@ -15,7 +15,7 @@ Claude, not Gemini; one prompt per slot; story 1 only, so no bank generator) + s
     ## G3
     prey_escape L>R | wide side-on 300mm telephoto pan | <place> | bright daylight   <- one clip = prompt k of the group
     - <what happens, English, one beat>                                         <- beats, untimed (the script times them)
-    ## +harpy_eagle                           <- extra group (not a THIẾU slot, e.g. daily life): saved to <AI_DIR>/<name>
+    ## +harpy_eagle                           <- extra group (not a THIẾU slot, e.g. daily life)
 Prompt k of a group = clip k of the group (bundle, user 2026-12-14: one slot of 3-8 s a clip, adjacent slots of a
 line merged; shorter leftovers = a piece of the group's clip in plan.py; 54 clips a video at most); clip length dur_s =
 the slot + 1 s, up to the whole second, 4-9 s (2 -> 4, 3.2 -> 5); beats per clip: < 5 s one, < 8 s up to two, else four.
@@ -30,17 +30,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / ".claude" / "skills" / "scan-source" / "scripts"))
-from dvr_cowork.config import load_config  # noqa: E402
 from dvr_cowork.timecode import parse_clock as secs  # noqa: E402
 sys.path.insert(0, str(Path(__file__).parent))
 from plan import AGE_CAP, HL_ACT, KILL, SEX_CAP, group_key, spec_meta, tc  # noqa: E402  the story-truth words plan.py checks, same in the prompts
-from dvr_cowork.prompt_rules import PROMPT_FILES, SPEED, TAIL, dur_s, prompt_rows, txt_text, issues, paced, render as render_prompt, shot_id, shot_size  # noqa: E402  shared with full-AI
+from dvr_cowork.prompt_rules import NEG, PROMPT_FILES, SPEED, TAIL, dur_s, prompt_rows, txt_text, issues, paced, render as render_prompt, shot_id, shot_size  # noqa: E402
 import seedance  # noqa: E402  its blocks close missing-prompt.txt (user 2026-12-14)
-# where the user saves generated clips, per plan.json region: amazon = AI root of this machine (config.toml);
-# africa = D:\AI_video\_africa\_check (user 2026-10-22; organize.py --africa files them into _africa\<species>)
-from dvr_cowork.vtypes import SEEDANCE_SLOT as UNIT, ai_max, check_dir, region_id  # noqa: E402
-AI_DIR = {"amazon": load_config()["paths"]["ai_video"], "africa": str(check_dir("africa")),
-          "frozen": str(check_dir("frozen"))}  # frozen (was himalaya, user 2026-11-12): D:\AI_video\_frozen\_check
+from dvr_cowork.vtypes import SEEDANCE_SLOT as UNIT, ai_max, region_id  # noqa: E402
 # prompt format (user 2026-11-05, input/SKILL.md formula): header with the clip's own length + untimed beats; the
 # shared TAIL (prompt_rules: moving animals, no stare-down, contact without gore, real speed) closes every prompt. 1h prompts carry no locks.
 BEAT = re.compile(r"-\s+(.+)")
@@ -64,7 +59,6 @@ BAD_ENV_REGION = {"africa": ("snow", "alpine", "conifer", "pine", "autumn"),  # 
 NO_GAIT = {"sloth": ("run", "sprint", "gallop", "charge"), "snake": ("run", "sprint", "leg", "gallop"),
            "python": ("run", "sprint", "leg", "gallop"), "anaconda": ("run", "sprint", "leg", "gallop"),
            "fish": ("run", "walk", "sprint")}
-NEG = re.compile(r"\b(?:no|not|never|without|avoid)\b[^,.;]*", re.I)  # "no reversing, no snow" are fine
 # a direction glued to a non-travel verb ("rises left to right", "motionless right to left"): written to pass the
 # vector gate, it makes the generator slide a still animal (Gemini draft 2026-11-01); still animal = vector static.
 # Gaze is fine ("crouches, watching left to right": eyeline), so look / watch / face / turn are not in the list, and
@@ -182,7 +176,7 @@ def lint(species, role, vec, text, truth=None):
     name = species.split(",")[0].replace("_", " ")
     if name not in ("none", "-", "") and name not in low:
         errs.append(f"species '{name}' not named")
-    return errs + issues(text)  # shared with 8p: no gore / stare-down / slow-mo / rear POV / oversat, animals moving
+    return errs + issues(text)  # prompt_rules gates: no gore / stare-down / slow-mo / rear POV / oversat, animals moving
 
 
 def slot_of(g, k):
@@ -291,7 +285,7 @@ def main(video, mode, rng=None):
     plan = json.loads((work / "plan.json").read_text("utf-8"))
     slots = plan["slots"]
     region = region_id(plan.get("region")) or "amazon"  # plans before 2026-10-20 have no region: amazon
-    AI, BAD_ENV = AI_DIR[region], BAD_ENV_REGION.get(region, BAD_ENV)
+    BAD_ENV = BAD_ENV_REGION.get(region, BAD_ENV)
     ss = [s for s in slots if s.get("seedance")]  # plan.py carve: story 1's strong action
     slots = [s for s in slots if s.get("open_ok", True) and not s.get("intro")]  # story 1 (plan.py open_ok); after story 1 plan.py
     if rng:  # fills the body with footage (BODY_SUB). --range=0:00-6:30: only THIẾU slots starting inside it
@@ -376,15 +370,8 @@ def main(video, mode, rng=None):
     print(f"{len(table)} prompts in {len(p)} groups -> {out} ({sum(len(r['also']) + 1 for r in table if r['tc_in'])} "
           f"slots covered, {sum(float(r['dur_s'] or 0) for r in table):g} s to generate; {left} slots left to the library); "
           f"+ {len(sblocks)} Seedance blocks at the end")
-    for g in gs:
-        if g["id"] in p:
-            sp = g["key"][1]
-            name = "landscape" if sp == "none" else sp.split(",")[0].replace(" ", "_")
-            # africa: flat into _africa\_check, organize.py --africa files them into _africa\<species> after tagging
-            print(f"  {g['id']} {len(p[g['id']])} clips -> " + (f"{AI} (species {name})" if region == "africa" else f"{AI}\\{name}"))
-    for k in extra:
-        print(f"  {k} {len(p[k])} clips -> {AI}\\{k[1:]}")
-    print("groups without prompts:", missing)
+    if missing:
+        print("groups without prompts:", missing)
 
 
 def renumbered(out, table, key):

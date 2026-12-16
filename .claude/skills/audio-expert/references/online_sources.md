@@ -28,7 +28,9 @@ Epidemic SFX catalog (tested 2026-11-04): HAS leopard, lion/lioness, vulture, ho
 tamarin/titi monkeys, hoof gallops (horse), splashes, savanna / rainforest / night / river / dry-grass-rustle beds.
 HAS NONE (returns coyote, donkey, pig, cartoon laughs: never use): African wild dog, wildebeest, impala / antelope,
 zebra, rhino, warthog, jackal, hyena, giraffe, ostrich, jaguar (puma only), macaw (cartoon parrot), fish eagle -> do
-not search these again; report them missing (Z:\Unseen\SFX has hyena, zebra x1, buffalo, antelope x1).
+not search these again (Z:\Unseen\SFX has hyena, zebra x1, buffalo, antelope x1). Since 2026-12-16 the library holds
+Suno Sounds voices of warthog, rhino, jackal, wild dog x2, ostrich, mongoose, meerkat, zebra, wildebeest, crocodile,
+impala (`Nature_sound/<species>/`, `fetch.py --have`).
 Intro (A7 intro, `dest: intro`): `tribal drums african percussion intense epic` / `cinematic tense trailer
 percussion build`; skip hits tagged "vocal presence" even with `vocals: false`.
 
@@ -39,7 +41,7 @@ Mood terms (tested 2026-11-04, good hits): DonDap_KichTinh `wildlife hunt chase 
 vocals, a foreign "world country" tag (japan...).
 
 ## Layout (folder = plan.py pool; words in the file name = what plan.py matches)
-- `music/<DonDap_KichTinh|RinhRap_NguyHiem|EmDiu_ThuGian|TrungTinh_Quansat|BiAn_KhamPha>/` -> A7 (plan.py EN_WORDS
+- `music/<DonDap_KichTinh|RinhRap_NguyHiem|EmDiu_ThuGian|TrungTinh_Quansat|BiAn_KhamPha|HoangDa_ThoDan>/` -> A7 (HoangDa_ThoDan = light tribal drums, Suno 2026-12-16: f_ tense / chase cues + f_ docs intro; plan.py EN_WORDS
   maps these folder names to mood words)
 - `intro/` -> intro.py candidates only (never the body pool)
 - `Nature_sound/<species>/` -> A6, A8/A9 fallback, beds. STRICT tracks need EVERY cue keyword and the species (or kin)
@@ -61,6 +63,17 @@ vocals, a foreign "world country" tag (japan...).
 3. `.venv/Scripts/python.exe .claude/skills/audio-expert/scripts/fetch.py --batch .work/audio_expert/fetch.jsonl`
    -> file + `<stem>.license.txt` (ledger.py / intro.py read it for audio_licenses.md); ids already there = skip.
 4. `scan_source.py audio_lib` (doc-edit sees it) then `scripts/index.py` (audio-expert sees it).
+
+## Suno Sounds: species voices the catalogs lack (user 2026-12-16: generate + download without asking)
+`sounds-create {description, title, idempotency_key}` = 2 takes, ~12 s, 1 credit each; ~4 calls at once, then
+`rate_limited` (retry 10 s later). Description that works: "Natural field recording[, close microphone]: <animal>
+<one concrete call: grunting / snorting / twittering / yipping / booming / sharp alarm snort / breathy hiss>, <place>.
+Realistic animal sound only, no music, no voices." Judge EVERY take with `audio-listen` (free, <= 5 open): ask for
+JSON `realism` 0-10, `music`, `human`, `artifacts`; keep only realism >= 7 with no music / human (2026-12-16: 12 of 36
+takes). "growl / low / roar / sawing / humming" prompts give synthetic drones or a human imitation (lion, hyena,
+leopard, giraffe all failed): skip them. `audio-download {confirm: true}` = 1 download credit per take (37 / month);
+fetch.py `dest: Nature_sound/<species>`, `tags` = species + the A6 keyword (`call`, `breathing`, ...), never `herd`
+on a voice (herd = hooves). Then scan + index (Download step 4).
 
 ## Suno (intro or a custom motif only)
 `audio-create {instrumental: true, style, title, duration: <s>, lyrics: "[Intro: ...]\n[Build: ...]\n[Drop: ...]",

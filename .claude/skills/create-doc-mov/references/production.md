@@ -54,7 +54,8 @@ anchors. Pin only lines that describe a visible event (reveal, strike, miss, sto
 
 - scenes contiguous from 0; their end is the film's runtime, inside the `target:` range (planned: error outside,
   conformed: warning + diagnostic; a :00 end: the last scene's last shot with room grows 2–9 s, silently); shots of each scene add up to its span (±0.05 s);
-- shot 0.8–8 s (`long` ≤ 12 s, `black` ≥ 0.5 s) — longer shots are where a timeline turns static;
+- fa_ shot 0.8–8 s (`long` ≤ 12 s, `black` ≥ 0.5 s; vtypes.screen_shot) — longer shots are where a timeline turns static; f_ films from
+  Story 1 on 3–12 s (`long` ≤ 15 s), aim 4–12 s: observational, the action finishes in frame (user 2026-12-15, vtypes.SHOT);
 - no two shots with the same action text — repeated footage is not allowed as filler (callbacks are new frames);
 - voice blocks never overlap and never cross the scene's end / `vend`. A pin means "at or just after its shot": longer
   real audio slides it up to 1.5 s later (warning), more is an error. While planning, keep ≥ 10 % of a pinned
@@ -62,9 +63,10 @@ anchors. Pin only lines that describe a visible event (reveal, strike, miss, sto
 - every Vietnamese line present and translated (empty, equal to the EN line or without any Vietnamese letter = error);
 - warning: a voice-free rest ≥ 6 s without any shot hook — write what the viewer learns or feels there;
 - intro contract (`intro_check`; error for new typed films while planning, warning once voiced / for older films):
-  intro 30–75 s, `form:` on 0.1, a `question:` scene, `cta:` on the last intro scene whose last line's VI carries
-  Like / Đăng ký / comment, `src:` on every picture shot with Story 1 ≥ `ceil(0.9 × N)` (`Story 1: X/Y, Other: Z/Y`
-  in the QA; each other-story shot listed `duyệt …` for an eye check), `link:` on 1.1. Notes: Story 1 action
+  intro fa_ 30–75 s / f_ 80–100 s (vtypes.INTRO), `form:` on 0.1, a `question:` scene, `cta:` on the last intro
+  scene whose last line's VI carries Like / Đăng ký / comment, `src:` on every picture shot, fa_ with Story 1 ≥
+  `ceil(0.9 × N)` (`Story 1: X/Y, Other: Z/Y` in the QA; each other-story shot listed `duyệt …` for an eye check;
+  f_ any story), `link:` on 1.1. Notes: Story 1 action
   (`beat: action` / `!` shot) in its first 30 s and before 03:00.
 
 `--report` prints, per scene, each line as `#n@offset+duration` and every rest that still lacks a hook with its shot

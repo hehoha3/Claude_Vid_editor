@@ -29,12 +29,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from dvr_cowork import duration, pacing  # noqa: E402  natural duration + narration pacing (input/plan.md, plan_2.md)
 from dvr_cowork.videokey import channel_of  # noqa: E402
-from dvr_cowork.vtypes import (MIN_MINUTES, INTRO_MIN_S, INTRO_MAX_S, intro_mix, intro_ok,  # noqa: E402
-                               parse as parse_name, stories)
+from dvr_cowork.vtypes import (MIN_MINUTES, intro_mix, intro_of, intro_ok,  # noqa: E402
+                               parse as parse_name, screen_shot, stories)
 
 END = 3600.0  # the film's planned end = where its last scene ends (the story decides; META target: is nominal)
 LANGS = {"en": "English", "es": "Spanish"}  # narrator language (META lang:, user 2026-11-17)
-SHOT_MAX, LONG_MAX, SHOT_MIN = 8.0, 12.0, 0.8
 REST_LIST, REST_HOOK = 3.0, 6.0
 MIN_GAP, PIN_SLIP, HEADROOM = 0.2, 1.5, 0.10
 
@@ -79,13 +78,19 @@ def probe(mp3_dir, n):
         p = Path(mp3_dir) / f"{i}.mp3"
         if not p.is_file():
             sys.exit(f"missing {p}: need 1.mp3 .. {n}.mp3 in transcript order")
-        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)],
-                           capture_output=True, text=True)
-        out.append(float(r.stdout.strip()))
+        if not (s := duration.media_s(p)):
+            sys.exit(f"unreadable {p}: ffprobe gave no length")
+        out.append(s)
     return out
 
 
-def time_shots(sc, err):
+def shot_bounds(named, sc):
+    """vtypes.screen_shot of the film's type, intro bounds for 0.x scenes."""
+    return screen_shot((named or {}).get("type"), sc["id"].startswith("0."))
+
+
+def time_shots(sc, err, bounds=None):
+    bounds = bounds or shot_bounds(None, sc)
     span = sc["end"] - sc["start"]
     fixed = sum(float(s["dur"]) for s in sc["shots"] if s["dur"] != "*")
     stars = [s for s in sc["shots"] if s["dur"] == "*"]
@@ -98,8 +103,8 @@ def time_shots(sc, err):
         s["dur"] = float(s["dur"])
         s["id"] = f"{sc['id']}-{i:02d}"
         s["t"], t = t, t + s["dur"]
-        lim = LONG_MAX if "long" in s["flags"] else SHOT_MAX
-        lo = 0.5 if "black" in s["flags"] else SHOT_MIN
+        lim = bounds[2] if "long" in s["flags"] else bounds[1]
+        lo = 0.5 if "black" in s["flags"] else bounds[0]
         if not lo <= s["dur"] <= lim + 1e-6:
             err.append(f"{s['id']}: {s['dur']:.1f} s outside {lo}-{lim} s")
     if sc["shots"] and abs(t - sc["end"]) > 0.05:
@@ -187,19 +192,21 @@ def src_story(s):
     return (int(m[1]), f if "." in f else None) if m else (None, None)
 
 
-def intro_check(scenes, shot_at=None):
-    """Intro contract (user 2026-12-13) -> (errors, review notes, mix line). 0.x scenes = the intro: vtypes.INTRO_MIN_S-MAX_S (30-75 s); scene
-    keys `form:` (on 0.1: the opening form + why), `question:` (the scene that poses it), `cta:` (the last intro scene,
-    its last line = the Like / subscribe / comment CTA); every picture shot (not black) has `src:` with >= 90 % from
-    Story 1 (vtypes.intro_mix); story 1's first scene has `link:` (what from the intro it continues). Story 1 timing
-    (action in its first 30 s, first event before 03:00) is a note: not every story has an attack."""
+def intro_check(scenes, vtype=None, shot_at=None):
+    """Intro contract (user 2026-12-13) -> (errors, review notes, mix line). 0.x scenes = the intro, its length in
+    the type's vtypes.INTRO range (fa_ 30-75 s, f_ 80-100 s); scene keys `form:` (on 0.1: the opening form + why),
+    `question:` (the scene that poses it), `cta:` (the last intro scene, its last line = the Like / subscribe /
+    comment CTA); every picture shot (not black) has `src:`, the type's Story 1 share from Story 1 (fa_ >= 90 %, f_
+    any story: vtypes.intro_mix); story 1's first scene has `link:` (what from the intro it continues). Story 1
+    timing (action in its first 30 s, first event before 03:00) is a note: not every story has an attack."""
     intro = [sc for sc in scenes if sc["id"].startswith("0.")]
     if not intro:
         return [], [], ""
     err, note, end = [], [], intro[-1]["end"]
-    if not intro_ok(end):
-        err.append(f"intro ends {stamp(end)} = {end:.1f} s, outside {INTRO_MIN_S}-{INTRO_MAX_S} s (frame 0 to the black "
-                   "into story 1): cut or add real Story 1 beats, never scenery padding")
+    (lo, hi), share = intro_of(vtype)["range"], intro_of(vtype)["story1"]
+    if not intro_ok(end, vtype):
+        err.append(f"intro ends {stamp(end)} = {end:.1f} s, outside {lo}-{hi} s (frame 0 to story 1): cut or add "
+                   "real beats, never scenery padding")
     if not intro[0].get("form"):
         err.append(f"{intro[0]['id']}: no `form:` (the opening form chosen for this film + why)")
     q = [k for k, sc in enumerate(intro) if sc.get("question")]
@@ -218,10 +225,10 @@ def intro_check(scenes, shot_at=None):
             err.append(f"{s['id']}: needs `src:<story>` or `src:<story shot id>` (Story 1+, an existing body shot)")
             continue
         ids.append(k)
-        if k != 1:
+        if k != 1 and share:
             note.append(f"duyệt {s['id']} <- story {k}{' ' + ref if ref else ''}: only a motif match (same species / "
                         "behaviour / place), never narrated, never cut as the same animal or event")
-    mix = intro_mix(ids) if ids else None
+    mix = intro_mix(ids, vtype) if ids else None
     if mix and not mix["ok"]:
         err.append(f"intro sources {mix['line']}: take Story 1 shots, or THIẾU for footage+AI / fewer shots")
     s1 = [sc for sc in scenes if sc["id"].startswith("1.")]
@@ -280,7 +287,7 @@ def build(src_path, out, check=False):
     # Off a :00 end (user 2026-12-09, silent): the last scene's latest shot with room grows 2-9 s (duration.nudge)
     last = scenes[-1]
     fixed = sum(float(s["dur"]) for s in last["shots"] if s["dur"] != "*")
-    room = {i: (LONG_MAX if "long" in s["flags"] else SHOT_MAX) - (
+    room = {i: shot_bounds(named, last)[2 if "long" in s["flags"] else 1] - (
             last["end"] - last["start"] - fixed if s["dur"] == "*" else float(s["dur"]))
             for i, s in enumerate(last["shots"]) if "black" not in s["flags"]}
     if room and (k := duration.nudge(rng, END, meta.get("slug"), max(room.values()))):
@@ -300,7 +307,7 @@ def build(src_path, out, check=False):
         if abs(sc["start"] - prev) > 0.01:
             err.append(f"{sc['id']}: starts {stamp(sc['start'])}, previous ended {stamp(prev)}")
         prev = sc["end"]
-        time_shots(sc, err)
+        time_shots(sc, err, shot_bounds(named, sc))
         time_voice(sc, i == 0, err, warn, planned=not meas, cap=cap)
         if sc["lines"] and sc["lines"][-1]["t"] + sc["lines"][-1]["d"] > (secs(sc["vend"]) if sc.get("vend") else sc["end"]) + 0.05:
             err.append(f"{sc['id']}: last voice block runs past the scene's voice end")
@@ -315,12 +322,12 @@ def build(src_path, out, check=False):
     # story count from the runtime (user 2026-11-12, dvr_cowork.vtypes.stories): scene ids k.x, 0.x = intro
     ks = {int(sc["id"].split(".")[0]) for sc in scenes if sc["id"].split(".")[0].isdigit()} - {0}
     if named and named["type"] and nominal >= MIN_MINUTES and not meta.get("stories_reason"):
-        opts = [o["stories"] for o in stories(nominal, exact=intent["mode"] != "natural")["options"]]
+        opts = [o["stories"] for o in stories(nominal, exact=intent["mode"] != "natural", vtype=named["type"])["options"]]
         if len(ks) not in opts:
             warn.append(f"{len(ks)} stories in {nominal:g} min; options {opts} (profile stories), "
                         "or a `stories_reason:` header line")
     # intro contract for new typed films while planning; films already voiced / before 2026-12-13 get it as warnings
-    ierr, inote, imix = intro_check(scenes)
+    ierr, inote, imix = intro_check(scenes, (named or {}).get("type"))
     (err if named and named["type"] and not meas else warn).extend(ierr)
     warn.extend(inote)
     for a, b in zip(lines, lines[1:]):
@@ -355,7 +362,8 @@ def build(src_path, out, check=False):
           f"{'-'.join(map(duration.fmt, rng['range']))}). Timing here is planned; the measured narrator and the cut decide.",
           f"- Scenes: {len(scenes)}, contiguous 00:00.0–{stamp(prev)}; every scene's shots add up to its span (checked to 0.05 s).",
           f"- Shots: {len(shots)}; median {sorted(s['dur'] for s in shots)[len(shots) // 2]:.1f} s; longest {longest['id']} {longest['dur']:.1f} s; "
-          f"no shot over {SHOT_MAX:.0f} s unless marked long (≤ {LONG_MAX:.0f} s, continuous action); no repeated picture.",
+          f"no shot over {shot_bounds(named, scenes[-1])[1]:.0f} s unless marked long (≤ {shot_bounds(named, scenes[-1])[2]:.0f} s, "
+          "continuous action); no repeated picture.",
           f"- Voice: {len(lines)} blocks, {words} words, {voiced / 60:.1f} min ({voiced / END:.0%} of runtime); "
           f"{sum(1 for l in lines if l['pin'])} blocks pinned to picture; no overlaps; last block ends {stamp(last_end)}.",
           f"- Rests without narrator ≥ {REST_LIST:.0f} s: {len(allrests)}, total {sum(b - a for a, b, _ in allrests) / 60:.1f} min; "
@@ -541,6 +549,14 @@ need: MUST — the lunge
 
 def selftest():
     import tempfile
+    f, fa = parse_name("f_en_africa_151226_1"), parse_name("fa_en_africa_151226_1")  # user 2026-12-15: f_ cuts 4-12 s
+    assert shot_bounds(f, {"id": "1.2"}) == (3.0, 12.0, 15.0) and shot_bounds(f, {"id": "0.1"}) == (2.0, 8.0, 12.0)
+    assert shot_bounds(fa, {"id": "1.2"}) == shot_bounds(None, {"id": "1.2"}) == shot_bounds(fa, {"id": "0.1"}) == (0.8, 8.0, 12.0)
+    sc = {"id": "1.2", "start": 0.0, "end": 12.0, "shots": [{"dur": "2.0", "flags": []}, {"dur": "*", "flags": []}]}
+    e = []; time_shots(dict(sc, shots=[dict(s) for s in sc["shots"]]), e, shot_bounds(f, sc))
+    assert e and "outside 3.0-12.0" in e[0], e
+    e = []; time_shots(dict(sc, end=9.0, shots=[dict(s) for s in sc["shots"]]), e)  # fa_: the 2 s shot is fine
+    assert not e, e
     with tempfile.TemporaryDirectory() as d:
         src = Path(d) / "t.src.md"
         src.write_text(SELFTEST, encoding="utf-8")
@@ -611,6 +627,11 @@ def intro_selftest():
     f = film(70.0)
     f[0]["shots"][0]["flags"] = ["black"]  # black is not counted: 17 + 2 of 19 picture shots, need ceil(17.1) = 18
     assert intro_check(f)[2] == "Story 1: 17/19, Other: 2/19 (need >= 18) FAIL", intro_check(f)[2]
+    # user 2026-12-16: f_ docs intro 80-100 s, shots from any story, no motif review notes
+    e, note, mix = intro_check(film(90.0, other=12), "footage")
+    assert not e and not [x for x in note if x.startswith("duyệt")] and "Other: 12/20" in mix, (e, note, mix)
+    assert any("outside 80-100" in x for x in intro_check(film(76.0), "footage")[0])
+    assert any("outside 30-75" in x for x in intro_check(film(90.0))[0])
 
 
 if __name__ == "__main__":

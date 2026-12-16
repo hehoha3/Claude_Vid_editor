@@ -6,6 +6,8 @@ body (music on A7, bin "4. Audio/Music"; --intro = only 0:00 -> story 1, for a r
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/intro.py <video> "<music file>"  fit the user's track
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/intro.py --selftest
 
+f_ films (vtypes.INTRO style docs / music, user 2026-12-16): candidates = D:\Audio_lib\music\BiAn_KhamPha + HoangDa_ThoDan (light tribal drums), no black / impact, the music
+from 0:00 under the narrator, quiet starts first; the rest below is the fa_ trailer.
 Pick (measured, never listened): candidates = D:\Audio_lib\intro tracks with their license beside them (user
 2026-11-27: Pixabay never used again; the library's music only when there is none); tracks already on this video's A7 after the intro and the
 intro tracks of the 6 latest videos of the same channel and of every other film of this day project (from the folder
@@ -30,8 +32,10 @@ ROOT = HERE.parents[3]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT))
 from dvr_cowork.config import load_config  # noqa: E402
-# audio_lib/intro = Epidemic / Suno (user 2026-11-27: no Pixabay; also blocked in .work/library/audio_blocked.txt)
-MUSIC_DIRS = [Path(load_config()["paths"]["audio_lib"]) / d for d in ("intro",)]
+# Intro style = vtypes.INTRO[type]["style"]. trailer (fa_): audio_lib/intro = Epidemic / Suno drums (user 2026-11-27: no
+# Pixabay; also blocked in .work/library/audio_blocked.txt), black + riser -> impact, tense + driving + drums first.
+# docs (f_, user 2026-12-16): mystery / wonder music under the narrator from 0:00, no impact, quiet starts first.
+LIB = Path(load_config()["paths"]["audio_lib"])
 EXTS = {".mp3", ".wav", ".m4a", ".flac", ".aac", ".ogg"}
 HINT = re.compile(r"open|intro|trailer|epic|tense|tension|suspense|dread|action|drum|war|dark|myster|tribal|percussi|"
                   r"wild|primal|savage|hunt|chase|battle|timpani|taiko")
@@ -71,21 +75,35 @@ def profile(path):
             "bars": m["bars"]}
 
 
-def score(p, path, T, hit=False):
+def score(p, path, T, hit=False, style="trailer"):
     """hit (2026-11-06): the music enters on the impact's hit, so it must be strong from its first bars: a quiet start
-    that rises later gets no bonus."""
+    that rises later gets no bonus. docs: a quiet start under the narrator wins, no drum bonus."""
     c = p["climax"]
-    form = 3.0 if c <= EARLY else 2.5 if p["quiet"] and c <= RISE and not hit else 1.0 if c <= RISE else 0.0
+    if style == "docs":
+        form, drum = 3.0 if p["quiet"] else 1.0 if c > EARLY else 0.0, 0.0
+    else:
+        form = 3.0 if c <= EARLY else 2.5 if p["quiet"] and c <= RISE and not hit else 1.0 if c <= RISE else 0.0
+        drum = 1.0 * bool(DRUM.search(Path(path).stem.lower()))
     name = Path(path).stem.lower()
     return round(form + min(p["hits10"], 4) / 2 + p["conf"] + 2 * p["hold"] + 0.5 * (p["len"] >= T)
-                 + 0.5 * bool(HINT.search(name)) + 1.0 * bool(DRUM.search(name)), 2)
+                 + 0.5 * bool(HINT.search(name)) + drum, 2)
+
+
+def rank(prof, T, hit, style):
+    """Candidate order. trailer: only 'căng, dồn dập' tracks (all when none is), a drum / tribal / war track always
+    before any other (user 2026-11-05/06 "drum mạnh, hoang dã"), then the score; docs: the score."""
+    if style == "docs":
+        return sorted(prof, key=lambda p: -score(prof[p], p, T, hit, style))
+    drive = [p for p in prof if driving(prof[p], p)]
+    print(f"tense + driving: {len(drive)} of {len(prof)}" + ("" if drive else " -> none: every candidate ranked"))
+    return sorted(drive or prof, key=lambda p: (not DRUM.search(Path(p).stem.lower()), -score(prof[p], p, T, hit)))
 
 
 def channel_of(work):
     """'Chann_2' from plan.json's video_dir D:/Chann_2_*/<video>, else None."""
+    from dvr_cowork.jobs import plan_head
     from dvr_cowork.videokey import channel_of as of
-    p = work / "plan.json"
-    return of(json.loads(p.read_text("utf-8")).get("video_dir")) if p.exists() else None
+    return of(plan_head(work / "plan.json").get("video_dir"))
 
 
 def recent_intros(doc, video, n=RECENT):
@@ -112,12 +130,13 @@ def driving(p, path):
     return bool(HINT.search(name)) and not CALM.search(name) and (p["bpm"] >= DRIVE_BPM or p["hits10"] >= DRIVE_HITS)         and p["hold"] >= DRIVE_HOLD
 
 
-def candidates():
-    """Intro music = MUSIC_DIRS tracks with their license beside them (user 2026-10-30; the license goes into
-    audio_licenses.md at done); the library's music (plan.py AUDIO_POOL[7]) only when there is none."""
+def candidates(dirs):
+    """Intro music = the style's audio_lib folders' tracks with their license beside them (user 2026-10-30; the
+    license goes into audio_licenses.md at done); the library's music (plan.py AUDIO_POOL[7]) only when there is none."""
     import ledger
     from scan_source import audio_blocked
-    music = [str(p) for d in MUSIC_DIRS if d.is_dir() for p in d.rglob("*") if p.suffix.lower() in EXTS
+    dirs = [LIB / d for d in dirs]
+    music = [str(p) for d in dirs if d.is_dir() for p in d.rglob("*") if p.suffix.lower() in EXTS
              and not audio_blocked(str(p))]
     lic = [p for p in music if ledger.pixabay_license(p) or ledger.sidecar_row(p)]
     if len(lic) < len(music):
@@ -125,7 +144,7 @@ def candidates():
     if lic:
         return sorted(lic)
     import plan
-    print(f"no licensed track in {', '.join(map(str, MUSIC_DIRS))}: library music instead")
+    print(f"no licensed track in {', '.join(map(str, dirs))}: library music instead")
     return sorted({a["abs"] for a in plan.load_audio() if a["category"] in plan.AUDIO_POOL[7]})
 
 
@@ -214,8 +233,11 @@ def main(video, music=None):
     from dvr_cowork.videokey import channel_of as _chan
     os.environ["DVR_AUDIO_CHANNEL"] = _chan(vdir) or ""  # Epidemic audio only on Chann_2 / 4 (scan_source.audio_blocked)
     T = story1(vdir)
+    from dvr_cowork.vtypes import intro_of
+    row = intro_of(vdir)
+    style = row["style"]
     imp = None
-    if pj["slots"][0].get("opener") or pj["slots"][0].get("black"):  # 2026-11-06: black + riser -> impact, the music from the hit
+    if row["impact"] and (pj["slots"][0].get("opener") or pj["slots"][0].get("black")):  # 2026-11-06: black + riser -> impact, the music from the hit
         from dvr_cowork.impact import impact
         imp = impact(video_key(video), channel=_chan(vdir))
         print(f"impact: {Path(imp['path']).name} (hit {imp['hit']}s, from {imp['src_in']}s -> lands at {imp['at']}s)")
@@ -233,20 +255,19 @@ def main(video, music=None):
         if other:
             print(f"intro music of the {RECENT} latest videos of this channel + this day project skipped: {', '.join(Path(x).name for x in other)}")
         used = {Path(x).name.lower() for x in body | other}  # by name: old intro_music.json keep D:\Music paths
-        paths = [p for p in candidates() if Path(p).name.lower() not in used]
+        paths = [p for p in candidates(row["music"]) if Path(p).name.lower() not in used]
         prof, bad = profiles(paths)
-        assert prof, "no unused intro track left: fetch a new one into D:/Audio_lib/intro (audio-expert; Chann_1 = Suno)"
-        drive = [p for p in prof if driving(prof[p], p)]
-        print(f"tense + driving: {len(drive)} of {len(prof)}" + ("" if drive else " -> none: every candidate ranked"))
-        # user 2026-11-05/06 "drum mạnh, hoang dã": a drum / tribal / war track always before any other, then the score
-        rank = sorted(drive or prof, key=lambda p: (not DRUM.search(Path(p).stem.lower()), -score(prof[p], p, T, bool(imp))))
-        for p in rank[:5]:
+        assert prof, (f"no unused intro track left: fetch a new one into D:/Audio_lib/{row['music'][0]} "
+                      "(audio-expert; Chann_1 = Suno)")
+        order = rank(prof, T, bool(imp), style)
+        print(f"intro style: {style}")
+        for p in order[:5]:
             x = prof[p]
             form = "early" if x["climax"] <= EARLY else "quiet->rise" if x["quiet"] and x["climax"] <= RISE else "late"
-            print(f"  {score(x, p, T, bool(imp)):5.2f} climax {x['climax']:5.1f}s {form:11s} hits {x['hits10']}/10s "
+            print(f"  {score(x, p, T, bool(imp), style):5.2f} climax {x['climax']:5.1f}s {form:11s} hits {x['hits10']}/10s "
                   f"{x['bpm']} BPM conf {x['conf']} hold {x['hold']:.0%} len {x['len']:.0f}s | {p}")
         print(f"candidates {len(prof)}" + (f"; unreadable {len(bad)}: {', '.join(bad[:5])}" if bad else ""))
-        music = rank[0]
+        music = order[0]
     p = prof[music]
     bar, ph, trusted = grid_of(p)
     import beats
@@ -283,6 +304,12 @@ def selftest():
     q = dict(p, bpm=93.3, hits10=9.8, hold=0.89)
     assert driving(q, "x/alec_koff-drums-tribal-492753.mp3") and not driving(q, "x/lnplusmusic-cyberpunk-614539.mp3")
     assert not driving(dict(q, bpm=70, hits10=9.3), "x/suspense-background.mp3") and not driving(dict(q, hold=0.76), "x/war.mp3")
+    # user 2026-12-16: f_ docs intro = mystery / wonder music under the voice, no impact; fa_ keeps the drums first
+    from dvr_cowork.vtypes import INTRO
+    assert INTRO["footage"]["music"] == ("music/BiAn_KhamPha", "music/HoangDa_ThoDan") and not INTRO["footage"]["impact"] and INTRO["footage_ai"]["impact"]
+    prof = {"x/war drums.mp3": q, "x/mysterious wonder.mp3": dict(p, quiet=True, climax=40.0, bpm=70, hits10=2.0)}
+    assert rank(prof, 90.0, False, "trailer")[0] == "x/war drums.mp3"
+    assert rank(prof, 90.0, False, "docs")[0] == "x/mysterious wonder.mp3"
     import tempfile, time
     d = Path(tempfile.mkdtemp())
     for k in range(10):  # v0-v7 channel 1, v8 channel 2 same day as v7, v9 channel 2 other day

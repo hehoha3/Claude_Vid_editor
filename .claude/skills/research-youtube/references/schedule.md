@@ -36,4 +36,4 @@ Implementation" -> "Analytics & Reporting". Only after a written acceptance: `co
 
 Data: `.work/youtube_research/` (delete the folder = empty cache; migrations leave `research.v<N>.bak`).
 Code: the user restores the files from git (`dvr_cowork/youtube_research/`, `dvr_cowork/seo.py`,
-`dvr_cowork/fullai/seo.py`, `.claude/skills/research-youtube/`, `config/research_youtube.toml`).
+`.claude/skills/research-youtube/`, `config/research_youtube.toml`).

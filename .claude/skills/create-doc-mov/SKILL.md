@@ -1,32 +1,27 @@
 ---
 name: create-doc-mov
-description: "The only narration writer, >= 25 min films of three types (footage f_, footage+AI fa_, full-AI a_) and any region (amazon / africa / frozen): footage types = the four files (Screenplay, transcript.md, Timestamp_EN_VI or _ES_VI, Visual_Edit_Plan) in <video>\\audios, narrator English (en) or Spanish (es) (write, upgrade, re-time to 1..N.mp3); full-AI = story.json + four files (`dvr_cowork ai`). Use for /create-doc-mov, \"viết kịch bản phim mới\", \"tạo Screenplay / transcript / Timestamp\", \"căn lại timestamp theo mp3\", or a wildlife YouTube link to adapt."
+description: "The only narration writer, >= 25 min films of two types (footage f_, footage+AI fa_) and any region (amazon / africa / frozen): the four files (Screenplay, transcript.md, Timestamp_EN_VI or _ES_VI, Visual_Edit_Plan) in <video>\\audios, narrator English (en) or Spanish (es) (write, upgrade, re-time to 1..N.mp3). Use for /create-doc-mov, \"viết kịch bản phim mới\", \"tạo Screenplay / transcript / Timestamp\", or \"căn lại timestamp theo mp3\"."
 ---
 
 # create-doc-mov
 
 ## Start of a new film: type -> trends -> 3 options -> changes? -> write (user 2026-11-04)
 
-An existing source (`.production\story.json` = full-AI, `four_files.src.md` = footage+AI) is jobs A/B of its type: skip this.
+An existing source (`four_files.src.md`) is jobs A/B: skip this.
 0. **Channel list** (`/create-doc-mov chann1 chann2 chann3 …`, user 2026-11-05): one new film per named channel, no
-   limit on channels or films (a channel named twice = two films; each extra film = its own `new_video.py` call / its
-   own `next-video`). Step 1 for all films first (one question per film, AskUserQuestion holds 4: more films = more
+   limit on channels or films (a channel named twice = two films; each extra film = its own `new_video.py` call). Step 1 for all films first (one question per film, AskUserQuestion holds 4: more films = more
    calls), then steps 2–4 + write film by film in the order given, each film fully separate. No stop between films
    (user 2026-11-24): a film's four files PASS -> post its summary (step 7) and start the next film at once.
 1. **Type + region + minutes + narrator language** (user 2026-11-12; language 2026-11-17): type `footage` (f_, real
-   footage only) / `footage+AI` (fa_, AI <= 20 %, story 1 only; the intro = real footage + Seedance) / `full-AI` (a_); region amazon (jungle, Congo too) / africa (desert,
+   footage only) / `footage+AI` (fa_, AI <= 20 %, story 1 only; the intro = real footage + Seedance); region amazon (jungle, Congo too) / africa (desert,
    savanna) / frozen (snow, ice, high mountains, polar; old name himalaya); runtime >= 25 min, the user's choice;
    narrator `en` (English) or `es` (Spanish), only these two. Whatever the user's words leave open (language included:
    never assume en) -> one AskUserQuestion for it, never re-asked per phase. Any type with any region. Then `.venv/Scripts/python.exe -m
-   dvr_cowork profile stories --minutes N` = the story options (count + minutes each, intro 30–75 s), `range` (natural policy: N is nominal, "1h" = 60–90 min, "2h" = 120–180 min); write to its `aim_min` (1h = 66 min: the measured narrator + the cut shrink a film 20–50 s), a planned end under nominal x 1.05 (1h: 63:00) is a build ERROR; `--exact` only for "exact N". `target:`
+   dvr_cowork profile stories --minutes N --type f|fa` = the story options (count + minutes each, intro fa_ 30–75 s / f_ 80–100 s), `range` (natural policy: N is nominal, "1h" = 60–90 min, "2h" = 120–180 min); write to its `aim_min` (1h = 66 min: the measured narrator + the cut shrink a film 20–50 s), a planned end under nominal x 1.05 (1h: 63:00) is a build ERROR; `--exact` only for "exact N". `target:`
    = the user's words as said ("60", "1h"; "exact 60", "55-70", "max 70" only when they say so); the scenes end where
    the story ends (build checks the range; a :00 end gets its last shot 2–9 s longer by itself, not reported), never padded / cut to N; the card says the runtime.
-   Full-AI -> `references/full-ai.md` (`$E8` = `.venv/Scripts/python.exe -m dvr_cowork ai`, `$Y` = `... -m dvr_cowork
-   youtube`) for steps 2–4 and after (`$E8 init` pins the profile, its `reminder` goes to the user at once); nothing
-   after this section applies. Footage types -> everything below.
 2. **Trends, one research pack** (plan 2026-11-20: one collection per niche, no duplicate trend calls):
-   full-AI = `$E8 next-video Chann_N --region <r> --lang <en|es>` + `$Y trends Chann_N` (shared research cache);
-   footage types = `.venv/Scripts/python.exe -m dvr_cowork.youtube_research pack --preset <amazon|africa>-wildlife`
+   `.venv/Scripts/python.exe -m dvr_cowork.youtube_research pack --preset <amazon|africa>-wildlife`
    (reused 6 h: 0 requests; prints `pack_id`, ≤ 12 items). Read only the digests;
    trends steer species pairing, setting, title angle — never copy a plot, wording or footage. Note `pack_id` + the
    2–3 proof links in the film's handoff line, never the raw list.
@@ -35,13 +30,10 @@ An existing source (`.production\story.json` = full-AI, `four_files.src.md` = fo
    or an option label is followed by its Vietnamese (`El último charco (Vũng nước cuối cùng)`); card prose and
    option descriptions are Vietnamese. Every card: 1–2 trend proofs (title, views, link; views/day only when the pack
    says metrics approved) + stories n × min (`profile stories`, the recommended option unless the idea needs another).
-   - full-AI card: archetype · cast (protagonist / antagonist, exact counts) · dual peril · clock · chokepoint · hook ·
-     stories with 3–4 action passages each, one line each.
-   - footage types: format (1) central question. Card: the question · story names · Story 1 (species, goal, first
+   - Format (1) central question. Card: the question · story names · Story 1 (species, goal, first
      attack, action passages). f_: species by the library (`plan.py --species <sp> --region <r>` counts real clips).
      4th choice "Multi-story (Claude tự làm)": no card; Claude designs every story (format (2)), plan shown in step 4.
-4. **Changes?** One AskUserQuestion with the pick's facts (cast + counts, runtime, stories n × min, format /
-   archetype; Vietnamese as in step 3): "Giữ nguyên, viết luôn" / "Đổi dàn nhân vật" / free text. The last question:
+4. **Changes?** One AskUserQuestion with the pick's facts (cast + counts, runtime, stories n × min, format; Vietnamese as in step 3): "Giữ nguyên, viết luôn" / "Đổi dàn nhân vật" / free text. The last question:
    then write, no more asks.
 
 Make a **cuttable film**: every second of the runtime has a planned shot, the transcript is voiced line by line (the user
@@ -88,8 +80,10 @@ each film's summary (step 7) posted as it finishes, no wait for "ok". For every 
 1. Read [storycraft.md](references/storycraft.md) and production.md. Format (user 2026-11-03; not given -> ask):
    **(1) central question** (each story answers a part) or **(2) multi-story** (linked or not, each its own question +
    ending). Story count and minutes = the option picked from `profile stories` (scene ids `k.x` = story k, `0.x`
-   intro; build warns on another count unless a `stories_reason:` header line says why). Intro 30–75 s, only Story 1:
-   opening form + question + CTA last, ≥ 90 % Story 1 shots (storycraft.md "Intro"; build's intro contract). Story 1
+   intro; build warns on another count unless a `stories_reason:` header line says why). Intro by type (storycraft.md
+   "Intro"; build's intro contract): fa_ 30–75 s, only Story 1, opening form + question + CTA last, ≥ 90 % Story 1
+   shots; f_ 80–100 s docs intro (problem + true facts, the film's question, short CTA last; shots from any story,
+   3–8 s). f_ voice = academic, facts from own knowledge + reliable sources, `input/books` for depth (storycraft.md "f_ voice"). Story 1
    the longest, opens on new information linked to the intro, action within its first 30 s, a first event before
    03:00; intro + Story 1 mostly strong motion shots; no slow motion in shot text (feeds AI prompts),
    animals always moving (storycraft.md "Motion"). footage (f_): every shot must exist in the library (no AI).
@@ -146,7 +140,9 @@ line/word count, voice share, MUST / PENDING scenes, planned vs conformed.
   tells itself, a reveal). Narration adds what the picture cannot (context, cause, stakes, meaning), never describes
   the motion on screen. Fix every intro / opening REVIEW before the film counts as written (more or longer blocks on
   the beat, re-pin, a shorter scene, or `visual_only`); body REVIEW: real holes only. Never add lines only for a number.
-- Intro 30–75 s (user 2026-12-14; opener as 2026-11-06): doc-edit opens on black + a string riser into an impact
+- f_ intro (user 2026-12-16): the picture fades in from black at 0:00 under mystery / wonder music, the narrator from
+  00:03.6, shots on the voice at real speed, straight into Story 1 (no black gap); the rest of this paragraph is fa_.
+- fa_ intro 30–75 s (user 2026-12-14; opener as 2026-11-06): doc-edit opens on black + a string riser into an impact
   (~0:01; not in the source); on the hit the first shot (an epic wide: place, sun, sky) and the strong intro track
   (tense, heavy drums); the narrator from 00:03.6 (the source's first line at 00:00.6, vo-sync shifts it); then Story 1
   highlights at 136–150 % (other frames than their story shots, no kill), the question, the CTA, a calm last shot or

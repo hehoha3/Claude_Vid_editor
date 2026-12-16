@@ -54,7 +54,7 @@ LENS = {  # act -> (Shot on ..., Camera behavior ...), the form's examples 1, 3,
 ACT_LENS = {"run": "chase", "chase": "chase", "charge": "chase", "hunt": "chase", "fight": "fight", "attack": "fight",
             "catch": "fight"}  # else stalk
 # user 2026-12-14: Seedance takes story 1's strong action: runs, chases, fights, pounces (catch), stalking
-# (= plan.HL_ACT + stalk; plan imports this module, so update both by hand)
+# the owner of the strong-action words: plan.HL_ACT = ACTS - stalk, plan.OPEN_ACT = ACTS - charge
 ACTS = {"run", "chase", "charge", "hunt", "fight", "attack", "catch", "jump", "stalk"}
 ACT_POWER = {"catch": 2, "fight": 2, "attack": 2, "charge": 2, "hunt": 1, "chase": 1, "jump": 1}  # else 0 (run, stalk)
 CONT = ("single continuous take, no cuts, no on-screen text or graphics, no logos, no watermark, no drone orbit, "
@@ -332,7 +332,7 @@ def run_gen(vdir, work, plan_ids, retry=None, probe=None):
 
 
 def _probe(p):
-    from dvr_cowork.fullai.core import probe
+    from dvr_cowork.core import probe
     return float(probe(p)["duration"])
 
 

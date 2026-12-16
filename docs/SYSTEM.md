@@ -22,12 +22,10 @@ Hãy hình dung một đoàn làm phim nhỏ, ai cũng có việc riêng:
 script; Claude chỉ đọc bản tóm tắt ngắn rồi ra quyết định. Kết quả là nhanh, rẻ, và Claude không phải xem lại từng
 clip mỗi lần dựng.
 
-**Ba loại video (tiền tố folder `f_` / `fa_` / `a_`), 8–180 phút, đi hai con đường:**
+**Hai loại video (tiền tố folder `f_` / `fa_`; loại full-AI đã bỏ 2026-12-15), từ 25 phút, cùng một con đường:**
 - **footage (`f_`) và footage+AI (`fa_`)**: kịch bản → giọng đọc → Claude tìm footage trong kho cho từng câu → `fa_`:
   chỗ nào không có thì viết câu lệnh để bạn tạo clip AI (tối đa 20 % thời lượng hình, chỉ trong story 1 (intro: footage + clip Seedance của story 1)); `f_`: lấp bằng footage thay thế
   → chỉnh màu → xuất phim.
-- **full-AI (`a_`)**: kịch bản → giọng đọc → Claude viết câu lệnh cho **mọi** shot → bạn tạo hết → Claude ghép cả
-  phim (mở đầu 30 giây gay cấn, câu chuyện, nhạc, tiếng gió, chim hót) → bạn xem → xuất phim (không chỉnh màu).
 
 **Những gì an toàn tuyệt đối:** ổ `Z:` (kho chung) chỉ đọc; Claude không tự xoá file nào; trước khi sửa lớn luôn có
 bản sao lưu timeline; thư mục `_pushed` không ai đụng vào.
@@ -79,15 +77,14 @@ hầu như không cần gõ nó: Claude tự gọi.
 | `.claude/commands/` | Lệnh nhanh `/project-status`, `/review-frame`, `/sync-vo` | có |
 | `.claude/settings.json` | Quyền chung (hỏi trước `place.py`, `--replace`, `grade.py apply`...; cấm SendKeys) + hook in handoff | có |
 | `.claude/settings.local.json` | Quyền riêng từng người | không |
-| `dvr_cowork/` | Engine Python duy nhất, một CLI `python -m dvr_cowork` (`.\dvr.cmd`): kết nối Resolve, vo-sync, `info/at/find/offline/frames/backups`, `backup_timeline`; `jobs.py` (trạng thái từng video, khoá ghi Resolve), `profile.py` (loại + vùng của video), `prompt_rules.py` (luật prompt chung), `youtube.py` (login / remove / channels, chỉ đọc, không upload), `seo.py` (SEO.md mọi loại; full-AI qua `fullai/seo.py`), `vtypes.py` (loại, vùng, số story, `shots\`) | có |
-| `dvr_cowork/fullai/` | Engine full-AI >= 25p (`.\dvr.cmd ai ...`): story → voice → prompts → shots → hook → âm thanh → render; `config.toml` riêng (gain, bộ khoá prompt theo vùng); `tests/` (mock Resolve) | có |
-| `config/profiles/` | Profile có phiên bản: `footage.v1`, `footage_ai.v1`, `full_ai.v2` (hook 30-75 s (user 2026-12-14), Story 1 ≥ 90 %, từ 2026-12-13; phim ghim `full_ai.v1` giữ hook cũ); `footage_ai_long`, `full_ai_mountain` chỉ cho phim cũ đã ghim; `ocean_long` (tắt). Loại / vùng / số story: `dvr_cowork/vtypes.py` | có |
+| `dvr_cowork/` | Engine Python duy nhất, một CLI `python -m dvr_cowork` (`.\dvr.cmd`): kết nối Resolve, vo-sync, `info/at/find/offline/frames/backups`, `backup_timeline`; `jobs.py` (trạng thái từng video, khoá ghi Resolve), `profile.py` (loại + vùng của video), `prompt_rules.py` (luật prompt chung), `youtube.py` (login / remove / channels, chỉ đọc, không upload), `seo.py` (SEO.md mọi loại), `vtypes.py` (loại, vùng, số story, độ dài shot `SHOT`, `shots\`), `core.py` (helper chung: Stop, JSON, ffprobe) | có |
+| `config/profiles/` | Profile có phiên bản: `footage.v1`, `footage_ai.v1`, `footage_ai_long.v1` / `v2`, `ocean_long.v1` (tắt). Loại / vùng / số story: `dvr_cowork/vtypes.py` | có |
 | `.secrets/youtube/` | `client_secret.json`, `channels.json` (Chann_N → channel ID), `tokens/` | không |
 | `.work/automation/jobs.sqlite3` | Trạng thái video, quyết định Case 1 / 2, log ghi Resolve (SQLite, tự tạo) | không |
-| `.work/gemini/`, `.work/seo/cache/` | Cache + log token Gemini; kết quả tìm trend YouTube (7 ngày) | không |
+| `.work/gemini/`, `.work/youtube_research/` | Cache + log token Gemini; kết quả tìm trend YouTube (7 ngày) | không |
 | `C:\ProgramData\...\Support\LUT\Amazona\` | 7 LUT AMZ, máy mới tự tạo: `python .claude/skills/colorist/scripts/make_luts.py` | không |
 | `config.toml` | Đường dẫn, workspace, thông số Whisper / vo-sync | có |
-| `dvr_cowork/fullai/tests/` | Test full-AI + profile + YouTube (mock Resolve, FFmpeg thật); script của skill có `--selftest` riêng | có |
+| `dvr_cowork/tests/` | Test chung: duration, pacing, profile, YouTube, shared lock, media cache, story start (mock Resolve); script của skill có `--selftest` riêng | có |
 | `.work/library/` | Index thư viện + tag + cache YOLO / màu nền của team | không, gói team (mục 11) |
 | `.work/tools/` | `memory_gateway.py`, `library_db.py` (PostgreSQL), `cleanup_workspace.py`, `team_data.py` | có |
 | `.work/knowledge/` | Ghi chú memory dự án (Markdown, mở bằng Obsidian) | không, gói team |
@@ -116,7 +113,7 @@ hầu như không cần gõ nó: Claude tự gọi.
 | `frozen_ai_check` | `D:\AI_video\_frozen` (`_check` = clip mới, `organize.py --frozen` xếp theo loài) | AI | frozen |
 | `audio`, `sfx`, `audio_lib` | `Z:\Unseen\Amazona\audio`, `Z:\Unseen\SFX`, `D:\Audio_lib` (Epidemic / Suno, nhạc theo mood; thay `Z:\Unseen\Sound` từ 2026-11-04) | âm thanh | chung |
 
-Thư mục kênh: `D:\Chann_<n>_<tên>\<f|fa|a>_<vùng>_DDMMYY_N\` với `audios\` (đầu vào), `shots\` (clip AI một lần của
+Thư mục kênh: `D:\Chann_<n>_<tên>\<f|fa>_<vùng>_DDMMYY_N\` với `audios\` (đầu vào), `shots\` (clip AI một lần của
 video, tên = `shot_id` `c<N>v<K>_<n>`; `intro.mp4` = intro kênh), `thumb\`, `Done_<video>.mp4`; `_done\` (video xong),
 `_pushed\` (của bạn, Claude không đụng). Clip quét từ phone (dọc) không bao giờ được plan (`scan_source` gắn `vertical`).
 
@@ -232,7 +229,7 @@ audios/ (screenplay + timestamp EN/VI + mp3/1..n)
            <video>\SEO.md: 3 title, dạng "WILD <VÙNG> | ... | Wildlife Documentary" + description
            (chapters, ghi rõ có AI) + tags (≤ 500 ký tự) = xong video
 ```
-Luồng trên là **footage / footage+AI** (`f_` bỏ qua missing.py và Case 1: plan.py không dùng clip AI); full-AI: mục 5.4. Trạng thái từng video (`.\dvr.cmd jobs status`) nằm trong `.work/automation/jobs.sqlite3`: Python tự ghi,
+Luồng trên là **footage / footage+AI** (`f_` bỏ qua missing.py và Case 1: plan.py không dùng clip AI). Trạng thái từng video (`.\dvr.cmd jobs status`) nằm trong `.work/automation/jobs.sqlite3`: Python tự ghi,
 Claude chỉ đọc vài dòng. Mỗi lúc chỉ một script được ghi vào Resolve (khoá), hai kênh chạy lần lượt.
 
 ### 5.1 story.py: từ truyện ra spec
@@ -253,8 +250,13 @@ máy móc hoá thành code, theo cảm xúc của từng beat:
 | `sad` | 5.0 → 4.5 s | calm | shot phụ |
 
 Ngoài ra: độ dài không đều (không bao giờ như máy đếm nhịp), `*` đặt vào shot dài nhất; shot phụ chỉ trong khoảng lặng
-≥ 3 s của beat yên, không hai shot phụ liền nhau, ≤ 22 % thời lượng; âm thanh tự nhiên A6 suy từ hành động (bước chân,
-cỏ, uống nước, ăn, nước, cánh, thở), cách nhau ≥ 8 s; token viết tay luôn thắng. Benchmark africa_3 (cùng footage):
+≥ 3 s của beat yên, không hai shot phụ liền nhau, ≤ 22 % thời lượng; token viết tay luôn thắng.
+Độ dài shot theo loại (`vtypes.SHOT`): `f_` thân phim 4–12 s (plan.py lỗi < 3 s / > 15 s, cảnh báo ngoài 4–12 s; intro
+vẫn cắt như `fa_`); `fa_` 1.2–6 s (lỗi < 0.8 / > 10 s). Visual Edit Plan của `f_`: cảnh sau intro 3–12 s (`long` ≤ 15 s).
+A6 dày ở cả hai loại (2026-12-15): `expand` đặt âm thanh tự nhiên lên hầu hết shot có con vật, cách nhau ≥ 4 s (cùng
+tiếng lặp lại ≥ 8 s sau), chỉ thứ micro ở đó nghe được: tiếng kêu (`act=call` → file tiếng của loài) ở mọi khoảng cách;
+foley (bước chân, ăn, uống, thở, sột soạt) chỉ close_up / medium; wide chỉ khi chạy (đàn / bước chân); aerial không có.
+`frozen` giữ luật riêng (mục 5.2 ý 8); SFX thiết kế A9 (riser / hit / whoosh) vẫn chỉ ở chỗ đổi trạng thái. Benchmark africa_3 (cùng footage):
 shot ≤ 2 s 0 % → 30 %, `# TURN` 0 → 11, SFX 5 → 27, âm thanh tự nhiên 6 → 70.
 
 ### 5.2 plan.py: chọn clip thế nào
@@ -275,7 +277,9 @@ shot ≤ 2 s 0 % → 30 %, `# TURN` 0 → 11, SFX 5 → 27, âm thanh tự nhiê
    đa 3 lần, cách ≥ 5 phút. Shot dài hơn mọi clip → 2-3 clip (⧉).
 6. **YOLO**: chỉ lấy đoạn có con vật trong khung; **vary**: tốc độ gốc frame-exact, slow-mo thật cho shot tĩnh dài,
    punch-in trên nguồn 4K.
-7. **Intro** (30-75 s, user 2026-12-14): shot con vật ở intro lấy frame khác (không chồng) của shot Story 1 cùng loài
+7. **Intro** (`vtypes.INTRO`). `f_` (user 2026-12-16): intro docs 80-100 s, shot 3-8 s theo lời narrator, tốc độ thật,
+   loài của mọi story, không highlight / bám beat / landscape kết; nhạc bí ẩn / trống bộ lạc nhẹ (`music\BiAn_KhamPha`, `music\HoangDa_ThoDan`), không impact. Nhạc thân phim f_: chỉ nhạc nhẹ; đoạn căng / rượt đuổi dùng trống bộ lạc nhẹ (`HoangDa_ThoDan`), không dùng DonDap / RinhRap.
+   `fa_` (30-75 s, user 2026-12-14): shot con vật ở intro lấy frame khác (không chồng) của shot Story 1 cùng loài
    (136-150 %), Story 1 ≥ 90 % số shot hình (`ceil(0.9 × N)`), story khác ≤ 10 % chỉ là hình tương đồng (`duyệt`);
    plan.py báo `intro sources Story 1: X/Y`; cắt theo hit/bar của nhạc intro; 4 s cuối intro là phong cảnh fade.
 8. **Âm thanh**: từ khoá khớp tên file. SFX / âm thanh tự nhiên không bao giờ thay bằng thứ gần giống (thiếu → audio
@@ -286,10 +290,10 @@ shot ≤ 2 s 0 % → 30 %, `# TURN` 0 → 11, SFX 5 → 27, âm thanh tự nhiê
 ### 5.3 Track của timeline video (channN_vidK)
 
 Mỗi video **một timeline `channN_vidK`** trong `Chann_N/6. Timeline` của project ngày `vid_DDMMYY` (user 2026-11-06, bỏ "Edit"; + backup `<timeline>_bak_*`, giữ 3 cái mới nhất). A1 footage /
-footage+AI: tiếng của clip AI (-12 dB, mọi độ dài phim, `place.a1_ok`; video đặt trước 2026-11-05 giữ A1 cũ), full-AI = tiếng của chính mỗi shot
-(-12 dB) · A2 narrator (mỗi câu một item) · A3/A4 nền ambience (luân phiên, crossfade 4 s) · A5 lớp môi trường thứ ba
+footage+AI: tiếng của clip AI (-12 dB, mọi độ dài phim, `place.a1_ok`; video đặt trước 2026-11-05 giữ A1 cũ)
+· A2 narrator (mỗi câu một item) · A3/A4 nền ambience (luân phiên, crossfade 4 s) · A5 lớp môi trường thứ ba
 / chim / crossfade nhạc · A6 âm thanh tự nhiên · A7 nhạc (sau intro là nền -36 LUFS, footage types) · A8 SFX tự nhiên ·
-A9 SFX thiết kế (ở 0:00 = riser → impact trước intro, từ 2026-11-06; full-AI: A8 crossfade bài hát). Subtitle 1 = phụ đề tiếng Việt. Marker: đỏ THIẾU (ghi chú = shot cần), vàng WEAK, xanh
+A9 SFX thiết kế (ở 0:00 = riser → impact trước intro, từ 2026-11-06). Subtitle 1 = phụ đề tiếng Việt. Marker: đỏ THIẾU (ghi chú = shot cần), vàng WEAK, xanh
 GFX (xanh ở 0:00 = màn đen tới cú impact). Bin video theo hành động: `1. Other_roll`, `2. Attack_roll`,
 `3. Run_roll`; `7. Open/vidK` chỉ footage / footage+AI = các shot của intro video K (+ `shots\intro.mp4`) (0:00 → story 1; plan.py chỉ ưu tiên clip bạn tự bỏ vào,
 không ưu tiên clip place.py tự đưa vào: `open_placed.txt`); mọi nhạc / âm thanh trong `4. Audio/...` (cả nhạc intro); timeline trong `6. Timeline`
@@ -297,42 +301,15 @@ không ưu tiên clip place.py tự đưa vào: `open_placed.txt`); mọi nhạc
 
 ### 5.3b Mở đầu 0:00 (phim footage / footage+AI từ 2026-11-06)
 
-0:00 → ~0:01 đen + A9 tiếng dây đàn rít lên → cú impact (`D:\Audio_lib\SXF\impact`, mỗi phim một file, hai phim cùng
+`f_` (user 2026-12-16): hình vào từ đen ngay 0:00, không impact, intro chạy thẳng vào Story 1, V1 Cross Dissolve ở mọi
+cut, fade ra đen ở shot cuối. `fa_`: 0:00 → ~0:01 đen + A9 tiếng dây đàn rít lên → cú impact (`D:\Audio_lib\SXF\impact`, mỗi phim một file, hai phim cùng
 ngày không trùng; intro.py chọn cùng lúc với nhạc, code `dvr_cowork/impact.py`); đúng cú hit: shot mở đầu (cảnh epic)
 + nhạc intro mạnh (A7); narrator từ 0:03.6; intro 30-75 s (user 2026-12-14) theo kịch bản (chỉ Story 1: câu hỏi, rồi lời cảm ơn / Like /
 Đăng ký / comment ở cuối; phim cũ giữ intro của nó). Phim chưa có impact
-(intro_music.json cũ) giữ shot mở đầu từ 0:00. Full-AI không có: hook 30 s bắt đầu từ 0:00.
+(intro_music.json cũ) giữ shot mở đầu từ 0:00.
 
 Số story theo thời lượng (`dvr_cowork/vtypes.py`, `.\dvr.cmd profile stories --minutes N`): từ 2 story,
 mỗi story 5–12 phút (thường 6–10), Story 1 dài nhất; phim >= 25 phút, thời lượng thật trong khoảng N × 1 đến N × 1.5 (`dvr_cowork/duration.py`).
-
-### 5.4 Full-AI >= 25p (`dvr_cowork/fullai`)
-
-```
-/create-doc-mov Chann_N  → ai next-video (a_<vùng>_DDMMYY_N) → ai init --region (ghim profile) → story.json → build
-  │ bạn tạo voice\1..N.mp3 (1 file = 1 dòng không trống của transcript.md)
-/doc-edit <video>        → ai voice-ready --apply: conform → A2 + SRT (backup) → prompt cho MỌI slot ngoài hook
-  │                        (profile v3: shot 3-7 s, 1-2 beat; clip = slot + 1 s; SPEED ở đầu mỗi prompt chống slow-mo)
-  │ ── dừng: bạn tạo shots\c<N>v<K>_1..M.mp4 (tên = shot_id; số file = số prompt; phim cũ: 1..M.mp4)
-/doc-edit <video>        → ai shots-ready --apply: ingest (số, decode, duration, hash) → thân phim V1/A1 → contact sheet
-  │                        Claude xem ảnh, đánh dấu hook_ok + đoạn sạch → ai finish <bài intro> --apply:
-  │                        hook 30 s (10-12 cut 2-4 s) → intro lên V1 → nhạc A7/A8 + gió A3/A4 + chim A5 → check
-  │ ── dừng: bạn review (không chỉnh màu)
-/doc-edit done <video>   → ai done --apply: kiểm tra timeline thật → render (không ghi đè, _v2) → ai render-status
-/doc-edit seo <video>    → chỉ viết lại SEO.md (youtube seo → seo_draft.json → youtube seo --write)
-```
-Đổi phiên bản profile của phim đã ghim (ví dụ v2 → v3) chỉ khi `shots\` còn trống: `.\dvr.cmd profile migrate <video>
-[--to N] [--apply]` (giữ bản cũ `*.v<N>_<giờ>.json`), rồi `ai prompts --renumber`.
-Mỗi phim ghim profile vào `video.project.json` + `.production/profile.lock.json`: sửa profile của workspace không làm
-phim đang làm thay đổi. Bộ khoá prompt theo vùng (`motion`, `color`) nằm trong `fullai/config.toml`
-`[prompts.regions.<vùng>]`: có `frozen` (tên cũ himalaya); `amazon` / `africa` chưa có thì `prompts` dừng và Claude nhắc bạn. Mọi lần
-ghi Resolve đều cộng thêm (không xoá, không ripple), có backup và journal, giữ chung khoá ghi với footage+AI.
-
-Kiểm thử trên Resolve thật (một project mới, trước khi làm hàng loạt): info → voice --apply (đúng bin/track, A2 đủ,
-SRT đúng giờ; sai `source_end` thì dừng ngay với backup + journal) → prompts → ingest khi cố ý thiếu file (phải báo
-đúng số) → shots-ready → finish → chạy lại (phải `placed 0`) → sửa tay một shot rồi chạy lại (phải dừng, giữ chỉnh
-sửa) → done --apply → render-status VERIFIED → done lần nữa tạo `_v2`. Test mô phỏng không chứng minh codec, SRT
-append hay hành vi audio của mọi phiên bản Resolve.
 
 ## 6. Memory: Claude nhớ bằng gì
 
@@ -375,9 +352,9 @@ Ví dụ: `SELECT count(*) FROM clips WHERE tags->'species' ? 'lion' AND tags->>
 
 | Skill | Làm gì | Script chính | Ghi vào |
 |---|---|---|---|
-| `doc-edit` | footage / footage+AI: narration → brief → beat sheet → plan → place; missing-prompts (fa_), logo, delogo, ingest, fill, fill-THIEU, fallback-species, after-gen-vid, color, reframe, status, done (render + SEO.md), seo. full-AI: `references/full-ai.md` (voice → prompts → shots → cả phim → done) | `story.py`, `plan.py`, `place.py`, `missing.py`, `after_gen.py`, `gen_swap.py`, `fallback_swap.py`, `ledger.py`, `reframe.py`, `yolo.py`, `beats.py` (nhịp nhạc), `state.py`, `bench_story_first.py` | Timeline `channN_vidK`, `.work/doc_edit/` |
-| `create-doc-mov` | Người viết narration duy nhất: bốn file (Screenplay, transcript, Timestamp EN/VI, Visual Edit Plan) cho footage types; story.json + bốn file cho full-AI; tạo folder video | `new_video.py`, `build_four_files.py` | `<video>\audios`, `.work/doc_edit/<video>/` |
-| `research-youtube` | top / rising / competitors / outliers / pack (create-doc-mov); một engine `dvr_cowork/youtube_research` (SQLite cache, quota theo bucket PT, policy guard derived metrics), `seo` + `youtube trends` dùng chung cache | `python -m dvr_cowork.youtube_research` | `.work/youtube_research/`, `config/research_youtube.toml` |
+| `doc-edit` | footage / footage+AI: narration → brief → beat sheet → plan → place; missing-prompts (fa_), logo, delogo, ingest, fill, fill-THIEU, fallback-species, after-gen-vid, color, reframe, status, done (render + SEO.md), seo | `story.py`, `plan.py`, `place.py`, `missing.py`, `after_gen.py`, `gen_swap.py`, `fallback_swap.py`, `ledger.py`, `reframe.py`, `yolo.py`, `beats.py` (nhịp nhạc), `state.py`, `bench_story_first.py` | Timeline `channN_vidK`, `.work/doc_edit/` |
+| `create-doc-mov` | Người viết narration duy nhất: bốn file (Screenplay, transcript, Timestamp EN/VI, Visual Edit Plan) cho footage types; tạo folder video | `new_video.py`, `build_four_files.py` | `<video>\audios`, `.work/doc_edit/<video>/` |
+| `research-youtube` | top / rising / competitors / outliers / pack (create-doc-mov); một engine `dvr_cowork/youtube_research` (SQLite cache, quota theo bucket PT, policy guard derived metrics), `seo` dùng chung cache | `python -m dvr_cowork.youtube_research` | `.work/youtube_research/`, `config/research_youtube.toml` |
 | `tag-source` | Agent tagger nhìn 4 frame/clip một lần → tag; xếp clip AI mới vào thư mục loài | `tag_source.py`, `organize.py` | `.work/library/` |
 | `scan-source` | Cập nhật index sau khi thêm/đổi/xoá file | `scan_source.py` | `.work/library/` |
 | `process-ai-video` | Làm clip AI trông như quay thật, cắt character sheet đầu clip; không `--location` = ghi đè tại chỗ (giữ tên) sau khi kiểm tra output; `--location DIR` = xử lý rồi phân loại / đặt tên vào DIR (`organize.py`), thiếu tag / không qua gate → `DIR\_check` (`needs tagging`) | `process_ai_video.py`, `organize.py` | Clip nguồn trong `D:\AI_video` hoặc `DIR` (không bao giờ `Z:`) |
@@ -440,7 +417,7 @@ gói không chứa đủ mọi file với đúng kích thước. Sau `import`: `
 ## 12. Bảo trì và mở rộng
 
 ```powershell
-.venv\Scripts\python.exe -m unittest discover -s dvr_cowork\fullai\tests -t .   # full-AI + profile + loại video + YouTube, ~20 s
+.venv\Scripts\python.exe -m unittest discover -s dvr_cowork\tests -t .          # test chung: profile + loại video + YouTube, ~20 s
 .venv\Scripts\python.exe -m dvr_cowork.youtube_research selftest                  # research-youtube, offline, <1 s
 .venv\Scripts\python.exe -m dvr_cowork.vtypes                                     # loại / vùng / số story
 .venv\Scripts\python.exe .claude\skills\doc-edit\scripts\plan.py --selftest          # mỗi script skill có --selftest
@@ -452,8 +429,7 @@ gói không chứa đủ mọi file với đúng kích thước. Sau `import`: `
 - **Thêm footage**: `/scan-source` → `/tag-source`. Đổi tên/chuyển file ngoài pipeline làm clip "offline" trong
   project cũ (`.\dvr.cmd offline --relink`).
 - **Thêm root / vùng**: `scan_source.py` `ROOTS` + `REGION`; vùng mới (và tên cũ / bí danh) trong
-  `dvr_cowork/vtypes.py` `REGIONS` / `REGION_ALIASES` + `check_dir`; root âm thanh mới thêm `CATEGORY` trong `plan.py`. Vùng mới cho full-AI: thêm vào `regions` của profile (phiên bản mới) + `[prompts.regions.<vùng>]` (motion,
-  color) trong `dvr_cowork/fullai/config.toml`.
+  `dvr_cowork/vtypes.py` `REGIONS` / `REGION_ALIASES` + `check_dir`; root âm thanh mới thêm `CATEGORY` trong `plan.py`.
 - **Thêm kênh YouTube**: `.\dvr.cmd youtube login --key Chann_N` (README mục 3.2).
 - **Thêm loài Africa**: `AFRICA_FOLDERS` (scan_source), `KIN` (plan.py, tiếng gọi họ hàng), thư mục AI
   (`tag-source/scripts/make_africa_ai_folders.ps1`).

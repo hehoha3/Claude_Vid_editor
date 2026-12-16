@@ -15,10 +15,9 @@ blank line; each block = a label line `c3v6_9 | 01:12.0 -> 01:15.5 | 5 s` (shot_
 slot, clip length) + the prompt as ONE paragraph, no line break (the user pastes it as is; it already carries the
 essentials: length, camera / shot size, place, light, the animal's action + direction, the shared TAIL). Nothing
 else goes in the file (group, need, reason -> the reply). The file = up to 54 prompts, then the Seedance prompts (not counted in the 54), same block format.
-Full-AI films write the same file only (`dvr_cowork ai prompts`, `references/full-ai.md`; their prompts carry the
-character / count / terrain / light locks; no `lock-assets.md` since 2026-11-24); footage+AI prompts carry no locks.
+Footage+AI prompts carry no character / terrain / light locks.
 
-## Rules shared by both video types (`dvr_cowork/prompt_rules.py`, gated by `--check` and `dvr_cowork ai build`)
+## Prompt rules (`dvr_cowork/prompt_rules.py`, gated by `--check`)
 - **Contact, no gore** (user 2026-12-14, input/plan.md): pounces that land, claws hooking a rump, jaws clamping a
   neck or muzzle, rearing and grappling, a crocodile clamping a zebra, hyenas mobbing a lioness off a kill are real
   wildlife footage: write them. An attack beat names the moment of contact and its physical effect (dust burst,

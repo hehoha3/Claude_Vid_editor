@@ -349,10 +349,9 @@ class Cli(Base):
 
     def test_seo_digests_follow_policy(self):
         from dvr_cowork import seo
-        from dvr_cowork.fullai import seo as seo_ai
         vids = [{"title": "Old Giant", "channel": "A", "views": 900000, "days": 300, "tags": []},
                 {"title": "New Hit", "channel": "B", "views": 50000, "days": 1, "tags": []}]
-        for mod in (seo, seo_ai):
+        for mod in (seo,):
             d = mod.trend_digest(vids, per_day=False)
             self.assertNotIn("/DAY", d.upper())
             self.assertLess(d.index("Old Giant"), d.index("New Hit"))
