@@ -122,7 +122,9 @@ or opening REVIEW -> name the beats in the reply; never move, stretch or regener
    >= 3 s of quiet beats (one at a time, <= 22 %), an A7 cue at each change of emotion (wonder -> wonder, observe ->
    neutral, build / tense -> tense, chase -> chase, release / sad -> calm), strike = A7 off on the shot before (+
    riser after a build) + A8 hit + `# TURN`, chase start A8 whoosh, A6 natural sound from the act (>= 8 s apart). A
-   token written on the beat or the line always wins. Yours: one beat per screenplay beat or per change of emotion
+   token written on the beat or the line always wins. f_ (docs): default emotions `observe` `calm` `wonder`
+   `release`; `build` / `tense` only for a real event on screen, `chase` / `strike` only when the hunt is evidence for
+   a point; expand adds no hit / riser / whoosh / A7 off / `# TURN` for f_. Yours: one beat per screenplay beat or per change of emotion
    inside it; **at least 4 pool lines** per beat that has more shots than lines (`N:` lines open sentence N only
    and do not count), in story order with changing sizes (establish -> subject -> reaction -> payoff); side lines
    only in quiet beats. A line comes back only with 3 other shots between (`SPACING`): `shot line back within 3
@@ -198,6 +200,8 @@ Then `dvr_cowork gaps` (must say 0 gaps to fill) and `dvr_cowork backups`.
    the intro (real footage: after-gen-vid / fill-THIEU fill it) + story 1, audio THIẾU (slot, timecode, sound), the `truth:` numbers in one line. Opening: the hook
    promise and form, the mute test at 0:30 / 1:00 / 1:30 (subject, event, outcome, open question), teaser integrity
    (no preview acts on the anchor animal, no outcome shown), the 1:30 reset, opening THIẾU, how story 1 ends on screen.
+   f_ instead of the hook promise / teaser / story 1 ending: the subject kind, per chapter whether its pictures prove
+   its points, the weak slots.
 5. Prompts: `<video>\missing-prompt.txt` path, count, roles per character ("báo: 3 predator_burst, 1 reaction"),
    relationship_wide clips, biology flags; the user saves the clips into `D:\AI_video\_check` (amazon),
    `D:\AI_video\_africa\_check` (africa, flat) or `D:\AI_video\_frozen\_check` (library, reusable), or one-time

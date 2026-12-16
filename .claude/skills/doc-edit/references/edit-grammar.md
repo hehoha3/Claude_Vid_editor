@@ -41,7 +41,9 @@ f_ docs intro (user 2026-12-16): the picture fades in from black at 0:00 (no bla
 music under the voice, one shot per thought (3-8 s, real speed; plan.py skips beat snaps, highlights and the landscape
 outro), animals of any story (each line names its own; never an outcome, never two animals as one), the problem ->
 facts -> the film's question -> CTA, then straight into Story 1 (no black gap; V1 cuts are Cross Dissolves). The
-rest of this section is the fa_ trailer; `# HOOK` lines are still written for both.
+rest of this section is the fa_ trailer. f_ writes three `# HOOK` lines instead (plan.py checks only that one exists):
+`# HOOK form: docs   subject: <kind>   question: <guiding question>` / `# HOOK facts: <1-2 facts of the intro>` /
+`# HOOK never: an outcome, a kill`.
 Biome tuning: `references/biome-story-pacing.md`. Headers (optional): `# INTRO m:ss` (new films fa_ 0:30-1:15 / f_ 1:20-1:40, user
 2026-12-14; parse still takes 0:15-2:00 for old specs, plan.py flags it; > 0:30 needs >= 50% of intro on `[tag]`
 shots), `# OPENING action`, `# BIOME savanna|rainforest`, `# FAST_UNTIL m:ss` (cue for hook + first two stories, no
@@ -99,9 +101,12 @@ escalation to ~65 % (VO silent on the clearest contact) · reversal / near resul
   changes, not every cut.
 - Mute test from plan.md texts: at 0:30, 1:00, 1:30 a stranger names subject, obstacle, event, outcome, what is open.
   "Many animals fighting" -> reorder, add a positioning wide, or drop an encounter.
-- Story 1 (~6 min): protagonist, goal, obstacle, place, action, result, consequence each visible; side shots only as
+- fa_ Story 1 (~6 min): protagonist, goal, obstacle, place, action, result, consequence each visible; side shots only as
   cutaways in pauses; quiet beat before each escalation; ends on a visible result (catch, escape, loss, young safe) on
   a long aftermath shot, never a scenery fade.
+- f_ body (docs-craft.md): every shot proves the sentence over it (species, behaviour, place, scale). Order per
+  point: whole view -> behaviour -> the detail that explains it -> result. After a hard idea, one long shot with
+  natural sound. A hunt only as evidence of a point.
 
 ## Visual thinking
 Per sentence: tone (calm / tense / urgent) -> focal point (eyes, paw, water surface, coil) -> light; then text + filter.
@@ -215,6 +220,8 @@ Per story first: what to feel at start, peak, end (beat sheet emotions; expand w
 - Strike: `A7=off` 1-3 s before attack / reveal / fall (bed + natural only), hit on the strike slot (`A8=hit` or
   `impact`, `A9=whoosh` on fast movement), then a calm / sad cue on the long post-climax shot. `A8=riser` 2-4 s before
   a peak.
+- f_: no designed SXF (hit, impact, whoosh, riser) on A8 / A9 and no music drop before a strike (story.py expand
+  adds none for f_); natural sound carries it. fa_ below.
 - Designed SXF (A8/A9 hit, impact, whoosh, riser) only on state changes (danger, strike, escape, fall, splash,
   reveal): ~1 per 30-60 s calm, denser in action. Natural A6 is the dense layer (Audio column).
 - Species voices only from the species or a close relative named in the text (leopard/cheetah growl or attack for

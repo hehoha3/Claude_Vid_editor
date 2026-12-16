@@ -23,7 +23,7 @@ of the folder, else the files of an older film; `unknown` -> ask; full-AI `a_` w
 - **footage** (f_, user 2026-12-16) -> no AI, no generated video, no missing-prompts / Seedance / Case 1 / ingest /
   after-gen-vid / fill-THIEU / logo: `/doc-edit <f_ folder>` = plan + place in one run (new-video.md "f_ films"):
   plan.py fills every slot (fill-THIEU tiers: right or similar species, good place / landscape; no V1 gap), place
-  sets V1 from black at 0:00, to black at the end, Cross Dissolves on the cuts; reply = the weak slots (`jobs
+  sets V1 from black at 0:00, to black at the end, Cross Dissolves on the cuts; chapter topic -> evidence shots; reply = the weak slots (`jobs
   fill-report`). Docs intro 80-100 s, body shots 4-12 s, intro 3-8 s (`vtypes.SHOT` / `INTRO`).
 - **ocean_long**: disabled, the router refuses it.
 - Neither / bare `/doc-edit status`: `state.py status`.
@@ -97,7 +97,7 @@ The folder name says it (`fa_africa_*`; old `africa_*`, `himalaya_*` = frozen, `
   audio-expert fetch, plan again.
 - Africa footage is tagged per species when a film needs it (new-video.md B1b).
 
-**Story first**: shots show what the story must make the viewer understand (bible + `# HOOK` blueprint -> shot lines
+**Story first** (f_: chapter topic -> evidence shots): shots show what the story must make the viewer understand (bible + `# HOOK` blueprint -> shot lines
 with truth tokens `sex=` `age=` `out=kill` `xact=` `no=` that plan.py enforces; no true clip = THIẾU). `story.py brief`
 -> beat sheet -> `story.py expand` -> spec.txt (new-video.md B1-B2). Before a spec read
 `references/biome-story-pacing.md` (`# BIOME savanna` / `rainforest`). Opening (edit-grammar "Opening"): fa_ black +

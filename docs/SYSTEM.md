@@ -252,7 +252,7 @@ máy móc hoá thành code, theo cảm xúc của từng beat:
 Ngoài ra: độ dài không đều (không bao giờ như máy đếm nhịp), `*` đặt vào shot dài nhất; shot phụ chỉ trong khoảng lặng
 ≥ 3 s của beat yên, không hai shot phụ liền nhau, ≤ 22 % thời lượng; token viết tay luôn thắng.
 Độ dài shot theo loại (`vtypes.SHOT`): `f_` thân phim 4–12 s (plan.py lỗi < 3 s / > 15 s, cảnh báo ngoài 4–12 s; intro
-vẫn cắt như `fa_`); `fa_` 1.2–6 s (lỗi < 0.8 / > 10 s). Visual Edit Plan của `f_`: cảnh sau intro 3–12 s (`long` ≤ 15 s).
+3–8 s); `fa_` 1.2–6 s (lỗi < 0.8 / > 10 s). Visual Edit Plan của `f_`: cảnh sau intro 3–12 s (`long` ≤ 15 s).
 A6 dày ở cả hai loại (2026-12-15): `expand` đặt âm thanh tự nhiên lên hầu hết shot có con vật, cách nhau ≥ 4 s (cùng
 tiếng lặp lại ≥ 8 s sau), chỉ thứ micro ở đó nghe được: tiếng kêu (`act=call` → file tiếng của loài) ở mọi khoảng cách;
 foley (bước chân, ăn, uống, thở, sột soạt) chỉ close_up / medium; wide chỉ khi chạy (đàn / bước chân); aerial không có.
@@ -309,7 +309,8 @@ ngày không trùng; intro.py chọn cùng lúc với nhạc, code `dvr_cowork/i
 (intro_music.json cũ) giữ shot mở đầu từ 0:00.
 
 Số story theo thời lượng (`dvr_cowork/vtypes.py`, `.\dvr.cmd profile stories --minutes N`): từ 2 story,
-mỗi story 5–12 phút (thường 6–10), Story 1 dài nhất; phim >= 25 phút, thời lượng thật trong khoảng N × 1 đến N × 1.5 (`dvr_cowork/duration.py`).
+mỗi story 5–12 phút (thường 6–10), Story 1 dài nhất — chỉ `fa_`. `f_`: số chương và độ dài theo nội dung
+(docs-craft.md), không dùng SFX thiết kế; phim >= 25 phút, thời lượng thật trong khoảng N × 1 đến N × 1.5 (`dvr_cowork/duration.py`).
 
 ## 6. Memory: Claude nhớ bằng gì
 

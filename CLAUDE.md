@@ -11,7 +11,7 @@ AI video prompts only via `/doc-edit`. `/thumbnail` (headless PhotoCraft) ->
 **One engine** `.venv/Scripts/python.exe -m dvr_cowork`, two video types, any runtime >= 25 min (the user picks; it is
 nominal: the story + measured narrator decide, "1h" = min 60, max 90 min (nominal x 1-1.5, "2h" = 120-180), never padded / cut to a number;
 exact / a range / max only in the user's words; `dvr_cowork duration parse|show`, manifest per video):
-- **footage** (`f_`): real footage only, academic docs voice (facts: own knowledge + reliable sources, `input/books` for depth); `/doc-edit` = plan + place in
+- **footage** (`f_`): real footage only, a documentary on a varied subject (place, animal, issue...), chapter lengths free, sourced facts (docs-craft.md); `/doc-edit` = plan + place in
   one run (no prompts / generated video / after-gen-vid / fill-THIEU: every slot filled, right or similar species, no V1
   gap; weak slots reported); V1 from black at 0:00, to black at the end, Cross Dissolves on the cuts; body shots 4-12 s,
   intro 3-8 s (`fa_` 1.2-6 s; `vtypes.SHOT` / `INTRO`); natural sound first (A6).
@@ -21,7 +21,7 @@ exact / a range / max only in the user's words; `dvr_cowork duration parse|show`
 - Folder `D:\Chann_N_<Name>\<f|fa>_<en|es>_<region>_DDMMYY_N` (lang = narrator; e.g. `fa_en_africa_151126_1`, `f_es_frozen_151126_2`); names without prefix / lang are older
   films. Type = `dvr_cowork profile detect <video>` (prefix, else the 1h files); `profile context <video>
   --phase <step>` = that step's numbers + the one reference to read. Stories = `profile stories --minutes N --type f|fa`
-  (2+ stories, 5-12 min each, Story 1 longest); intro (`vtypes.INTRO`, `intro_mix`): fa_ 30-75 s, only Story 1 (>= 90 %
+  (fa_: 2+ stories, 5-12 min each, Story 1 longest; f_: budget only); intro (`vtypes.INTRO`, `intro_mix`): fa_ 30-75 s, only Story 1 (>= 90 %
   of its shots); f_ 80-100 s docs intro (problem, film question, any story); question then CTA last.
 - Region: `amazon` (Amazon, Congo jungle), `africa` (savanna, desert), `frozen` (snow, ice, high mountains, polar; old
   name `himalaya`; footage `Z:\AI Document` = real footage despite the name), `ocean` (disabled). Registry: `dvr_cowork/vtypes.py`.

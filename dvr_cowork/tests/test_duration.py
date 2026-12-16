@@ -152,11 +152,15 @@ def source(total_s, target, lang="en", intro=60):
     while t < total_s - 1e-6:
         spans.append((t, min(t + (intro if not spans else 30), total_s)))
         t = spans[-1][1]
-    out = [f"=== META\nslug: T\ntitle: T\ntarget: {target}\nlang: {lang}\n=== BIBLE\n| male female young | metaphor |",
+    out = [f"=== META\nslug: T\ntitle: T\ntarget: {target}\nlang: {lang}\nsubject: place\n=== BIBLE\n| male female young | metaphor |",
            "=== SP_HEAD\nhead\n=== SP_TAIL\ntail\n=== VP_HEAD\nvp\n=== VP_TAIL\nvt\n=== SCENES"]
     for n, (a, b) in enumerate(spans):
         st = lambda x: f"{int(x // 60):02d}:{x % 60:04.1f}"  # noqa: E731
         keys = "\nform: danger coming\nquestion: q?\ncta: yes" if n == 0 else "\nlink: the same water" if n == 1 else ""
+        if n == 1:  # the docs body contract of f_ (ignored by fa_): one chapter, scenes 1.1 .. 1.N
+            keys += "\ntopic: place -- why here\nfact: herds follow the rain -- a study -- one region"
+        if n and n == len(spans) - 1:
+            keys += "\ntakeaway: because of the rain"
         out.append(f"@ {'0.1' if n == 0 else f'1.{n}'} | {st(a)} | {st(b)} | Scene {n}\nneed: ALT — any{keys}")
         k = max(0, math.ceil((b - a - 8) / 5))  # the '*' keeps 5-8 s: valid in fa_ (<= 8) and f_ (>= 3) scenes
         src = " src:1" if n == 0 else ""

@@ -48,7 +48,7 @@ Ví dụ:
 ```
 /create-doc-mov Chann1 footage africa 30p
 ```
-= kênh 1, phim **footage thật**, vùng **Africa**, dài **15 phút**.
+= kênh 1, phim **footage thật**, vùng **Africa**, dài **30 phút**.
 
 ```
 /create-doc-mov Chann1 footage+AI africa 30p
@@ -229,12 +229,12 @@ Thumbnail: gõ `/thumbnail` kèm ảnh bạn có. Kết quả nằm ở `<video>
 
 ```
 1. /create-doc-mov Chann1 footage africa 30p
-       → chọn 1/3 ý tưởng → "Giữ nguyên" → đọc Intro + Story 1 → OK
+       → chọn 1/3 ý tưởng → "Giữ nguyên" → đọc Intro + Story 1 (f_: mỗi chương một dòng) → OK
 2. Lấy transcript.md → Genmax → 1 dòng = 1 file → 1.mp3 ... N.mp3
        → copy vào <video>\audios\mp3\
 3. Mở project vid_DDMMYY trên Resolve → /doc-edit <đường dẫn thư mục phim>
 4. Có THIẾU?
-       footage (f_)      → /doc-edit fill-THIEU
+       footage (f_)      → không có: lần 1 đã lấp đủ, chỉ báo slot chưa tốt
        footage+AI (fa_)  → tạo clip AI vào <video>\shots\ (tên = shot_id)
                            → /doc-edit after-gen-vid <video>
                            (hoặc "không generate nữa, fill THIẾU")

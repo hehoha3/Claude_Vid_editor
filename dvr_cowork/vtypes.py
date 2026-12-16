@@ -22,7 +22,7 @@ REGION_ALIASES = {"himalaya": "frozen", "congo": "amazon", "jungle": "amazon", "
 AI_MAX = {"footage": 0.0, "footage_ai": 0.20}  # share of the footage time (plan.py)
 MIN_MINUTES = 25  # user 2026-12-11: shortest film; no upper limit
 # Shot length (s) per type (user 2026-12-15): (error below, warn below, warn above, error above). f_ = slow,
-# observational 4-12 s from Story 1 on; its intro keeps the footage_ai bounds (fast cuts on the music).
+# observational 4-12 s from chapter 1 on; its docs intro has its own bounds (INTRO).
 SHOT = {"footage": (3.0, 4.0, 12.0, 15.0), "footage_ai": (0.8, 1.2, 6.0, 10.0)}
 # user 2026-12-13: fa_ films get exactly 66 s of Seedance clips (sum of --duration) on the earliest strong-action
 # shots of story 1; a Seedance slot is 3-8 s, its clip slot + 1 s (4-9 s). doc-edit scripts/seedance.py
@@ -41,6 +41,12 @@ INTRO = {"footage_ai": {"range": (30, 75), "aim": 50, "story1": 0.9, "style": "t
                      "music": ("music/BiAn_KhamPha", "music/HoangDa_ThoDan"), "impact": False}}
 INTRO_SEEDANCE = 0.8  # user 2026-12-14: <= 80 % of the intro's picture shots are Story 1 Seedance clips; the rest footage + landscape
 STORY_MIN, STORY_MAX, STORY_AIM, STORY1_GAIN, STORY1_MAX = 5.0, 12.0, 8.5, 1.3, 15.0
+# Body per type (after the intro). footage_ai: stories, count + minutes from the runtime, Story 1 the longest.
+# footage (user 2026-12-16): a documentary whose chapters differ in subject and length; the material of each chapter
+# decides its minutes and the outline decides the count, only the film's total runtime is budgeted. Scene ids stay k.x.
+BODY = {"footage_ai": {"arc": "story"}, "footage": {"arc": "docs"}}
+# What a docs film (META `subject:`) or a chapter (`topic: <kind> -- ...`) can be about
+SUBJECTS = ("place", "animal", "issue", "behaviour", "process", "relationship", "event", "discovery", "comparison")
 LANGS = ("en", "es")  # narrator language in the folder name (user 2026-11-17): fa_es_frozen_151126_2; older films: none
 NAME = re.compile(r"^(?:(fa|f)_(?:(en|es)_)?)?([a-z]+)_(\d{6})(?:_(\d+))?$", re.I)
 
@@ -110,6 +116,11 @@ def intro_of(x) -> dict:
     return INTRO[kind(x)]
 
 
+def body_of(x) -> dict:
+    """BODY row of a type id, a video name / path / key or None (legacy / unknown = footage_ai)."""
+    return BODY[kind(x)]
+
+
 def shot_lim(video, intro=False) -> tuple:
     """Shot bounds of a video from its folder name (legacy / unknown names = footage_ai): SHOT, or its INTRO row's."""
     return intro_of(video)["shot"] if intro else SHOT[kind(video)]
@@ -168,7 +179,8 @@ def split_minutes(body, n) -> list[float]:
 def stories(minutes, n=None, exact=False, vtype=None) -> dict:
     """Story options for a runtime: up to 3 counts closest to STORY_AIM, the best marked; n = only that count.
     The budget aims at minutes x duration.aim (1h -> 66 min, inside 60-90); exact = the user's own number.
-    vtype: the film's type (its INTRO aim / range); None = footage_ai."""
+    vtype: the film's type (its INTRO aim / range); None = footage_ai. A docs film (f_) gets the runtime budget only:
+    no chapter count, no chapter minutes."""
     from .config import load_config
     m = float(minutes)
     if m < MIN_MINUTES:
@@ -176,6 +188,7 @@ def stories(minutes, n=None, exact=False, vtype=None) -> dict:
     aim = round(m * (1.0 if exact else load_config()["duration"]["aim"]), 1)
     intro = intro_of(vtype)
     body = aim - (intro["aim"] + END_S) / 60
+    docs = body_of(vtype)["arc"] == "docs"
     ok = [k for k in range(2, int(body // STORY_MIN) + 1) if STORY_MIN <= body / k <= STORY_MAX]
     ok = ok or [max(1, round(body / STORY_AIM))]
     best = sorted(ok, key=lambda k: (abs(body / k - STORY_AIM), k))
@@ -185,8 +198,9 @@ def stories(minutes, n=None, exact=False, vtype=None) -> dict:
     return {"minutes": m, "aim_min": aim, "range": [round(x / 60, 2) for x in r["range"]], "intro_s": intro["aim"],
             "intro_range": intro["range"], "end_s": END_S,
             "body_min": round(body, 1),
-            "recommended": best[0],
-            "options": [{"stories": k, "story_min": split_minutes(body, k)} for k in pick]}
+            **({"chapters": "free: the outline sets the count, each chapter's material its minutes"} if docs else {}),
+            "recommended": None if docs else best[0],
+            "options": [] if docs else [{"stories": k, "story_min": split_minutes(body, k)} for k in pick]}
 
 
 def selftest():
@@ -228,6 +242,12 @@ def selftest():
     assert screen_shot("footage_ai") == screen_shot(None, True) == (0.8, 8.0, 12.0)
     assert stories(30, exact=True, vtype="footage")["intro_s"] == 90 and stories(30, exact=True)["intro_s"] == 50
     assert stories(60, vtype="f")["intro_range"] == (80, 100)
+    # f_ = docs: a runtime budget without chapter count / minutes; fa_ / legacy keep Story 1 the longest
+    assert body_of(f)["arc"] == "docs" and body_of(None) is body_of("africa_121126_2") is BODY["footage_ai"]
+    for m in (30, 60, 120):
+        d = stories(m, vtype="footage")
+        assert d["options"] == [] and d["recommended"] is None and d["chapters"] and d["body_min"] > 0, d
+        assert all(o["story_min"][0] > o["story_min"][1] for o in stories(m)["options"])
     # user 2026-12-16: a typo is an error, never a silent fa_ (profile stories --type prints STOP)
     assert kind("f") == kind(" F ") == kind("real") == "footage" and kind(None) == kind("africa_121126_2") == "footage_ai"
     for bad in ("fx", "f_", "", r"D:\tmp\test", "vid_051126_1"):

@@ -39,8 +39,9 @@ trong mục 5.
 
 Phim tối thiểu 25 phút, không giới hạn trên; thời lượng thật trong khoảng N × 5/6 đến N × 1.5 (1h → 50–90p, 2h → 100–180p, tuỳ câu chuyện).
 Số câu chuyện (story) tính theo thời lượng: `.\dvr.cmd profile stories --minutes 60`. Từ 2 story,
-mỗi story 5–12 phút (Story 1 dài nhất). Ví dụ 30 phút: 3, 4 hoặc 5 story; 60 phút: 6, 7 hoặc 8 story.
-Intro 30 giây nếu phim dưới 20 phút, 1:30 nếu từ 20 phút.
+mỗi story 5–12 phút (Story 1 dài nhất) — chỉ `fa_`. Ví dụ 30 phút: 3, 4 hoặc 5 story; 60 phút: 6, 7 hoặc 8 story.
+`f_`: số chương và độ dài từng chương theo nội dung (docs-craft.md), không dùng SFX thiết kế (hit / riser / whoosh).
+Intro: `f_` 80–100 s, `fa_` 30–75 s.
 
 **Bốn vùng.** Loại nào cũng làm được ở vùng nào:
 
@@ -331,10 +332,10 @@ Clip AI chỉ nằm trong story 1 (intro: footage + clip Seedance của story 1;
 20 % thời lượng hình; phim `f_` không dùng clip AI. Màu tự chỉnh lại khi cần: `/doc-edit color`.
 
 **Độ dài shot** (`dvr_cowork/vtypes.py` `SHOT`): `f_` thân phim 4–12 s (plan.py báo lỗi < 3 s hoặc > 15 s, cảnh báo
-ngoài 4–12 s; intro vẫn cắt như `fa_`); `fa_` 1.2–6 s (lỗi < 0.8 s / > 10 s).
+ngoài 4–12 s; intro 3–8 s); `fa_` 1.2–6 s (lỗi < 0.8 s / > 10 s).
 
-**Mở đầu 0:00 (footage / footage+AI):** màn hình đen + tiếng dây đàn rít lên → cú impact (~0:01), shot mở đầu và
-nhạc intro vào đúng cú hit, narrator từ 0:03.6, rồi intro (30 giây nếu phim dưới 20 phút, 1:30 nếu từ 20 phút).
+**Mở đầu 0:00 (`fa_`):** màn hình đen + tiếng dây đàn rít lên → cú impact (~0:01), shot mở đầu và
+nhạc intro vào đúng cú hit, narrator từ 0:03.6, rồi intro 30–75 s. `f_`: hình vào từ đen ngay 0:00, không impact, intro 80–100 s.
 Claude tự chọn cú impact (`D:\Audio_lib\SXF\impact`, hai phim cùng ngày không trùng).
 
 **Mẹo:** lấy đường dẫn video bằng cách mở thư mục video trong Windows, bấm vào thanh địa chỉ ở trên, Ctrl+C, rồi dán

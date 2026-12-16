@@ -29,7 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from dvr_cowork import duration, pacing  # noqa: E402  natural duration + narration pacing (input/plan.md, plan_2.md)
 from dvr_cowork.videokey import channel_of  # noqa: E402
-from dvr_cowork.vtypes import (MIN_MINUTES, intro_mix, intro_of, intro_ok,  # noqa: E402
+from dvr_cowork.vtypes import (MIN_MINUTES, SUBJECTS, body_of, intro_mix, intro_of, intro_ok,  # noqa: E402
                                parse as parse_name, screen_shot, stories)
 
 END = 3600.0  # the film's planned end = where its last scene ends (the story decides; META target: is nominal)
@@ -212,7 +212,7 @@ def intro_check(scenes, vtype=None, shot_at=None):
     q = [k for k, sc in enumerate(intro) if sc.get("question")]
     c = intro[-1]
     if not q:
-        err.append("intro: no scene with `question:` (the question Story 1 sets up)")
+        err.append("intro: no scene with `question:` (f_ the film's question, fa_ the one Story 1 sets up)")
     if not c.get("cta") or not c["lines"] or not all(w in c["lines"][-1]["vi"].lower() for w in CTA_VI):
         err.append(f"{c['id']}: the last intro scene needs `cta:` and its last line = the CTA "
                    f"(VI with {' / '.join(CTA_VI)})")
@@ -235,7 +235,7 @@ def intro_check(scenes, vtype=None, shot_at=None):
     if s1 and not s1[0].get("link"):
         err.append(f"{s1[0]['id']}: no `link:` (the detail / action / sound / question from the intro it continues, "
                    "with new information, not the intro again)")
-    if s1:
+    if s1 and body_of(vtype)["arc"] == "story":
         t1 = s1[0]["start"]
         act = [sc["start"] for sc in s1 if sc.get("beat") == "action"] + \
               [s["t"] for sc in s1 for s in sc["shots"] if "!" in s["flags"]]
@@ -244,6 +244,51 @@ def intro_check(scenes, vtype=None, shot_at=None):
         if not any(t < 180 for t in act):
             note.append("story 1: first event (approach / clash / reversal / survival decision) not before 03:00")
     return err, note, mix["line"] if mix else ""
+
+
+def chapters_of(scenes):
+    """{k: [scenes k.x]} without the intro (0.x)."""
+    out = {}
+    for sc in scenes:
+        k = sc["id"].split(".")[0]
+        if k.isdigit() and int(k):
+            out.setdefault(int(k), []).append(sc)
+    return out
+
+
+def topic_of(sc):
+    """`topic: <kind> -- <what the chapter tells>` -> (kind, text); anything else -> (None, '')."""
+    kind, _, text = sc.get("topic", "").partition(" -- ")
+    kind = kind.strip().lower()
+    return (kind, text.strip()) if kind in SUBJECTS and text.strip() else (None, "")
+
+
+def body_check(scenes, vtype=None, meta=None):
+    """Docs body contract (f_, user 2026-12-16) -> (errors, notes). META `subject: <kind>`; every chapter: `topic:
+    <kind> -- <what it tells>` on its first scene, `takeaway:` on its last, at least one `fact: claim -- source --
+    limit`. Chapter lengths are never judged, only listed. Story films (fa_, legacy): nothing."""
+    if body_of(vtype)["arc"] != "docs":
+        return [], []
+    err, kinds, lens = [], [], []
+    if (meta or {}).get("subject", "").strip().lower() not in SUBJECTS:
+        err.append(f"META: `subject:` must be one of {', '.join(SUBJECTS)}")
+    for k, scs in chapters_of(scenes).items():
+        kind, _ = topic_of(scs[0])
+        if not kind:
+            err.append(f"{scs[0]['id']}: no `topic: <kind> -- <what chapter {k} tells>` (kind: {', '.join(SUBJECTS)})")
+        kinds.append(kind)
+        lens.append(f"{k} {kind or '?'} {stamp(scs[-1]['end'] - scs[0]['start'])}")
+        if not scs[-1].get("takeaway"):
+            err.append(f"{scs[-1]['id']}: no `takeaway:` (what the viewer now knows, what stays open)")
+        facts = [(sc["id"], sc["fact"]) for sc in scs if sc.get("fact")]
+        if not facts:
+            err.append(f"chapter {k}: no `fact:` (claim -- source -- limit)")
+        err += [f"{i}: `fact:` needs 'claim -- source -- limit'" for i, f in facts
+                if len([x for x in f.split(" -- ") if x.strip()]) != 3]
+    note = ["chapters (length free): " + " | ".join(lens)] if lens else []
+    if len(kinds) >= 3 and None not in kinds and len(set(kinds)) == 1:
+        note.append(f"all {len(kinds)} chapters are '{kinds[0]}': vary what they are about, or check they do not repeat")
+    return err, note
 
 
 def build(src_path, out, check=False):
@@ -321,15 +366,19 @@ def build(src_path, out, check=False):
             f"{'-'.join(map(duration.fmt, chk['range']))}): {note}")
     # story count from the runtime (user 2026-11-12, dvr_cowork.vtypes.stories): scene ids k.x, 0.x = intro
     ks = {int(sc["id"].split(".")[0]) for sc in scenes if sc["id"].split(".")[0].isdigit()} - {0}
-    if named and named["type"] and nominal >= MIN_MINUTES and not meta.get("stories_reason"):
+    # a docs film (f_) has no fixed count: its outline decides
+    if (named and named["type"] and body_of(named["type"])["arc"] == "story" and nominal >= MIN_MINUTES
+            and not meta.get("stories_reason")):
         opts = [o["stories"] for o in stories(nominal, exact=intent["mode"] != "natural", vtype=named["type"])["options"]]
         if len(ks) not in opts:
             warn.append(f"{len(ks)} stories in {nominal:g} min; options {opts} (profile stories), "
                         "or a `stories_reason:` header line")
     # intro contract for new typed films while planning; films already voiced / before 2026-12-13 get it as warnings
     ierr, inote, imix = intro_check(scenes, (named or {}).get("type"))
+    berr, bnote = body_check(scenes, (named or {}).get("type"), meta)
+    ierr += berr
     (err if named and named["type"] and not meas else warn).extend(ierr)
-    warn.extend(inote)
+    warn.extend(inote + [x for x in bnote if not x.startswith("chapters")])
     for a, b in zip(lines, lines[1:]):
         if a["t"] + a["d"] > b["t"] + 0.05:
             err.append(f"voice block {a['n']} overlaps block {b['n']} by {a['t'] + a['d'] - b['t']:.1f} s")
@@ -360,6 +409,7 @@ def build(src_path, out, check=False):
     qa = [f"- Status: **{status}**.",
           f"- Runtime: {duration.fmt(END)} (asked {intent['text']!r}, {intent['mode']}: {fit['status']}; range "
           f"{'-'.join(map(duration.fmt, rng['range']))}). Timing here is planned; the measured narrator and the cut decide.",
+          *[f"- {x[0].upper()}{x[1:]}." for x in bnote if x.startswith("chapters")],
           f"- Scenes: {len(scenes)}, contiguous 00:00.0–{stamp(prev)}; every scene's shots add up to its span (checked to 0.05 s).",
           f"- Shots: {len(shots)}; median {sorted(s['dur'] for s in shots)[len(shots) // 2]:.1f} s; longest {longest['id']} {longest['dur']:.1f} s; "
           f"no shot over {shot_bounds(named, scenes[-1])[1]:.0f} s unless marked long (≤ {shot_bounds(named, scenes[-1])[2]:.0f} s, "
@@ -432,6 +482,8 @@ def build(src_path, out, check=False):
                f"*Animals / sex / young:* {sc.get('animals', '')}", "",
                f"**Sound / music:** {sc.get('sound', '')}", "",
                f"**Footage:** {sc.get('need', '')}", "",
+               *[x for k in ("topic", "question", "fact", "takeaway") if sc.get(k) and not sc["id"].startswith("0.")
+                 for x in (f"**{k.capitalize()}:** {sc[k]}", "")],
                f"**Shots:** {len(sc['shots'])} ({min(s['dur'] for s in sc['shots']):.1f}–{max(s['dur'] for s in sc['shots']):.1f} s)"
                + (f"; key shots: " + "; ".join(f"{s['id']} {stamp(s['t'])} {s['act']}" for s in keys) if keys else "") + ".", ""]
         if sc["rests"]:
@@ -632,6 +684,24 @@ def intro_selftest():
     assert not e and not [x for x in note if x.startswith("duyệt")] and "Other: 12/20" in mix, (e, note, mix)
     assert any("outside 80-100" in x for x in intro_check(film(76.0), "footage")[0])
     assert any("outside 30-75" in x for x in intro_check(film(90.0))[0])
+    # f_ = docs: no "action within 30 s / first event before 03:00" notes; subject + topic / fact / takeaway instead
+    calm = film(90.0)
+    calm[1]["beat"] = ""
+    assert not intro_check(calm, "footage")[1] and any("first event" in x for x in intro_check(calm)[1])
+
+    def docs(*kinds, mins=(4, 11, 7)):  # chapters of very different lengths: never an error
+        out, t = [{"id": "0.1", "start": 0.0, "end": 90.0}], 90.0
+        for k, (kind, m) in enumerate(zip(kinds, mins), 1):
+            out.append({"id": f"{k}.1", "start": t, "end": t + m * 60, "topic": f"{kind} -- t{k}", "takeaway": "x",
+                        "fact": "claim -- source -- limit"})
+            t += m * 60
+        return out
+    e, n = body_check(docs("place", "animal", "issue"), "footage", {"subject": "place"})
+    assert not e and n == ["chapters (length free): 1 place 04:00.0 | 2 animal 11:00.0 | 3 issue 07:00.0"], (e, n)
+    assert any("vary" in x for x in body_check(docs("animal", "animal", "animal"), "footage", {"subject": "animal"})[1])
+    assert body_check([{"id": "1.1"}]) == ([], [])  # fa_ / legacy: no docs contract
+    bad = body_check([{"id": "1.1", "start": 0, "end": 60, "topic": "lion", "fact": "claim only"}], "footage", {})[0]
+    assert len(bad) == 4, bad  # subject, topic, takeaway, fact
 
 
 if __name__ == "__main__":

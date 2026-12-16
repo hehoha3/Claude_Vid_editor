@@ -38,7 +38,7 @@ from dvr_cowork.timestamps import parse_timestamp_file, to_vo_start  # noqa: E40
 from dvr_cowork.timecode import parse_clock  # noqa: E402
 from dvr_cowork.videokey import split as split_key, video_key  # noqa: E402  same name in two channels -> <video>__Chann_N
 from scan_source import REGIONS, ROOTS, audio_blocked, index_of, video_roots  # noqa: E402
-from dvr_cowork.vtypes import (AI_MAX as VT_AI_MAX, INTRO_SEEDANCE, ai_max as type_ai_max,  # noqa: E402
+from dvr_cowork.vtypes import (AI_MAX as VT_AI_MAX, body_of, INTRO_SEEDANCE, ai_max as type_ai_max,  # noqa: E402
                                intro_mix, intro_of, intro_ok, music_kw, parse as parse_name, region_id, shot_lim, shot_media, SHOT)
 from dvr_cowork.core import probe as probe_media  # noqa: E402  ffprobe; stops on a file still copying
 import beats  # noqa: E402
@@ -335,10 +335,10 @@ def story_rules(slots, meta):
             s["filter"] = {**s["filter"], "no": s["filter"].get("no", []) + [x for x in extra if x not in s["filter"].get("no", [])]}
 
 
-def story_report(slots, meta, intro, end):
+def story_report(slots, meta, intro, end, docs=False):
     """Per chapter (HOOK 0..STORY 1, STORY n..) numbers from the plan; what a machine cannot see says 'chưa xác minh'."""
     cuts = [0.0] + [t for _, t in meta["stories"]] + [end]
-    names = ["HOOK"] + [f"STORY {k}" for k, _ in meta["stories"]]
+    names = ["INTRO" if docs else "HOOK"] + [f"{'CHAPTER' if docs else 'STORY'} {k}" for k, _ in meta["stories"]]
     if not meta["stories"]:
         cuts, names = [0.0, intro, end], ["HOOK", "BODY"]
     out = []
@@ -353,8 +353,8 @@ def story_report(slots, meta, intro, end):
                    f"side {sum(s['dur'] for s in sh if is_side(s)):.0f}s; no size/space filter {sum(not s['filter'].get('size') for s in sh)}; "
                    f"THIẾU {sum(s.get('status') == 'THIEU' for s in sh)}, audio THIẾU "
                    f"{sum(e.get('status') == 'THIEU' for s in sh for e in s['audio'])}; "
-                   f"VO-free {sum(not s.get('vo') for s in sh)} shots; marked turns "
-                   + (str(turns) if turns else "0 (chưa xác minh: add '# TURN' under the ## where advantage changes)"))
+                   f"VO-free {sum(not s.get('vo') for s in sh)} shots"
+                   + ("" if docs else "; marked turns " + str(turns) if turns else "; marked turns 0 (chưa xác minh: add '# TURN' under the ## where advantage changes)"))
     return out
 
 
@@ -2251,7 +2251,7 @@ def main(folder, sem=True):
     print("hook blueprint: " + ("ok (# HOOK lines)" if meta["hook"] else
                                 "MISSING - write the # HOOK lines (edit-grammar 'Cold open') before judging the intro picks")
           if intro > INTRO_LEGACY else "hook blueprint: - (short intro)")
-    print("\n".join(story_report(slots, meta, intro, end)))
+    print("\n".join(story_report(slots, meta, intro, end, body_of(video)["arc"] == "docs")))
     rej = Counter()
     for s in slots:
         rej.update(s.get("rej") or {})

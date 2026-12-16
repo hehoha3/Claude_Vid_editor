@@ -11,7 +11,7 @@
     "africa",
     "frozen"
   ],
-  "note": "user 2026-11-12: real footage only (vtypes.AI_MAX 0): no prompts; THIẾU -> fill-THIEU / fallback-species. frozen footage = Z:\\AI Document.",
+  "note": "user 2026-11-12: real footage only (vtypes.AI_MAX 0): no prompts; plan.py fills every slot itself. frozen footage = Z:\\AI Document.",
   "capabilities": {
     "footage_scan": true,
     "footage_tag": true,
@@ -22,7 +22,8 @@
   "state_backend": "dvr_cowork.jobs",
   "refs": {
     "author": [
-      ".claude/skills/create-doc-mov/SKILL.md"
+      ".claude/skills/create-doc-mov/SKILL.md",
+      ".claude/skills/create-doc-mov/references/docs-craft.md"
     ],
     "edit": [
       ".claude/skills/doc-edit/SKILL.md"

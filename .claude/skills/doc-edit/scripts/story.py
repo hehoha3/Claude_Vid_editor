@@ -40,7 +40,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import plan  # noqa: E402  spec parser, narration spans, tc
-from dvr_cowork.vtypes import SHOT, parse as parse_name, shot_lim  # noqa: E402  (plan.py put the root on sys.path)
+from dvr_cowork.vtypes import SHOT, body_of, parse as parse_name, shot_lim  # noqa: E402  (plan.py put the root on sys.path)
 
 # emotion -> (mean shot length at the beat start, at its end, A7 keywords or None = no new cue)
 # (africa_3 benchmark 2026-10-24: 3.2 / 2.4 / 1.8 gave 1352 shots vs 955 = +40% footage and THIẾU; these give ~1150)
@@ -95,8 +95,8 @@ def story1_only(text, s2):
 def story2_start(screenplay):
     """Start of story 2 from the screenplay's runtime map: a table row ('| Story 2 — ... | 14:00–26:30 |') or the
     one-line map (2026-11-06: 'Intro 00:00–01:30 · Story 1 ... · Story 2 the clan arrives 14:00–27:30 · ...'), else None."""
-    m = (re.search(r"^\|\s*Story\s*2\b[^|]*\|\s*([\d:.]+)\s*[–-]", screenplay, re.M | re.I)
-         or re.search(r"\bStory\s*2\b[^|·\n]*?(\d{1,2}:\d{2}(?:\.\d+)?)\s*[–-]\s*\d", screenplay, re.I))
+    m = (re.search(r"^\|\s*(?:Story|Chapter)\s*2\b[^|]*\|\s*([\d:.]+)\s*[–-]", screenplay, re.M | re.I)
+         or re.search(r"\b(?:Story|Chapter)\s*2\b[^|·\n]*?(\d{1,2}:\d{2}(?:\.\d+)?)\s*[–-]\s*\d", screenplay, re.I))
     return plan.parse_clock(m[1]) if m else None
 
 
@@ -306,6 +306,7 @@ def expand(text, starts, vo, end=None, vtype=None):
     """beat sheet text, sentence starts, voice spans -> (spec text, summary dict). vtype = the film's type
     (vtypes.TYPES value; None = footage_ai): shot and side-shot lengths follow its SHOT range after the intro, its
     INTRO shot range inside it (f_ docs intro 3-8 s, user 2026-12-16)."""
+    docs = body_of(vtype)["arc"] == "docs"  # f_: no designed strike / chase sound, no automatic # TURN
     items, cast = read_beats(text)
     n = len(starts)
     beats = [x for x in items if isinstance(x, dict)]
@@ -343,7 +344,7 @@ def expand(text, starts, vo, end=None, vtype=None):
         l0, l1, mood = EMO[b["emo"]]
         t0, t1 = bounds[b["a"] - 1], bounds[b["z"]]
         sm["emo"][b["emo"]] = sm["emo"].get(b["emo"], 0) + 1
-        if b["emo"] == "strike" and prev is not None:  # silence before the strike: music off on the shot before it
+        if b["emo"] == "strike" and prev is not None and not docs:  # silence before the strike: music off on the shot before it
             if music != "off":
                 prev["aud"]["7"] = "off"; sm["off"] += 1
             if prev["emo"] == "build" and "8" not in prev["aud"]:
@@ -358,7 +359,7 @@ def expand(text, starts, vo, end=None, vtype=None):
             sc = lambda x: scale(x, lim)  # noqa: E731
             d = te - ts
             out.append(f"## {i}")
-            if (b["turn"] or b["emo"] == "strike") and i == b["a"]:
+            if (b["turn"] or (b["emo"] == "strike" and not docs)) and i == b["a"]:
                 out.append("# TURN"); sm["turns"] += 1
             p = ((ts + te) / 2 - t0) / max(t1 - t0, 1e-6)
             mean = sc(l0 + (l1 - l0) * p)
@@ -395,9 +396,9 @@ def expand(text, starts, vo, end=None, vtype=None):
                     a = {**{m_[0]: m_[1] for m_ in re.findall(r"A(\d)=(\S+)", b["aud"])}, **a}
                     if "7" not in a and mood and mood != music:
                         a["7"] = mood
-                    if b["emo"] == "strike" and "8" not in a:
+                    if b["emo"] == "strike" and "8" not in a and not docs:
                         a["8"] = "hit"; sm["hit"] += 1
-                    if b["emo"] == "chase" and "8" not in a:
+                    if b["emo"] == "chase" and "8" not in a and not docs:
                         a["8"] = "whoosh"; sm["whoosh"] += 1
                     first = False
                 if "6" not in a and t - last_nat >= NAT_GAP and x >= 1.5 and (kw := nat(flt)) \
@@ -519,6 +520,9 @@ def selftest():
         [s["dur"] for s in body]
     abody = [s for s in plan.build(long_starts, fend, plan.parse_spec(expand(text, long_starts, long_vo, end=fend)[0])[2],
                                    fi) if s["line"] > 2]
+    # f_ = docs: the same strike / chase beats add no designed hit, riser, whoosh, music drop or automatic turn
+    assert [fsm[k] for k in ("hit", "riser", "whoosh", "off", "turns")] == [0] * 5, fsm
+    assert story2_start("Intro 0:00–1:30 · Chapter 1 a 01:30–09:00 · Chapter 2 b 09:00–17:00") == 540.0
     assert len(abody) > len(body), (len(abody), len(body))  # the same beats cut faster in a fa_ film
     # user 2026-12-16: an f_ intro is a docs intro, 3-8 s shots on the narrator (vtypes.INTRO); fa_ keeps 1.2-6 s
     docs = ("# REGION africa\n# INTRO @6\n>> 1-5 wonder\n[L] Lioness walks | sp=lion act=walk size=wide\n"
