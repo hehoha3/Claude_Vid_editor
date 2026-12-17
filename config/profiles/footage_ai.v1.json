@@ -11,11 +11,6 @@
     "africa",
     "frozen"
   ],
-  "runtime": {
-    "default_minutes": 60,
-    "min_minutes": 25,
-    "max_minutes": null
-  },
   "note": "AI <= 20 % of the footage time, only in the intro + story 1, every region (vtypes.AI_MAX, plan.py open_ok); generated clips: region _check (library) or <video>/shots (one-time).",
   "capabilities": {
     "footage_scan": true,

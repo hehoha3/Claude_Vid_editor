@@ -1,4 +1,6 @@
-"""doc-edit: prompts for the THIẾU slots of plan.json (intro + story 1; --range=A-B inside it), to generate the missing footage.
+"""doc-edit: prompts for the THIẾU slots of plan.json (story 1; --range=A-B inside it), to generate the missing footage.
+The intro gets none (user 2026-12-14): real footage + Story 1's Seedance clips (plan.highlights). The Seedance slots
+(plan.py carve) are the last blocks of the file, in the Seedance form (seedance.py: listing / blocks_of).
 
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/missing.py <video>                 # list groups
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/missing.py <video> --check         # QC gates + preview
@@ -6,19 +8,20 @@
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/missing.py --selftest
 
 List mode groups THIẾU slots by character tag + species + action + setting + light and suggests how many
-clips to generate (one generated clip ~CLIP_YIELD s of usable footage, cut into several shots), with the story
+clips to generate, with the story
 sentences of the group and the other characters' footage status in them (coverage: a chase whose hunter is
 already OK needs only the prey clips). Claude writes .work/doc_edit/<video>/prompts.txt by hand (user 2026-11-02:
-Claude, not Gemini; one prompt per slot; intro + story 1 only, so no bank generator):
+Claude, not Gemini; one prompt per slot; story 1 only, so no bank generator) + seedance.txt (seedance.py doc):
     ## G3
-    prey_escape L>R | side-on 300mm telephoto pan | <place> | bright daylight   <- one clip = prompt k of the group
+    prey_escape L>R | wide side-on 300mm telephoto pan | <place> | bright daylight   <- one clip = prompt k of the group
     - <what happens, English, one beat>                                         <- beats, untimed (the script times them)
-    ## +harpy_eagle                           <- extra group (not a THIẾU slot, e.g. daily life): saved to <AI_DIR>/<name>
-Prompt k of a group = clip k of the group (bundle, user 2026-11-28: a clip <= 8 s cut into 1-3 slots, 60 clips a
-video at most); clip length dur_s = its slots + 1 s, up to the half second (3.2 -> 4.5, 4 -> 5, user 2026-11-09);
-beats per clip: < 5 s one, < 8 s up to two, else up to four.
+    ## +harpy_eagle                           <- extra group (not a THIẾU slot, e.g. daily life)
+Prompt k of a group = clip k of the group (bundle, user 2026-12-14: one slot of 3-8 s a clip, adjacent slots of a
+line merged; shorter leftovers = a piece of the group's clip in plan.py; 54 clips a video at most); clip length dur_s =
+the slot + 1 s, up to the whole second, 4-9 s (2 -> 4, 3.2 -> 5); beats per clip: < 5 s one, < 8 s up to two, else four.
+Shot size (user 2026-12-14): medium-wide or wide only, named in the camera field (WIDE); no medium / close-up.
 --check / --write run the QC gates (references/missing-prompts.md); --write refuses on errors and writes
-<video>/missing-prompt.txt: one block per prompt: label line 'shot_id | tc_in -> tc_out | dur_s s' + the prompt as one paragraph (prompt_rules.txt_text). <video> = the work key, the video folder or its audios folder.
+<video>/missing-prompt.txt: one block per prompt: label line 'shot_id | tc_in -> tc_out | dur_s s' + the prompt as one paragraph (prompt_rules.txt_text), then the Seedance blocks (label + the form's lines). <video> = the work key, the video folder or its audios folder.
 """
 import difflib, json, math, re, sys
 from collections import Counter, defaultdict
@@ -27,38 +30,35 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / ".claude" / "skills" / "scan-source" / "scripts"))
-from dvr_cowork.config import load_config  # noqa: E402
 from dvr_cowork.timecode import parse_clock as secs  # noqa: E402
 sys.path.insert(0, str(Path(__file__).parent))
-from plan import AGE_CAP, HL_ACT, KILL, SEX_CAP, spec_meta  # noqa: E402  the story-truth words plan.py checks, same in the prompts
-from dvr_cowork.prompt_rules import PROMPT_FILES, SPEED, TAIL, dur_s, prompt_rows, txt_text, issues, paced, render as render_prompt, shot_id, shot_size  # noqa: E402  shared with full-AI
-# where the user saves generated clips, per plan.json region: amazon = AI root of this machine (config.toml);
-# africa = D:\AI_video\_africa\_check (user 2026-10-22; organize.py --africa files them into _africa\<species>)
-from dvr_cowork.vtypes import ai_max, check_dir, region_id  # noqa: E402
-AI_DIR = {"amazon": load_config()["paths"]["ai_video"], "africa": str(check_dir("africa")),
-          "frozen": str(check_dir("frozen"))}  # frozen (was himalaya, user 2026-11-12): D:\AI_video\_frozen\_check
+from plan import AGE_CAP, HL_ACT, KILL, SEX_CAP, group_key, spec_meta, tc  # noqa: E402  the story-truth words plan.py checks, same in the prompts
+from dvr_cowork.prompt_rules import NEG, PROMPT_FILES, SPEED, TAIL, dur_s, prompt_rows, txt_text, issues, paced, render as render_prompt, shot_id, shot_size  # noqa: E402
+import seedance  # noqa: E402  its blocks close missing-prompt.txt (user 2026-12-14)
+from dvr_cowork.vtypes import SEEDANCE_SLOT as UNIT, ai_max, gens_of, region_id, style_of  # noqa: E402
 # prompt format (user 2026-11-05, input/SKILL.md formula): header with the clip's own length + untimed beats; the
-# shared TAIL (prompt_rules: moving animals, no stare-down, no contact) closes every prompt. 1h prompts carry no locks.
+# shared TAIL (prompt_rules: moving animals, no stare-down, contact without gore, real speed) closes every prompt. 1h prompts carry no locks.
 BEAT = re.compile(r"-\s+(.+)")
 OLD_BEAT = re.compile(r"\d+(?:\.\d+)?-\d+(?:\.\d+)?s:")
 MAX_BEATS = ((5, 1), (8, 2), (math.inf, 4))  # clip < 5 s: one readable beat; < 8 s: two; longer: four
-CLIP_YIELD = 6.0  # usable seconds per generated clip (10 s clip minus morphing ends, cut into 2-3 shots)
 ARROW = {"L>R": "→", "R>L": "←", "away_UR": "away ↗", "away_UL": "away ↖", "toward": "toward camera", "static": ""}
 # QC gates (PLAN missing-prompt V2, user 2026-10-13)
+# contact roles (user 2026-12-14): a hit, a takedown, a fight; their clips <= CONTACT_MAX s, at most 2 animals touching
+CONTACT_ROLES = {"pounce_contact", "takedown_attempt", "struggle", "fight_clash", "kill_steal", "ambush_strike"}
 ROLES = {"predator_burst", "prey_escape", "relationship_wide", "reaction", "obstacle", "reacquisition", "aftermath",
-         "environmental_speed", "action", "establishing", "detail"}
+         "environmental_speed", "action", "establishing", "breakaway"} | CONTACT_ROLES
+CONTACT_MAX = 6.0
 VECS = {"L>R": "left to right", "R>L": "right to left", "away_UR": "away", "away_UL": "away", "toward": "toward",
         "static": None}
 OPPOSITE = {"L>R": "right to left", "R>L": "left to right"}
 BAD_MOVE = ("reverse", "backward", "turns around", "turning around", "u-turn", "mirrored", "flipped", "teleport",
-            "orbit", "slow motion", "slow-motion")
+            "orbit")  # slow motion: prompt_rules SLOWMO
 BAD_ENV = ("snow", "alpine", "conifer", "pine", "autumn", "desert", "dust cloud", "dusty")
 BAD_ENV_REGION = {"africa": ("snow", "alpine", "conifer", "pine", "autumn"),  # dry, dusty savanna is right there
                   "frozen": ("conifer", "pine", "autumn", "desert", "dust cloud", "dusty", "jungle", "rainforest")}  # snow / alpine are the biome
 NO_GAIT = {"sloth": ("run", "sprint", "gallop", "charge"), "snake": ("run", "sprint", "leg", "gallop"),
            "python": ("run", "sprint", "leg", "gallop"), "anaconda": ("run", "sprint", "leg", "gallop"),
            "fish": ("run", "walk", "sprint")}
-NEG = re.compile(r"\b(?:no|not|never|without|avoid)\b[^,.;]*", re.I)  # "no reversing, no snow" are fine
 # a direction glued to a non-travel verb ("rises left to right", "motionless right to left"): written to pass the
 # vector gate, it makes the generator slide a still animal (Gemini draft 2026-11-01); still animal = vector static.
 # Gaze is fine ("crouches, watching left to right": eyeline), so look / watch / face / turn are not in the list, and
@@ -66,56 +66,68 @@ NEG = re.compile(r"\b(?:no|not|never|without|avoid)\b[^,.;]*", re.I)  # "no reve
 STILL_DIR = re.compile(r"\b(?:rises?|rising|crouch\w*|rest\w*|motionless|remains?|stays?|reach\w*|lowers?|lowering|"
                        r"settles?|settling|sits?|sitting|freez\w*|frozen|stands? still|pauses?|listen\w*|lifts?|lifting)\b"
                        r"[^.,;]{0,30}?\b(?:from )?(?:left to right|right to left|away to (?:the )?upper (?:right|left))")
+# Muse prompts per style: which slots, which form. 2 (docs) is not built (vtypes.GENS): when it is, its writer
+# returns the same rows (shot_id, tc_in, tc_out, dur_s, generation_prompt); only the prompt text and the slot choice differ
+FORMS = {1: "story1", 2: None}
 DUP = 0.9  # two prompts of one group this similar = the same shot twice
-# generator quota (user 2026-11-28, per second, limit not published): one clip <= CLIP_MAX s is cut into several
-# slots of its group, and a video gets at most MAX_PROMPTS clips (hard cap 54, user 2026-12-13; never asked); the slots left out stay
-# THIẾU and are filled from the library by after-gen-vid / fill-THIEU (plan.py --sub-broad)
-CLIP_MAX = 8.0
+# generator quota (user 2026-12-14, Seedance's rule): one clip = one slot of UNIT 3-8 s (adjacent THIẾU slots of one
+# line merged), clip = dur_s 4-9 s; a shorter leftover slot gets no prompt of its own: plan.py fills it with a piece of
+# a generated clip of its group (GEN_REUSE). At most MAX_PROMPTS clips a video (hard cap 54, user 2026-12-13; never
+# asked); the slots left out stay THIẾU and are filled from the library by after-gen-vid / fill-THIEU (--sub-broad)
 MAX_PROMPTS = 54
 STRONG_ACT = HL_ACT - {"run"}  # user 2026-11-30: a strong shot = chase / fight / pounce / attack, the dramatic ones
+# user 2026-12-14: medium-wide (trung-xa) and wide (xa) only; never medium, medium close-up, close-up (trung, trung-cận, cận)
+WIDE = re.compile(r"\b(?:extreme wide|very wide|wide|establishing|medium[- ](?:wide|long))\b", re.I)
+CLOSE = re.compile(r"\b(?:(?:extreme |medium[- ])?close[- ]?ups?|close shot|close framing|tight(?:ly)? fram\w*|macro|"
+                   r"medium shot|mid[- ]shot|detail shot|fills? the frame)\b", re.I)
 
 
 def bundle(gs, slots, cap=MAX_PROMPTS, s2=math.inf):
-    """g["chunks"] = index lists into g["slots"]: the group's slots in time order, packed while the clip stays
-    <= CLIP_MAX s (a longer slot alone). The first `cap` clips by: intro, story-1 strong shots, story 1, strong shots
-    after it, the earliest; s2 = start of story 2. -> slots left without a prompt."""
+    """g["chunks"] = index lists into g["slots"]: runs of adjacent slots of one line (each starts where the one before
+    ends) packed to <= UNIT[1] s; a run of >= UNIT[0] s is one clip (a slot > 8 s alone), a shorter one goes to
+    g["reuse"] (plan.py: a piece of the group's clip), except in a group with no such run: its longest run is the clip.
+    The first `cap` clips by: story-1 strong shots, story 1, strong shots after it, the earliest; s2 = start of
+    story 2. -> slots left without a prompt (reuse ones included)."""
     info = {s["slot"]: s for s in slots}
     allc = []
     for g in gs:
-        cur = []
+        runs, cur = [], []  # strong groups (contact): slots <= CONTACT_MAX - 1 s (user 2026-12-14)
+        hi = min(UNIT[1], CONTACT_MAX - 1) if g["key"][2] in STRONG_ACT else UNIT[1]
         for i, d in enumerate(g["durs"]):
-            if cur and dur_s(sum(g["durs"][j] for j in cur) + d) > CLIP_MAX:
-                allc.append((g, cur)); cur = []
+            p = info[g["slots"][cur[-1]]] if cur else None
+            s = info[g["slots"][i]]
+            if not (p and p.get("line") == s.get("line") and abs(p.get("start", 0) + p["dur"] - s.get("start", 0)) < 0.05
+                    and sum(g["durs"][j] for j in cur) + d <= hi + 1e-6):
+                if cur:
+                    runs.append(cur)
+                cur = []
             cur.append(i)
         if cur:
-            allc.append((g, cur))
+            runs.append(cur)
+        sec = lambda r: sum(g["durs"][j] for j in r)  # noqa: E731
+        keep = [r for r in runs if sec(r) >= UNIT[0] - 1e-6] or [max(runs, key=sec)]
+        g["reuse"] = [i for r in runs if r not in keep for i in r]
+        allc += [(g, r) for r in keep]
 
     def prio(gc):
         ss = [info[gc[0]["slots"][i]] for i in gc[1]]
         s1 = any(s.get("start", 0) < s2 for s in ss)
         hit = any(set(s["filter"].get("act") or []) & STRONG_ACT for s in ss)
-        tier = 0 if any(s.get("intro") for s in ss) else 1 if s1 and hit else 2 if s1 else 3 if hit else 4
+        tier = 0 if s1 and hit else 1 if s1 else 2 if hit else 3
         return tier, min(s.get("start", 0) for s in ss)
     kept = {id(c) for _, c in sorted(allc, key=prio)[:cap]}
     for g in gs:
         g["chunks"] = [c for gg, c in allc if gg is g and id(c) in kept]
         g["clips"] = len(g["chunks"])
-    return sum(len(c) for _, c in allc if id(c) not in kept)
+    return sum(len(c) for _, c in allc if id(c) not in kept) + sum(len(g["reuse"]) for g in gs)
 
 
 def groups(slots, status="THIEU", pre="G"):
     g = defaultdict(list)
     for s in slots:
-        if s["status"] != status:
+        if s["status"] != status or s.get("seedance"):  # Seedance slots: their own blocks (seedance.blocks_of)
             continue
-        f = s["filter"]
-        tag = re.match(r"\[([^\]]+)\]", s["need"])
-        animal = f.get("sp", ["none"]) != ["none"]
-        # animals: one group per character + main action (setting comes from the screenplay context);
-        # no animal: one group per setting + light
-        key = (tag[1] if tag else "-", ",".join(f.get("sp", ["none"])), (f.get("act") or ["-"])[0],
-               "" if animal else (f.get("set") or ["-"])[0], "" if animal else (f.get("light") or ["-"])[0])
-        g[key].append(s)
+        g[group_key(s)].append(s)
     tag_of = lambda s: (re.match(r"\[([^\]]+)\]", s.get("need", "")) or [None, "-"])[1]  # noqa: E731
     out = []
     for i, (k, ss) in enumerate(sorted(g.items(), key=lambda kv: (kv[0][0] == "-", -len(kv[1]))), 1):
@@ -130,8 +142,8 @@ def groups(slots, status="THIEU", pre="G"):
         out.append({"id": f"{pre}{i}", "status": status, "key": k, "truth": truth, "refused": dict(refused),
                     "slots": [s["slot"] for s in ss], "sec": round(sec, 1),
                     "durs": [s["dur"] for s in ss], "starts": [s.get("start") for s in ss],
-                    # one prompt per THIẾU slot (user 2026-10-17: was ceil(sec / CLIP_YIELD); half the clips of a
-                    # round fail tagging, so fewer clips left slots empty)
+                    # one prompt per THIẾU slot (user 2026-10-17: half the clips of a round fail tagging, so fewer
+                    # clips left slots empty)
                     "clips": len(ss), "lines": lines, "others": dict(others),
                     "needs": list(dict.fromkeys(s["need"] for s in ss))})
     return out
@@ -157,6 +169,7 @@ def lint(species, role, vec, text, truth=None):
         if vec in OPPOSITE and OPPOSITE[vec] in pos:
             errs.append(f"vector {vec} contradicted by '{OPPOSITE[vec]}'")
     errs += [f"motion: '{w}'" for w in BAD_MOVE if w in pos]
+    errs += [f"size: '{m[0]}' (medium-wide or wide only, user 2026-12-14)" for m in CLOSE.finditer(pos)]
     errs += [f"vector: '{m[0]}' gives a still action a direction (travel verb, or vector static)"
              for m in STILL_DIR.finditer(pos)]
     errs += [f"biome: '{w}'" for w in BAD_ENV if re.search(rf"\b{w}", pos)]
@@ -166,7 +179,7 @@ def lint(species, role, vec, text, truth=None):
     name = species.split(",")[0].replace("_", " ")
     if name not in ("none", "-", "") and name not in low:
         errs.append(f"species '{name}' not named")
-    return errs + issues(text)  # shared with 8p: no contact, no stare-down, every animal keeps moving
+    return errs + issues(text)  # prompt_rules gates: no gore / stare-down / slow-mo / rear POV / oversat, animals moving
 
 
 def slot_of(g, k):
@@ -190,12 +203,20 @@ def check(p, gs):
         sp = gid[1:] if gid.startswith("+") else g["key"][1]
         for n, r in enumerate(rows, 1):
             errs += [f"{gid}#{n}: {e}" for e in lint(sp, r["role"], r["vec"], r["text"], g and g.get("truth"))]
+            if not WIDE.search(r["cam"]):
+                errs.append(f"{gid}#{n}: camera '{r['cam'][:40]}' names no medium-wide / wide shot size "
+                            f"({shot_size(r['cam']) or 'none'}); write 'medium-wide ...' or 'wide ...'")
             d = slot_of(g, n - 1)[2]
             if len(r["beats"]) > max_beats(d):
                 errs.append(f"{gid}#{n}: {len(r['beats'])} beats for a {dur_s(d):g} s clip (max {max_beats(d)}: "
                             "one readable beat under 5 s, two under 8 s)")
-            if sp != "none" and "sloth" not in sp and (e := paced(r["beats"], dur_s(d) if d else None)):
+            if sp != "none" and "sloth" not in sp and (e := paced(r["beats"])):
                 errs.append(f"{gid}#{n}: {e}")
+            if r["role"] in CONTACT_ROLES and d and dur_s(d) > CONTACT_MAX:
+                errs.append(f"{gid}#{n}: {r['role']} on a {dur_s(d):g} s clip (contact clips <= {CONTACT_MAX:g} s: "
+                            "bodies merge in longer ones); give it a build-up / chase role")
+        if g and g["key"][2] in ("fight", "attack", "hunt", "catch") and not any(r["role"] in CONTACT_ROLES for r in rows):
+            warns.append(f"{gid}: a {g['key'][2]} group without a contact role ({', '.join(sorted(CONTACT_ROLES))})")
         for a in range(len(rows)):
             for b in range(a + 1, len(rows)):
                 if difflib.SequenceMatcher(None, rows[a]["text"], rows[b]["text"]).ratio() >= DUP:
@@ -256,10 +277,6 @@ def parse_prompts(text):
     return p
 
 
-def tc(s):
-    return f"{int(s // 60):02d}:{s % 60:04.1f}"
-
-
 def main(video, mode, rng=None):
     global BAD_ENV
     from dvr_cowork.videokey import video_key
@@ -271,23 +288,29 @@ def main(video, mode, rng=None):
     plan = json.loads((work / "plan.json").read_text("utf-8"))
     slots = plan["slots"]
     region = region_id(plan.get("region")) or "amazon"  # plans before 2026-10-20 have no region: amazon
-    AI, BAD_ENV = AI_DIR[region], BAD_ENV_REGION.get(region, BAD_ENV)
-    slots = [s for s in slots if s.get("open_ok", True)]  # intro + story 1 (plan.py open_ok); after story 1 plan.py
+    BAD_ENV = BAD_ENV_REGION.get(region, BAD_ENV)
+    ss = [s for s in slots if s.get("seedance")]  # plan.py: story 1's strong action (style 1) / the intro (style 2)
+    vdir = plan.get("video_dir") or video
+    form = FORMS[style_of(vdir)] if "muse" in gens_of(vdir) else None
+    slots = [s for s in slots if s.get("open_ok", True) and not s.get("intro")]  # story 1 (plan.py open_ok); after story 1 plan.py
     if rng:  # fills the body with footage (BODY_SUB). --range=0:00-6:30: only THIẾU slots starting inside it
         a, b = (secs(x) for x in rng.split("-"))
         slots = [s for s in slots if a <= s.get("start", 0) < b]
-    gs = groups(slots)  # THIẾU only (user 2026-11-05: no WEAK prompts; an intro WEAK pick is THIẾU in plan.py)
+    gs = groups(slots) if form else []  # no Muse in this film: Seedance blocks only. THIẾU only (user 2026-11-05: no WEAK prompts)
     spec = work / "spec.txt"  # story 2 start: story 1 comes first in bundle()
     meta = spec_meta(spec.read_text("utf-8"), plan.get("end"), plan["intro"]) if spec.exists() else {"stories": []}
     s2 = next((t for k, t in meta["stories"] if k == 2), math.inf)
     left = bundle(gs, slots, s2=s2)
     at = {s["slot"]: s.get("start", 0) for s in slots}
-    if mode == "list":
+    if mode == "list" and not form:
+        print("Muse: not used in style 2 yet (Seedance only)")
+    elif mode == "list":
         print(f"{sum(len(g['slots']) for g in gs)} THIEU slots, {sum(g['sec'] for g in gs):.0f}s -> "
               f"{len(gs)} groups, {sum(g['clips'] for g in gs)} clips (cap {MAX_PROMPTS}, "
-              f"clip <= {CLIP_MAX:g} s, story 2 at {tc(s2) if s2 < math.inf else '-'}, "
-              f"one prompt per clip); {left} slots without a prompt -> library at after-gen-vid / fill-THIEU"
-              + ("" if rng else " (intro + story 1)"))
+              f"one slot {UNIT[0]:g}-{UNIT[1]:g} s a clip, clip {dur_s(0):g}-{dur_s(UNIT[1]):g} s, story 2 at {tc(s2) if s2 < math.inf else '-'}, "
+              f"one prompt per clip); {left} slots without a prompt -> a piece of their group's clip, else library "
+              f"at after-gen-vid / fill-THIEU"
+              + ("" if rng else " (story 1; the intro: real footage + Seedance)"))
         for g in gs:
             tag, sp, act, st, li = g["key"]
             print(f"{g['id']} [{tag}] sp={sp} act={act or '-'} set={st or '-'} light={li or '-'} | "
@@ -297,13 +320,22 @@ def main(video, mode, rng=None):
                   + (f" | refused in library: {g['refused']}" if g["refused"] else "") + " | " + " / ".join(g["needs"][:4]))
             # clip k = prompt k: its slots joined by '+' (one beat per slot reads best), each slot its own part
             print("   clips " + (" ".join("+".join(f"{tc(at[g['slots'][i]])}({g['durs'][i]:g}s)" for i in c)
-                                          for c in g["chunks"]) or "none (cap): library"))
+                                          for c in g["chunks"]) or "none (cap): library")
+                  + (" | reuse " + " ".join(f"{tc(at[g['slots'][i]])}({g['durs'][i]:g}s)" for i in g["reuse"]) if g["reuse"] else ""))
+    if mode == "list":
+        print("\n".join(seedance.listing(ss, work)) if ss else "Seedance: no slot")
         return
-    p = parse_prompts((work / "prompts.txt").read_text("utf-8"))
+    if not form and not ss:
+        print("no prompt for this film: nothing to write")
+        return
+    p = parse_prompts((work / "prompts.txt").read_text("utf-8")) if form else {}
     ids = {g["id"] for g in gs}
     extra = [k for k in p if k.startswith("+")]
     assert set(p) - set(extra) <= ids, f"unknown groups in prompts.txt: {sorted(set(p) - set(extra) - ids)}"
     errs, warns = check(p, gs)
+    vd = plan.get("video_dir", "")
+    serrs, sblocks = seedance.blocks_of(ss, work, vd if vd and Path(vd).is_dir() else video, lint)
+    errs += serrs
     by = {g["id"]: g for g in gs}
     for gid, rows in p.items():  # preview for the user's review, grouped by event
         g = by.get(gid)
@@ -312,14 +344,14 @@ def main(video, mode, rng=None):
     print("\n".join(["QC warnings:"] + warns) if warns else "QC warnings: none")
     if errs:
         raise SystemExit(f"{len(errs)} QC errors (fix prompts.txt, re-run):\n" + "\n".join(errs))
-    print("QC: pass")
+    print(f"QC: pass ({len(sblocks)} Seedance prompts, {sum(s['seedance']['clip'] for s in ss)} s)")
     if mode == "check":
         return
     missing = [g["id"] for g in gs if g["id"] not in p]
     sys.path.insert(0, str(Path(__file__).parent))
     import ledger  # video folder looked up in the workspaces (plan.json may hold a path from before a rename)
     vdir = Path(plan.get("video_dir", ""))  # plan.json knows the exact folder (same video name in two workspaces)
-    out = (vdir if vdir.is_dir() else ledger.find_video(video)) / PROMPT_FILES[0]
+    out = (vdir if vd and vdir.is_dir() else ledger.find_video(video)) / PROMPT_FILES[0]
     # one row per prompt (user 2026-11-05): THIEU groups, then extras; rows keep the 19 schema columns, txt_text writes label + prompt
     order = [g["id"] for g in gs if g["id"] in p] + extra
     need = {s["slot"]: s for s in slots}
@@ -343,21 +375,14 @@ def main(video, mode, rng=None):
                 "search_keywords": " ".join(x for x in (name if name != "none" else "landscape", r["role"],
                                                         (g["key"][2] if g else ""), shot_size(r["cam"]), r["light"]) if x and x != "-"),
                 "generation_prompt": render(r, sec),
-                "reason": ("THIẾU: clip WEAK của intro" if g and any("intro WEAK" in (need[x].get("why") or "") for x in g["slots"])
-                           else "THIẾU: không có trong kho") + (f" (kho bị loại: {refused})" if refused else "")})
-    renumbered(out, table, video_key(video))
-    out.write_text(txt_text(table), "utf-8")
+                "reason": "THIẾU: không có trong kho" + (f" (kho bị loại: {refused})" if refused else "")})
+    renumbered(out, table + sblocks, video_key(video))
+    out.write_text(txt_text(table + sblocks), "utf-8")  # 54 prompts, then the Seedance ones: one format (label line + one paragraph)
     print(f"{len(table)} prompts in {len(p)} groups -> {out} ({sum(len(r['also']) + 1 for r in table if r['tc_in'])} "
-          f"slots covered, {sum(float(r['dur_s'] or 0) for r in table):g} s to generate; {left} slots left to the library)")
-    for g in gs:
-        if g["id"] in p:
-            sp = g["key"][1]
-            name = "landscape" if sp == "none" else sp.split(",")[0].replace(" ", "_")
-            # africa: flat into _africa\_check, organize.py --africa files them into _africa\<species> after tagging
-            print(f"  {g['id']} {len(p[g['id']])} clips -> " + (f"{AI} (species {name})" if region == "africa" else f"{AI}\\{name}"))
-    for k in extra:
-        print(f"  {k} {len(p[k])} clips -> {AI}\\{k[1:]}")
-    print("groups without prompts:", missing)
+          f"slots covered, {sum(float(r['dur_s'] or 0) for r in table):g} s to generate; {left} slots left to the library); "
+          f"+ {len(sblocks)} Seedance blocks at the end")
+    if missing:
+        print("groups without prompts:", missing)
 
 
 def renumbered(out, table, key):
@@ -386,27 +411,37 @@ def selftest():
                       "action R>L | drone | dry savanna | dusk\n- x\n- y\n## G2\n"
                       "establishing static | drone | canopy | dawn\n- Mist rolls over the canopy.\n")
     assert len(p["G1"]) == 2 and (p["G2"][0]["role"], p["G2"][0]["vec"]) == ("establishing", "static")
-    assert render(p["G1"][0], 3.2) == (SPEED + ". Wildlife documentary, ultra-photorealistic 4K, 4.5-second single "
+    assert render(p["G1"][0], 3.2) == (SPEED + ". Wildlife documentary, ultra-photorealistic 4K, 5-second single "
                                        "continuous shot, 16:9, shot on long lens, dry savanna, bright daylight. "
+                                       "Natural true-to-life colors like ungraded camera footage: neutral white balance, "
+                                       "moderate natural saturation, realistic skin, fur, grass and sky tones. "
                                        "A golden cat trots left to right. " + TAIL), render(p["G1"][0], 3.2)
     assert "6-second" in render(p["G1"][0], 5) and "-second" not in render(p["G1"][0], None)
     four = dict(p["G1"][1], beats=["a", "b", "c", "d"])
     assert "0-2s: a. 2-5s: b. 5-7s: c. 7-10s: d." in render(four, 9), render(four, 9)  # 9 s slot -> 10 s clip
     g1 = {"id": "G1", "key": ("C", "golden cat", "run", "", ""), "clips": 2, "lines": [1], "slots": [1, 2],
-          "durs": [3.2, 9.0], "starts": [0, 3.2], "chunks": [[0], [1]]}
-    assert slot_of(g1, 1) == ([2], [3.2], 9.0) and slot_of(g1, 2) == ([], [], None)
-    # bundle: slots packed into clips <= 8 s; hard cap (user 2026-11-30): intro, then story-1 chase / fight first
+          "durs": [2.5, 9.0], "starts": [0, 2.5], "chunks": [[0], [1]]}
+    assert slot_of(g1, 1) == ([2], [2.5], 9.0) and slot_of(g1, 2) == ([], [], None)
+    # bundle (user 2026-12-14): one slot of 3-8 s a clip; hard cap (user 2026-11-30): story-1 chase / fight first
     cat = {"need": "[C] x", "status": "THIEU", "filter": {"sp": ["golden cat"], "act": ["run"]}}
     bs = [dict(cat, slot=k, dur=d, start=t) for k, d, t in ((1, 3, 0), (2, 3, 10), (3, 3, 20), (4, 6.5, 30))]
-    bs[0]["intro"], bs[2]["rej"], bs[3]["filter"] = True, {"sex": 2}, {"sp": ["golden cat"], "act": ["chase"]}
+    bs[2]["rej"], bs[3]["filter"] = {"sex": 2}, {"sp": ["golden cat"], "act": ["chase"]}
     bg = groups(bs)  # G1 run (slots 1-3), G2 chase (slot 4)
-    assert bundle(bg, bs, cap=9) == 0 and bg[0]["chunks"] == [[0, 1], [2]] and bg[1]["chunks"] == [[0]]
-    assert bundle(bg, bs, cap=2) == 1 and bg[0]["chunks"] == [[0, 1]] and bg[1]["chunks"] == [[0]]  # chase > refused
-    assert slot_of(bg[0], 0) == ([1, 2], [0, 10], 6) and bg[0]["clips"] == 1
-    assert bundle(bg, bs, cap=2, s2=25) == 1 and bg[0]["chunks"] == [[0, 1], [2]]  # story 1 before story-2 chase
-    assert bundle(bg, bs, cap=1) == 2 and bg[1]["chunks"] == []  # never over the cap, not even for a chase
+    assert bundle(bg, bs, cap=9) == 0 and bg[0]["chunks"] == [[0], [1], [2]] and bg[1]["chunks"] == [[0]]
+    assert bundle(bg, bs, cap=2) == 2 and bg[0]["chunks"] == [[0]] and bg[1]["chunks"] == [[0]]  # chase > refused
+    assert slot_of(bg[0], 0) == ([1], [0], 3) and bg[0]["clips"] == 1
+    assert bundle(bg, bs, cap=2, s2=25) == 2 and bg[0]["chunks"] == [[0], [1]]  # story 1 before story-2 chase
+    assert bundle(bg, bs, cap=1) == 3 and bg[0]["chunks"] == [] and bg[1]["chunks"] == [[0]]  # never over the cap: the chase
+    # adjacent slots of one line merge into one 3-8 s slot; a shorter leftover = reuse; a group of only short slots
+    # keeps its longest run as the clip
+    ad = [dict(cat, slot=k, dur=d, start=t, line=ln) for k, d, t, ln in
+          ((1, 1.5, 0, 5), (2, 2, 1.5, 5), (3, 1.2, 40, 6), (4, 5, 50, 7), (5, 4, 55, 7))]
+    ad.append(dict(cat, slot=6, dur=2, start=80, line=8, filter={"sp": ["tapir"]}))
+    ag = groups(ad)
+    assert bundle(ag, ad) == 1 and ag[0]["chunks"] == [[0, 1], [3], [4]] and ag[0]["reuse"] == [2], ag
+    assert ag[1]["chunks"] == [[0]] and ag[1]["reuse"] == [], ag
     e, _ = check({"G1": [dict(p["G1"][1], text=p["G1"][1]["text"] + " golden cat")]}, [g1])
-    assert any("2 beats for a 4.5 s clip" in x for x in e), e   # prompt 1 sits on the 3.2 s slot: one beat only
+    assert any("2 beats for a 4 s clip" in x for x in e), e   # prompt 1 sits on the 2.5 s slot: one beat only
     for bad in ("## G1\nCinematic nature documentary, BBC Earth style - x\n",                          # old one-line prompt
                 "## G1\naction L>R | Photorealistic wildlife | x | y\n- a\n",                          # header written by hand
                 "## G1\naction L>R | lens | x | y\n0-2s: a\n2-10s: b\n",                               # old timed beats
@@ -435,8 +470,11 @@ def selftest():
         assert lint(*a), f"lint passed {a}"
     assert lint("agouti", "action", "L>R", "A single agouti trots left to right, stops short and listens, ears "
                 "swivelling") == []  # a direction on the travel verb, the stop without one: fine
-    # shared rules (user 2026-11-05): no contact, no silent stare-down, every animal keeps moving
-    assert any(x.startswith("contact") for x in lint("lion", "action", "L>R", "A single lion leaps left to right and bites the zebra"))
+    # shared rules (user 2026-12-14): contact fine, gore / rear POV / oversat not; no stare-down, every animal moving
+    assert lint("lion", "pounce_contact", "L>R", "A single lion leaps left to right and bites the zebra") == []
+    assert any(x.startswith("gore") for x in lint("lion", "action", "L>R", "A single lion leaps left to right, blood on the zebra"))
+    assert any(x.startswith("camera") for x in lint("lion", "action", "L>R", "over-shoulder POV behind the lion, it bolts left to right"))
+    assert any(x.startswith("color") for x in lint("lion", "action", "L>R", "A single lion bolts left to right, vivid deep gold grass"))
     assert any(x.startswith("stare") for x in lint("lion", "action", "static", "A single lion and a hyena stare at each other"))
     assert any(x.startswith("motion") for x in lint("lion", "action", "static", "A single lion stands still in the grass"))
     assert lint(*good_args) == [] if (good_args := ("jaguar", "predator_burst", "L>R", good)) else 0
@@ -450,14 +488,25 @@ def selftest():
     gt = groups([{"slot": 1, "status": "THIEU", "dur": 3, "need": "[L] x", "filter": {"sp": ["lion"], "sex": ["female"]}, "rej": {"sex": 4}},
                  {"slot": 2, "status": "THIEU", "dur": 3, "need": "[L] y", "filter": {"sp": ["lion"]}, "rej": {"sex": 1, "kill": 2}}])
     assert gt[0]["truth"]["sex"] == ["female"] and gt[0]["refused"] == {"sex": 5, "kill": 2}, gt
-    clip = lambda t: {"role": "predator_burst", "vec": "L>R", "text": t, "beats": ["x"]}  # noqa: E731
-    e, _ = check({"G1": [clip(good), clip(good + ".")]},
-                 [{"id": "G1", "key": ("J", "jaguar", "run", "", ""), "clips": 2, "lines": [1], "slots": [1, 2],
-                   "durs": [4.0, 4.0], "starts": [0, 5], "chunks": [[0], [1]]}])
-    assert any("near-duplicate" in x for x in e)
-    assert not any("pace:" in x for x in e)  # 4 s slot -> 5 s clip: one beat "x" is allowed
+    clip = lambda t, role="predator_burst": {"role": role, "vec": "L>R", "text": t, "beats": ["it bolts"],  # noqa: E731
+                                             "cam": "wide side-on 400mm telephoto"}
+    jg = {"id": "G1", "key": ("J", "jaguar", "hunt", "", ""), "clips": 2, "lines": [1], "slots": [1, 2],
+          "durs": [4.0, 7.0], "starts": [0, 5], "chunks": [[0], [1]]}
+    e, w = check({"G1": [clip(good), clip(good + ".")]}, [jg])
+    assert any("near-duplicate" in x for x in e) and not any("pace:" in x for x in e)
+    assert any("without a contact role" in x for x in w), w  # a hunt group: >= 1 contact role
+    e, w = check({"G1": [clip(good, "pounce_contact"), clip(good + " away", "struggle")]}, [jg])
+    assert any("struggle on a 8 s clip" in x for x in e) and not w, (e, w)  # contact clips <= 6 s
     e, _ = check({"G1": [dict(p["G1"][0], text=p["G1"][0]["text"] + " golden cat")]}, [g1])
-    assert any("pace:" in x for x in e), e  # "trots" alone on a 4.5 s clip
+    assert any("pace:" in x for x in e), e  # "trots" alone: every beat needs a real-speed verb
+    # shot size (user 2026-12-14): medium-wide / wide only
+    assert all(WIDE.search(c) for c in ("medium-wide 300mm pan", "Wide static", "medium long side tracking",
+                                        "elevated oblique aerial / top-down wide"))
+    assert not any(WIDE.search(c) for c in ("medium close-up, low angle", "close-up 600mm", "medium shot", "400mm"))
+    assert any(x.startswith("size") for x in lint("lion", "action", "L>R", good.replace("jaguar", "lion") + ", close-up of the jaws"))
+    assert not any(x.startswith("size") for x in lint("lion", "action", "L>R", good.replace("jaguar", "lion") + ", no close-ups"))
+    e, _ = check({"G1": [dict(clip(good), cam="medium close-up, low side angle")]}, [jg])
+    assert any("no medium-wide / wide shot size" in x for x in e), e
     print("selftest ok")
 
 

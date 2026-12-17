@@ -145,11 +145,30 @@ def _writer_end():
 
 
 # ------------------------------------------------------------------ videos, decisions (PR 2)
-def plan_of(video):
+def plan_of(video, head=False):
+    """A video's plan.json (head: its fields without the slots, plan_head); stops when it is missing."""
     p = DOC / video / "plan.json"
     if not p.exists():
         raise SystemExit(f"{video}: no .work/doc_edit/{video}/plan.json (plan it first)")
-    return json.loads(p.read_text("utf-8"))
+    return plan_head(p) if head else json.loads(p.read_text("utf-8"))
+
+
+def plan_head(p) -> dict:
+    """plan.json fields without its slots ({} when missing): plan.py writes video, video_dir, region, end, intro
+    before "slots", so the first 8 KB answer in ~0.2 ms instead of parsing ~2.5 MB; any other layout = a full read."""
+    p = Path(p)
+    if not p.exists():
+        return {}
+    with p.open(encoding="utf-8") as f:
+        head = f.read(8192)
+    if head.lstrip()[1:].lstrip().startswith('"video"') and (i := head.find('"slots":')) > 0:  # plan.py's layout: slots last
+        try:
+            return json.loads(head[:i].rstrip().rstrip(",") + "}")
+        except ValueError:
+            pass
+    d = json.loads(p.read_text("utf-8"))
+    d.pop("slots", None)
+    return d
 
 
 def place_of(video):
@@ -181,9 +200,9 @@ def status():
         busy = writer_busy()
         print(f"Resolve writer: {busy or 'free'}")
         for v in vids:
-            pj = plan_of(v)
-            vdir = Path(pj["video_dir"])
-            if not vdir.is_dir():  # finished (moved to _done) or a test plan's folder: not in progress
+            pj = plan_head(DOC / v / "plan.json")
+            vdir = Path(pj.get("video_dir") or "")
+            if not pj.get("video_dir") or not vdir.is_dir():  # finished (moved to _done) or a test plan's folder: not in progress
                 continue
             st, nxt = stage(vdir, False)
             d = last_decision(c, v)
@@ -232,7 +251,7 @@ def check(video, wait=3.0, d=None):
     Nothing is moved or deleted (the user removes broken files)."""
     sys.path.insert(0, str(ROOT / ".claude/skills/scan-source/scripts"))
     from scan_source import fast_hash
-    region = region_id(plan_of(video).get("region")) or "amazon"
+    region = region_id(plan_of(video, head=True).get("region")) or "amazon"
     shared, d = d is None, Path(d) if d else check_dir(region)
     files = sorted(p for p in d.rglob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXTS) if d.is_dir() else []
     size = {p: p.stat().st_size for p in files}
@@ -254,7 +273,7 @@ def check(video, wait=3.0, d=None):
             out["broken" if why else "ok"].append(f"{p.name}: {why}" if why else p.name)
         others = [v for (v,) in c.execute("select distinct video from decisions where decision='INGEST_CHECK'")
                   if v != video and (DOC / v / "plan.json").exists()
-                  and (region_id(plan_of(v).get("region")) or "amazon") == region
+                  and (region_id(plan_of(v, head=True).get("region")) or "amazon") == region
                   and last_decision(c, v)[0] == "INGEST_CHECK"] if shared else []  # a video's own shots\ is not shared
     print(f"{video} ({region}) {d}: {len(files)} files | new ok {len(out['ok'])} | still copying "
           f"{len(out['copying'])} | broken {len(out['broken'])} | seen before {len(out['seen'])}")

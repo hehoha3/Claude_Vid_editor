@@ -16,12 +16,13 @@ frozen_video  Z:\\AI Document                        frozen real footage (user 2
 frozen_ai_check  <ai_video>\\_frozen                 frozen AI clips: _check/ new, <species>/ filed by organize.py --frozen
 audio  Z:\\Unseen\\Amazona\\audio  music / ambience    <category>/
 sfx    Z:\\Unseen\\SFX               (user 2026-10-20: the audio roots of every region; more will be added)
-audio_lib  config.toml paths.audio_lib  Epidemic / Suno downloads (default D:\\Audio_lib), <category>/ like audio
+audio_lib  config.toml paths.audio_lib  Suno downloads (default D:\\Audio_lib), <category>/ like audio
 Video roots belong to one region (REGION: amazon | africa, user 2026-10-20: /doc-edit <audios> <region> uses only
 that region's footage); audio roots are shared by every region.
 Drive Z: is READ + COPY only (user rule 2026-10-11). Every index lives in the workspace, .work/library/<name>_library.json
 (committed to git, so the team shares the tags; paths inside are relative to the root).
 Clips are keyed by a content hash, so moved/renamed files keep their entry (and any earlier tags)."""
+import functools
 import hashlib
 import json
 import os
@@ -51,9 +52,9 @@ ROOTS = {"video": (Path(r"Z:\Unseen\Amazona\video"), "video", "real"),
          "frozen_ai_check": (AI_VIDEO / "_frozen", "video", "ai"),          # frozen AI: _check + species folders
          "audio": (Path(r"Z:\Unseen\Amazona\audio"), "audio", None),
          "sfx": (Path(r"Z:\Unseen\SFX"), "audio", None),                 # animal foley + species calls (English names)
-         "audio_lib": (AUDIO_LIB, "audio", None)}  # Epidemic / Suno downloads (fetch.py): <category>/ like `audio`
+         "audio_lib": (AUDIO_LIB, "audio", None)}  # Suno downloads (fetch.py): <category>/ like `audio`
 # "animal" (Z:\Unseen\Sound Animal V1) dropped 2026-10-20, "sound" (Z:\Unseen\Sound, licensed music) dropped
-# 2026-11-04 (user: no longer used; music now comes from Epidemic / Suno into audio_lib); old index files unused.
+# 2026-11-04 (user: no longer used; music now comes from Suno into audio_lib); old index files unused.
 # video root -> region (user 2026-10-20); everything used so far (Amazon, Congo...) = amazon. Audio roots: no region.
 REGION = {"video": "amazon", "ai": "amazon", "africa_video": "africa", "africa_ai": "africa",
           "africa_ai_check": "africa", "savannah": "africa", "frozen_video": "frozen", "frozen_ai_check": "frozen"}
@@ -95,8 +96,10 @@ for _v in set(AFRICA_FOLDERS.values()) | {"leopard", "banded mongoose", "cape bu
 AFRICA_ACTION = {"chạy", "rình", "đi bộ tới mồi", "hunting"}  # folders of clips where the animal does something
 
 
-def video_roots(region):
-    """{name: (root, kind, source)} of the video roots of one region (himalaya = frozen, congo = amazon)."""
+def video_roots(region=None):
+    """{name: (root, kind, source)} of the video roots of one region (himalaya = frozen, congo = amazon); None = all."""
+    if region is None:
+        return {n: ROOTS[n] for n in REGION}
     region = region_id(region) or region
     assert region in REGIONS, f"region {region!r} not in {REGIONS}"
     return {n: ROOTS[n] for n, r in REGION.items() if r == region}
@@ -112,15 +115,18 @@ def fold(name):
     return unicodedata.normalize("NFC", name).lower().replace("_", " ").strip()
 
 
-def audio_blocked(path):
-    """True if an audio path matches a line of .work/library/audio_blocked.txt (claimed tracks: never picked)."""
+@functools.lru_cache(maxsize=1)
+def _blocked_frags():
+    """Lines of .work/library/audio_blocked.txt, read once per process (load_audio asks ~900 times)."""
     f = WORK / "audio_blocked.txt"
-    frags = [l.strip().lower() for l in f.read_text("utf-8").splitlines() if l.strip() and not l.startswith("#")] if f.exists() else []
-    ch = os.environ.get("DVR_AUDIO_CHANNEL")  # set by plan.py / intro.py from the video's path (user 2026-11-20: Epidemic = Chann_2 / 4 only)
-    if ch is not None:
-        from dvr_cowork.videokey import epidemic_blocked
-        if epidemic_blocked(path, ch): return True
-    return any(x in str(path).lower().replace("\\", "/") for x in frags)
+    return tuple(l.strip().lower() for l in f.read_text("utf-8").splitlines() if l.strip() and not l.startswith("#")) if f.exists() else ()
+
+
+def audio_blocked(path):
+    """True if an audio path matches a line of .work/library/audio_blocked.txt (claimed tracks: never picked) or is an
+    Epidemic Sound file (never used, user 2026-12-17)."""
+    from dvr_cowork.videokey import epidemic_blocked
+    return epidemic_blocked(path) or any(x in str(path).lower().replace("\\", "/") for x in _blocked_frags())
 
 
 def fast_hash(p):

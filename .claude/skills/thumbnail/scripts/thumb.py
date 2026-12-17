@@ -112,7 +112,8 @@ def free_stem(out_dir, stem):
 def video_dir(p):
     r"""D:\Chann_1_x\<video>\a.png or ...\<video>\thumb\a.png -> D:\Chann_1_x\<video>; elsewhere -> None."""
     for d in Path(p).parents:
-        if re.match(r"chann_\d+_", d.parent.name, re.I):
+        if re.match(r"chann_\d+_", d.parent.name, re.I) or (
+                d.parent.name == "_done" and re.match(r"chann_\d+_", d.parent.parent.name, re.I)):
             return d
     return None
 

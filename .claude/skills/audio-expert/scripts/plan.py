@@ -181,7 +181,7 @@ def main(video, run):
         return cache[e["asset_id"]]
 
     plan, bad = build(rows, index, rate, end_s, a2, prof)
-    bad += [f"overlaps existing item {c}" for c in clashes(plan, snap)]  # e.g. 8p hook music on A7
+    bad += [f"overlaps existing item {c}" for c in clashes(plan, snap)]
     for p in plan:  # media must exist
         if not Path(p["source_path"]).exists():
             bad.append(f'{p["placement_id"]}: media missing {p["source_path"]}')

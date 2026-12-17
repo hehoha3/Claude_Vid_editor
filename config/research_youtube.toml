@@ -13,7 +13,7 @@ search_hours = 6        # same query + filters within this -> 0 requests
 stats_hours = 6         # a video's views younger than this are reused (a cache hit never adds a snapshot)
 channel_days = 7        # channel id / handle / uploads playlist
 uploads_hours = 6       # a watchlist channel's uploads list
-seo_days = 7            # /doc-edit seo + full-AI `youtube trends` searches
+seo_days = 7            # /doc-edit seo searches
 pack_hours = 6          # /create-doc-mov research pack
 
 [policy]

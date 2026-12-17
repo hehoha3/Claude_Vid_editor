@@ -9,7 +9,7 @@ nothing change. Clip choice never depends on the cache (stage reads a finished p
                                                                           (--back: copies -> their NAS files)
     python -m dvr_cowork.media_cache status                               size, quota, copies no active video uses
 """
-import hashlib, json, os, shutil, sqlite3, sys, time
+import hashlib, json, os, shutil, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path, PureWindowsPath
@@ -158,9 +158,8 @@ def relink(video, apply=False, back=False):
 
 
 def status():
-    from .jobs import DOC
-    active = {d.name for d in DOC.glob("*") if (d / "plan.json").exists()
-              and Path(json.loads((d / "plan.json").read_text("utf-8")).get("video_dir", "")).is_dir()}
+    from .jobs import DOC, plan_head
+    active = {d.name for d in DOC.glob("*") if (vd := plan_head(d / "plan.json").get("video_dir")) and Path(vd).is_dir()}
     with db() as con:
         rows = con.execute("select src, size from media_cache").fetchall()
         pinned = {s for v, s in con.execute("select video, src from media_pins") if v in active}

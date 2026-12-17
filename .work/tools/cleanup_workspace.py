@@ -70,19 +70,20 @@ TARGETS = [  # (path, why)
     (W / "process_ai_video" / "run_check.txt", "process-ai-video one-off output"),
     (W / "tmp_vosync_check", "vosync.py test files (2026-10-23)"),
     (W / "tmp_story_test", "story.py benchmark on africa_3 (2026-10-24, results in the handoff)"),
-    # 2026-11-05: dvr_8p merged into dvr_cowork (fullai/, profile.py, prompt_rules.py, one CLI); these are its leftovers
-    (ROOT / "dvr8.cmd", "old dvr_8p launcher (now .\\dvr.cmd ai ...)"),
-    (ROOT / "dvr_8p", "old engine folder (moved to dvr_cowork/fullai)"),
-    (ROOT / "dvr_cowork" / "fullai" / "resolve_conn.py", "copy of dvr_cowork/resolve_conn.py (same code, unused)"),
-    (ROOT / "dvr_cowork" / "fullai" / "__main__.py", "old `python -m dvr_8p` entry (now `python -m dvr_cowork ai`)"),
-    (ROOT / "dvr_cowork.egg-info", "stale pip metadata (pip install -e . writes a fresh one)"),
-    (ROOT / "__pycache__", "bytecode of the moved dvr_profile.py / prompt_rules.py"),
-    (ROOT / "tests", "only __pycache__ left (the old test_pipeline.py is gone)"),
-    (ROOT / "docs" / "8p", "merged into README.md + docs/SYSTEM.md"),
-    *[(p, "merged into references/full-ai.md") for d in ("doc-edit", "create-doc-mov")
-      for p in sorted((ROOT / ".claude" / "skills" / d / "references").glob("8p-*.md"))],
-    (ROOT / ".claude" / "skills" / "hide-logo" / "run.sh", "in git, unused: calls python3 outside .venv"),
-    (ROOT / ".claude" / "skills" / "hide-logo" / "evals", "in git, unused: evals of the old marker-based hide-logo"),
+    # 2026-12-16: stdout dumps / scratch of past sessions; no code reads them (.work/audit stays: perf_audit projects)
+    *[(p, "stdout dump / scratch of a past session, loose in .work")
+      for pat in ("after_gen_*.txt", "aftergen_*.txt", "finish_*.txt", "process_c*_shots.txt", "push_*.txt",
+                  "render_*.txt", "scan_new.txt", "seo_c*.txt", "shots_ready_*.txt", "upload_*.txt", "vo_c*.txt",
+                  "test_out.txt", "c1_drt_wrong.txt", "c3_hook_ids.json", "sr.json", "t[0-9]*.json", "u[0-9]*.json",
+                  "ed[0-9].py", "*.done")
+      for p in sorted(W.glob(pat)) if p.is_file() and p.stat().st_mtime < OLD and done(p)],
+    *[(p, "batch log / .drt exports / empty folder of a past session")
+      for pat in ("nv_*", "batch_*", "scratch_drt", "logs", "8p", "seo") for p in sorted(W.glob(pat)) if p.is_dir()],
+    *[(p, "test / scratch / stdout in doc_edit (not a video's plan)")
+      for pat in ("_parts_*", "demo_*", "test", "vid_021126_1", "done_vid*.txt", "finish_vid*.txt", "push_vid*.txt",
+                  "upload_vid*.txt", "vosync_c*.txt") for p in sorted((W / "doc_edit").glob(pat))],
+    *[(p, "plan / spec of the finished full-AI removal") for d in ("plans", "specs")
+      for p in sorted((ROOT / "docs" / "superpowers" / d).glob("2026-12-15-remove-full-ai-*"))],
 ]
 
 

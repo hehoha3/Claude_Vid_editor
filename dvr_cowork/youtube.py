@@ -5,13 +5,11 @@ r"""YouTube Data API for both video types (user 2026-11-05: one module, one CLI)
     .venv/Scripts/python.exe -m dvr_cowork youtube channels              every saved channel: name, id, Chann_N, problems
     .venv/Scripts/python.exe -m dvr_cowork youtube seo <video> [--query Q ...]   film facts + trend digest
     .venv/Scripts/python.exe -m dvr_cowork youtube seo <video> --write           seo_draft.json -> <video>/SEO.md
-    .venv/Scripts/python.exe -m dvr_cowork youtube trends Chann_N [--query Q] | reference Chann_N <url>   (full-AI)
 
 One OAuth token = one channel (the account / brand account picked in the browser). Chann_N in use -> `remove` first.
 Client: .secrets/youtube/client_secret.json (Desktop app). Tokens: .secrets/youtube/tokens/<channel id>.json,
 channels.json maps Chann_N -> channel id; a video in D:\Chann_N_*\<video> goes to that channel. Never prints a secret.
-Read-only scope: the tokens serve trend search (seo, research-youtube). seo picks the engine by the video's pinned profile: footage types =
-dvr_cowork.seo (spec.txt), full-AI = fullai.seo (story.json + plan.json); both write <video>/SEO.md.
+Read-only scope: the tokens serve trend search (seo, research-youtube). seo = dvr_cowork.seo (spec.txt) -> <video>/SEO.md.
 """
 import argparse
 import json
@@ -26,8 +24,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 
 from .config import ROOT
-from .fullai.core import Stop, read_json, write_json
-from .profile import full_ai
+from .core import Stop, read_json, write_json
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.readonly"]  # older tokens with more scopes still pass
 SECRETS = ROOT / ".secrets" / "youtube"  # not input/ (user 2026-10-31: input/ = files the user sends to read)
@@ -196,24 +193,16 @@ def main(argv=None):
     sub.add_parser("channels")
     q = sub.add_parser("seo")
     q.add_argument("video"); q.add_argument("--write", action="store_true"); q.add_argument("--query", action="append")
-    q.add_argument("--gemini", action="store_true", help="Gemini writes seo_draft.json instead of Claude (footage types)")
-    q = sub.add_parser("trends"); q.add_argument("channel"); q.add_argument("--query", action="append")
-    q = sub.add_parser("reference"); q.add_argument("channel"); q.add_argument("url")
+    q.add_argument("--gemini", action="store_true", help="Gemini writes seo_draft.json instead of Claude")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "login": out = login(a.key)
         elif a.cmd == "remove": out = remove(a.key)
         elif a.cmd == "channels": out = channels()
-        elif a.cmd == "seo" and full_ai(a.video):
-            from .fullai import seo as seo_ai
-            out = seo_ai.assemble(a.video) if a.write else seo_ai.research(a.video, a.query)
-        elif a.cmd == "seo":
+        else:
             from . import seo as seo_1h
             out = (seo_1h.assemble(a.video) if a.write else seo_1h.gemini_draft(a.video, a.query) if a.gemini
                    else seo_1h.research(a.video, a.query))
-        else:
-            from .fullai import seo as seo_ai
-            out = seo_ai.trends(a.channel, a.query) if a.cmd == "trends" else seo_ai.reference(a.channel, a.url)
         print(out if isinstance(out, str) else json.dumps(out, ensure_ascii=False, indent=2, default=str))
         return 0
     except (Stop, OSError, ValueError, KeyError) as e:

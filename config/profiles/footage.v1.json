@@ -11,12 +11,7 @@
     "africa",
     "frozen"
   ],
-  "runtime": {
-    "default_minutes": 60,
-    "min_minutes": 25,
-    "max_minutes": null
-  },
-  "note": "user 2026-11-12: real footage only (vtypes.AI_MAX 0): no prompts; THIẾU -> fill-THIEU / fallback-species. frozen footage = Z:\\AI Document.",
+  "note": "user 2026-11-12: real footage only (vtypes.AI_MAX 0): no prompts; plan.py fills every slot itself. frozen footage = Z:\\AI Document.",
   "capabilities": {
     "footage_scan": true,
     "footage_tag": true,

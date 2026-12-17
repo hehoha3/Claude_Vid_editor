@@ -23,16 +23,18 @@ Tài liệu này dành cho người mới. Chỉ cần làm đúng từng bướ
 4. Không tự xoá, không tự đổi tên file/thư mục của video. Muốn sửa gì cứ nói với Claude.
 5. Ổ `Z:` chỉ để **đọc/copy**, không ghi gì vào đó.
 
-**Tên video nghĩa là gì?** Ví dụ `fa_africa_161126_1`:
+**Tên video nghĩa là gì?** Ví dụ `fa2_en_africa_161126_1`:
 
 | Phần | Nghĩa |
 |---|---|
-| `f_` | phim chỉ dùng **footage thật** |
-| `fa_` | footage thật + **clip AI** (AI không quá 20 %, chỉ trong 21 phút đầu) |
-| `a_` | toàn bộ do AI tạo (hướng dẫn riêng, không nằm ở đây) |
+| `f` / `fa` | nguồn hình: `f` chỉ **footage thật**; `fa` footage thật + **clip AI** (AI không quá 20 %) |
+| `1` / `2` | thể loại: `1` kể chuyện có xung đột (mặc định); `2` phim tài liệu. `fa1`: clip AI trong Story 1; `fa2`: clip Seedance chỉ trong intro |
+| `en` / `es` | giọng đọc: tiếng Anh / tiếng Tây Ban Nha |
 | `africa` | vùng: `africa` (thảo nguyên, sa mạc), `amazon` (rừng), `frozen` (tuyết, băng, núi cao) |
 | `161126` | ngày làm: 16/11/26 |
 | `_1` | video số 1 trong ngày của kênh đó |
+
+Tên cũ `f_…`, `fa_…` (không có số) = thể loại 1.
 
 Thư mục video nằm ở `D:\Chann_N_<Tên kênh>\<tên video>` (N = số kênh).
 
@@ -47,23 +49,26 @@ Cú pháp: `/create-doc-mov Chann<N> <loại> <chủ đề / vùng> <số phút>
 Ví dụ:
 
 ```
-/create-doc-mov Chann1 footage africa 15p
+/create-doc-mov Chann1 f2 africa 30p es
 ```
-= kênh 1, phim **footage thật**, vùng **Africa**, dài **15 phút**.
+= kênh 1, phim **footage thật**, thể loại **tài liệu**, vùng **Africa**, dài **30 phút**, giọng tiếng Tây Ban Nha.
+Gõ `footage` / `footage+AI` không kèm số = thể loại 1 (kể chuyện).
 
 ```
-/create-doc-mov Chann1 footage+AI africa 15p
+/create-doc-mov Chann1 fa2 africa 30p en
 ```
-= như trên nhưng có thêm clip AI.
+= như trên nhưng giọng tiếng Anh và có clip Seedance cho intro (cảnh kho không có, ví dụ lở tuyết, nắng nóng).
 
-Làm nhiều phim cùng lúc: `/create-doc-mov Chann1 footage africa 15p, Chann2 footage+AI amazon 30p`
+Làm nhiều phim cùng lúc: `/create-doc-mov Chann1 footage africa 30p, Chann2 footage+AI amazon 1h`
 
 Chọn loại nào?
 - `footage` → không cần tự tạo clip AI. **Dễ nhất, nên bắt đầu bằng loại này.**
 - `footage+AI` → thêm 1 bước tạo clip AI (xem Bước 4).
 
+Nhịp cắt theo thể loại: thể loại 2 mỗi shot thân phim dài 4–12 s, intro docs 3–8 s; thể loại 1 1.2–6 s.
+
 > Thiếu thông tin (loại, vùng, số phút) thì Claude sẽ hỏi lại. Phim tối thiểu 25 phút, không giới hạn trên; thực tế nằm trong khoảng số bạn chọn × 1 đến × 1.5 (1h → 60–90p)
-> (ví dụ "15p" ra 12–18 phút) vì Claude kết thúc ở chỗ câu chuyện tự nhiên.
+> (ví dụ "30p" ra 30–45 phút) vì Claude kết thúc ở chỗ câu chuyện tự nhiên.
 
 ### 1.2 Claude sẽ hỏi bạn 2 lần
 
@@ -125,7 +130,7 @@ Kiểm tra trước khi sang bước 3:
 ## Bước 3. Ghép giọng đọc vào timeline: `/doc-edit <đường dẫn thư mục phim>`
 
 **Trước khi gõ lệnh:** mở DaVinci Resolve và để **project của ngày (`vid_DDMMYY`) đang được mở (active)**.
-Ví dụ phim `fa_africa_161126_1` thì mở project `vid_161126`. Sai project hoặc chưa mở thì Claude sẽ dừng và báo.
+Ví dụ phim `fa2_en_africa_161126_1` thì mở project `vid_161126`. Sai project hoặc chưa mở thì Claude sẽ dừng và báo.
 
 Gõ vào Claude:
 
@@ -136,7 +141,7 @@ Gõ vào Claude:
 Ví dụ:
 
 ```
-/doc-edit D:\Chann_1_Wild\fa_africa_161126_1
+/doc-edit D:\Chann_1_Wild\fa2_en_africa_161126_1
 ```
 
 Đường dẫn là **thư mục của phim** (thư mục chứa `audios\`), không cần gõ thêm `\audios`.
@@ -146,28 +151,23 @@ Claude đọc trạng thái của phim trong thư mục đó rồi tự làm ti�
 `channN_vidK` trong Resolve. Nếu số file mp3 không bằng số dòng transcript, Claude sẽ dừng và nói thiếu/thừa số mấy:
 bạn bổ sung rồi gõ lại đúng lệnh trên.
 
-**Phim `footage` (`f_`):** Claude trả kết quả, gồm số cảnh còn **THIẾU** (chưa có footage đúng ý).
-Nếu có THIẾU thì sang Bước 4A.
+**Phim footage (`f1`, `f2`):** một lệnh là xong plan + đặt timeline: mọi slot đều có hình (đúng loài hoặc loài tương tự),
+không có khoảng đen trên V1 (thể loại 2: shot đầu hiện từ đen, shot cuối tối về đen, các cut là Cross Dissolve; thể loại 1: 4 fade đen). Claude liệt kê
+các slot "chưa tốt" (timecode) để bạn xem trong Resolve. Không có bước tạo clip / fill-THIEU.
 
-**Phim `footage+AI` (`fa_`):** Claude dừng lại và đưa **danh sách prompt** cho phần mở đầu + Story 1
-(file `missing-prompt.txt`). Sang Bước 4B.
+**Phim footage+AI (`fa1`, `fa2`):** Claude dừng lại và đưa **danh sách prompt** (file `missing-prompt.txt`): `fa1` cho
+Story 1 + Seedance; `fa2` chỉ Seedance cho intro (không cần clip nào thì không có bước này). Sang Bước 4B.
 
 ---
 
 ## Bước 4. Xử lý cảnh còn THIẾU
 
-### 4A. Phim `footage` (`f_`)
+### 4A. Phim footage (`f1`, `f2`)
 
-Chọn 1 trong 2 (nói với Claude):
-
-| Bạn nói | Claude làm |
-|---|---|
-| `/doc-edit fill-THIEU` | Lấp 100 % chỗ thiếu bằng footage có sẵn gần đúng nhất |
-| `/doc-edit fallback-species` | Đổi sang loài thay thế ở khoảng thời gian bạn chỉ định |
-
+Không có THIẾU (Bước 3 đã lấp đủ). Muốn đổi loài ở một đoạn: `/doc-edit fallback-species <video> mm:ss-mm:ss`.
 Sau đó chuyển thẳng sang **Bước 5**.
 
-### 4B. Phim `footage+AI` (`fa_`): 2 cách
+### 4B. Phim footage+AI (`fa1`, `fa2`): 2 cách
 
 **Cách 1: bạn tự tạo clip AI (đẹp hơn, tốn thời gian hơn)**
 1. Mở `missing-prompt.txt`, lấy từng prompt, tạo clip bằng Veo/Kling.
@@ -178,7 +178,7 @@ Sau đó chuyển thẳng sang **Bước 5**.
 ```
 /doc-edit after-gen-vid <đường dẫn video>
 ```
-Ví dụ: `/doc-edit after-gen-vid D:\Chann_1_Wild\fa_africa_161126_1`
+Ví dụ: `/doc-edit after-gen-vid D:\Chann_1_Wild\fa2_en_africa_161126_1`
 
 Lệnh này tự làm 1 mạch: kiểm tra clip → đặt vào đúng chỗ → thay cảnh cũ → bỏ khoảng trống → xử lý viền đen → chỉnh màu
 đồng bộ → chụp frame kiểm tra. Nó tự backup timeline trước khi sửa.
@@ -201,10 +201,13 @@ Mở timeline `channN_vidK` (ví dụ `chann1_vid1`), xem lại cả phim. Tự 
 - [ ] Còn logo / chữ góc hình không?
 - [ ] Nhạc và tiếng môi trường có to át lời đọc không?
 
+Tiếng tự nhiên (A6) có ở hầu hết shot con vật, cả hai loại phim: tiếng kêu ở mọi cỡ cảnh, tiếng bước chân / ăn / uống /
+thở chỉ ở cảnh gần, cảnh xa chỉ khi đàn chạy, cảnh flycam không có. Phim `frozen`: A6 là tiếng gió.
+
 Thấy lỗi → **nói rõ 1 chỗ cần sửa** với Claude, ví dụ "ở 04:12 cảnh con voi sai loài, đổi cảnh khác".
 Claude chỉ sửa đúng chỗ bạn nêu.
 
-Phim `f_` chưa chỉnh màu → gõ `/doc-edit color` ("đồng bộ màu").
+Phim `f1` / `f2` chưa chỉnh màu → gõ `/doc-edit color` ("đồng bộ màu").
 Có logo hiện trên clip → gõ `/doc-edit logo` (tìm logo), rồi `/doc-edit delogo` (xoá).
 
 ---
@@ -229,14 +232,14 @@ Thumbnail: gõ `/thumbnail` kèm ảnh bạn có. Kết quả nằm ở `<video>
 ## Tóm tắt 1 trang (dán ra bàn)
 
 ```
-1. /create-doc-mov Chann1 footage africa 15p
-       → chọn 1/3 ý tưởng → "Giữ nguyên" → đọc Intro + Story 1 → OK
+1. /create-doc-mov Chann1 f2 africa 30p es
+       → chọn 1/3 ý tưởng → "Giữ nguyên" → đọc Intro + Story 1 (thể loại 2: mỗi chương một dòng) → OK
 2. Lấy transcript.md → Genmax → 1 dòng = 1 file → 1.mp3 ... N.mp3
        → copy vào <video>\audios\mp3\
 3. Mở project vid_DDMMYY trên Resolve → /doc-edit <đường dẫn thư mục phim>
 4. Có THIẾU?
-       footage (f_)      → /doc-edit fill-THIEU
-       footage+AI (fa_)  → tạo clip AI vào <video>\shots\ (tên = shot_id)
+       f1 / f2           → không có: lần 1 đã lấp đủ, chỉ báo slot chưa tốt
+       fa1 / fa2         → tạo clip AI vào <video>\shots\ (tên = shot_id)
                            → /doc-edit after-gen-vid <video>
                            (hoặc "không generate nữa, fill THIẾU")
 5. Xem lại trong Resolve, báo chỗ cần sửa

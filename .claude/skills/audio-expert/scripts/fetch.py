@@ -1,14 +1,14 @@
-"""audio-expert fetch: Epidemic Sound / Suno download URL -> audio_lib/<category>/<sub>/ + <stem>.license.txt.
+"""audio-expert fetch: Suno download URL -> audio_lib/<category>/<sub>/ + <stem>.license.txt (Epidemic Sound dropped
+for good, user 2026-12-17: a "source": "epidemic" line is refused).
 
     .venv/Scripts/python.exe .claude/skills/audio-expert/scripts/fetch.py --batch .work/audio_expert/fetch.jsonl
     .venv/Scripts/python.exe .claude/skills/audio-expert/scripts/fetch.py --have      # counts per folder + ids
     .venv/Scripts/python.exe .claude/skills/audio-expert/scripts/fetch.py --selftest
 
-The MCP tools only hand out signed URLs (Epidemic DownloadRecording / DownloadSoundEffect / DownloadRecordingEdit,
-Suno audio-download); this script does the rest so a session spends one Bash call per batch. One JSON object per
-line: {"url", "source": "epidemic"|"suno", "id", "dest": "music/DonDap_KichTinh", "title", "author", "tags": "a b",
-"bpm"}. dest = <category>/<sub> as plan.py pools it (music, Nature_sound, SXF, ambience_sound; intro = intro.py
-only). The file name carries title + tags (plan.py matches keywords on the path) and "[es-<id8>]" / "[suno-<id8>]":
+The Suno MCP only hands out signed URLs (audio-download); this script does the rest so a session spends one Bash
+call per batch. One JSON object per line: {"url", "source": "suno", "id", "dest": "music/TrungTinh_Quansat", "title",
+"author", "tags": "a b", "bpm"}. dest = <category>/<sub> as plan.py pools it (music, Nature_sound, SXF,
+ambience_sound; intro = intro.py only). The file name carries title + tags (plan.py matches keywords on the path) and "[suno-<id8>]":
 an id already in the library is skipped before any download. Then scan_source.py audio_lib + index.py.
 """
 import json, re, subprocess, sys, urllib.request
@@ -21,9 +21,8 @@ from dvr_cowork.config import load_config  # noqa: E402
 
 LIB = Path(load_config()["paths"]["audio_lib"])
 CATS = ("music", "intro", "Nature_sound", "SXF", "ambience_sound")
-TAG = {"epidemic": "es", "suno": "suno"}
-LICENSE = {"epidemic": "Epidemic Sound subscription; YouTube channel must be whitelisted in the Epidemic account",
-           "suno": "Suno Premier: made while subscribed, commercial use allowed"}
+TAG = {"suno": "suno"}
+LICENSE = {"suno": "Suno Premier: made while subscribed, commercial use allowed"}
 EXT = (".mp3", ".wav")
 
 
@@ -44,7 +43,7 @@ def name(e, ext):
 def have():
     """{tag: path} of every track already in the library."""
     return {m[0]: p for p in LIB.rglob("*") if p.suffix.lower() in EXT
-            for m in [re.findall(r"\[(?:es|suno)-[0-9a-f]{8}\]", p.name)] if m}
+            for m in [re.findall(r"\[suno-[0-9a-f]{8}\]", p.name)] if m}
 
 
 def get(e, known):
@@ -68,7 +67,7 @@ def get(e, known):
         return f"FAIL {t}: not audio (expired URL?) -> ask the MCP for a new URL"
     part.replace(out)
     out.with_suffix(".license.txt").write_text(
-        f"Source: {'Epidemic Sound' if e['source'] == 'epidemic' else 'Suno'}\nTitle: {e['title']}\n"
+        f"Source: Suno\nTitle: {e['title']}\n"
         f"Author: {e.get('author', '')}\nID: {e['id']}\nBPM: {e.get('bpm', '')}\nTags: {e.get('tags', '')}\n"
         f"License: {LICENSE[e['source']]}\nDownloaded: {date.today()}\n", "utf-8")
     known[t] = out
@@ -98,11 +97,15 @@ def main(argv):
 
 
 def selftest():
-    e = {"source": "epidemic", "id": "13c0a06b-f0ef-3fd8", "title": 'Arbalest: Rain?', "author": "Sam Will",
+    e = {"source": "suno", "id": "13c0a06b-f0ef-3fd8", "title": 'Arbalest: Rain?', "author": "teamtrung",
          "tags": "chase Epic chase", "dest": "music/DonDap_KichTinh"}
-    assert name(e, ".mp3") == "Arbalest Rain - Sam Will [es-13c0a06b] chase epic.mp3", name(e, ".mp3")
+    assert name(e, ".mp3") == "Arbalest Rain - teamtrung [suno-13c0a06b] chase epic.mp3", name(e, ".mp3")
     assert tag("suno", "AB12CD34-xx") == "[suno-ab12cd34]"
-    assert re.findall(r"\[(?:es|suno)-[0-9a-f]{8}\]", name(e, ".mp3")) == ["[es-13c0a06b]"]
+    try:  # Epidemic dropped (user 2026-12-17)
+        get(dict(e, source="epidemic", url="x"), {})
+        raise SystemExit("epidemic accepted")
+    except AssertionError:
+        pass
     print("selftest ok")
 
 

@@ -1,48 +1,70 @@
 # Missing footage prompts: `/doc-edit missing-prompts` (shot director V3, user 2026-11-05)
 
 Needs plan.json after the intro fit (new-video.md C). The user generates the clips; nothing is generated, imported or
-placed here. **Footage+AI: prompts only for the THIẾU slots of the intro + story 1** (`missing.py`
+placed here. **fa1 (style 1): Muse prompts only for the THIẾU slots of story 1** (`missing.py`
 `--range=A-B` narrows it); the body after story 1 is real footage, filled by plan.py,
-and there are **no WEAK prompts** (an intro WEAK pick is THIẾU in plan.py and gets its prompt as THIẾU).
+and there are **no WEAK prompts**. **The fa1 intro gets no prompt** (user 2026-12-14): real footage + Story 1's Seedance
+clips (plan.py highlights, same frames allowed); an intro THIẾU is filled with real footage by after-gen-vid /
+fill-THIEU. **Seedance, style 1** (plan.py carve, 66 s of story 1's strong action: run / chase / fight / pounce (`catch`) /
+stalk): `missing.py` lists its slots after the groups, Claude writes `.work/doc_edit/<key>/seedance.txt` (fields: the `missing.py` list line), `--check` / `--write` QC it with the same gates and write its blocks **last** in the file.
 Story source = `.work/doc_edit/<video>/brief_s1.md` (the brief of the intro + story 1, written by `story.py brief`;
 missing -> run it), read once, never brief.md; in a new-video run this is a new D agent (new-video.md) and the
 reply is SKILL.md's combined one (its part 4 = the Reply below).
 Output (user 2026-11-17, no CSV any more): **`<video>/missing-prompt.txt`**, one block per prompt, blocks split by a
-blank line; each block = a label line `c3v6_9 | 01:12.0 -> 01:15.5 | 4.5 s` (shot_id = file name to save, the
+blank line; each block = a label line `c3v6_9 | 01:12.0 -> 01:15.5 | 5 s` (shot_id = file name to save, the
 slot, clip length) + the prompt as ONE paragraph, no line break (the user pastes it as is; it already carries the
 essentials: length, camera / shot size, place, light, the animal's action + direction, the shared TAIL). Nothing
-else goes in the file (group, need, reason -> the reply). Written by `prompt_rules.txt_text`, read back with
-`prompt_rules.prompt_rows` (also reads the `missing-prompt.csv` of videos prompted 2026-11-05..16).
-Full-AI films write the same file only (`dvr_cowork ai prompts`, `references/full-ai.md`; their prompts carry the
-character / count / terrain / light locks; no `lock-assets.md` since 2026-11-24); footage+AI prompts carry no locks.
+else goes in the file (group, need, reason -> the reply). The file = up to 54 prompts, then the Seedance prompts (not counted in the 54), same block format.
+Footage+AI prompts carry no character / terrain / light locks.
 
-## Rules shared by both video types (`dvr_cowork/prompt_rules.py`, gated by `--check` and `dvr_cowork ai build`)
-- **No contact, ever**: no bite, grab, strike, pin, shove, ram, collision, horns meeting, kill, wound, blood. A
-  charge, lunge or swipe misses by a body length; show before (crouch, accelerating legs), during (dust / grass hides
-  the line) or after (scatter, retreat) instead of the impact.
+## Seedance, style 2 (fa2 intro)
+plan.py `carve_intro` picks the slots (new-video.md "fa2 films"); `missing.py` lists and writes only Seedance blocks
+(no Muse in style 2 yet: `vtypes.GENS`, `missing.FORMS`). Same fields, label line and gates as style 1. A shot without
+an animal (`sp=none`, seedance.py `LAND` camera: wide, tripod, distant): `Subject` = the phenomenon and the terrain,
+`Micro` = the physical detail (snow dust, embers, sand), `Action` = how it unfolds at real speed. The event is true for
+this region and season, never a named, dated event (docs-craft.md "Intro"). Ids keep their slot on every re-plan
+(`keep_intro`); a paid clip is never moved.
+
+## Prompt rules (`dvr_cowork/prompt_rules.py`, gated by `--check`)
+- **Contact, no gore** (user 2026-12-14, input/plan.md): pounces that land, claws hooking a rump, jaws clamping a
+  neck or muzzle, rearing and grappling, a crocodile clamping a zebra, hyenas mobbing a lioness off a kill are real
+  wildlife footage: write them. An attack beat names the moment of contact and its physical effect (dust burst,
+  water spray, the prey bucking, legs buckling), then the struggle goes on; the death happens off the clip. Gate
+  `gore`: blood, wounds, flesh, death, a dead animal, feeding on prey / carcass, suffering.
+- **Real speed, every beat** (gates `pace` + `slowmo`): each beat needs a fast verb (bolts, slams, snaps, clamps,
+  hooks, tackles, bucks, thrashes, wrenches, tumbles, explodes out of the water) or two actions joined by "then";
+  never slow motion, slowly, glides, soars, floats, launches upward, cinematic, BBC, majestic. A fight is a rapid
+  flurry ("rear chest to chest, trade three fast heavy swipes and crash back down in one quick burst"), never one
+  big rearing move stretched over the clip.
+- **Natural colors** (gate `color`): the script adds "ungraded camera footage, moderate natural saturation" to the
+  header; never vivid, vibrant, saturated, rich / deep colors, deep gold, punchy, HDR, teal-and-orange, graded.
 - **Every animal in frame keeps moving** the whole clip (running, turning, stepping, scanning, ears / tail alive):
   no standing still, posing, waiting, resting, settling, freezing.
 - **Never a silent stare-down**: no "stare / look / gaze at each other", locked eyes, face to face, stand-off.
-- The script appends the same closing sentence to every prompt (moving animals, no stare, no contact, no cuts, no
-  blood / gore / VO / music / text / logo / watermark): never write those negatives yourself.
-- **`dur_s`** = the clip's slots + 1 s, up to the half second (user 2026-11-09, both video types: 4 s -> 5, 3.2 s
-  -> 4.5, 2.4 -> 3.5): the clip has a 1 s handle. The script computes it.
-- **Quota (user 2026-11-28, footage+AI)**: one clip (<= 8 s, `CLIP_MAX`) is cut into 1-3 slots of its group (time order,
-  each slot its own part: slot j starts 0.5 s + the slots before it), and a video gets **at most 54 prompts**
-  (`MAX_PROMPTS`, hard cap, user 2026-12-13; THIẾU left over is filled from the library, never asked). Order (`bundle()`): intro, story-1 strong shots (`act=` chase / fight /
-  attack / hunt / jump / charge), the rest of story 1, strong shots after it, the earliest. Write intro + story-1
+- The script appends the same closing sentence to every prompt (moving animals, no stare, contact without blood /
+  wounds / death, anatomy and count, no morphing, no cuts, no VO / music / text / logo / watermark, real-time speed):
+  never write those negatives yourself.
+- **`dur_s`** = the slot + 1 s, up to the whole second, **4-9 s** (user 2026-12-14, every video type and Seedance:
+  4 s -> 5, 3.2 -> 5, 2 -> 4, 8 -> 9): the clip has a 1 s handle. The script computes it.
+- **Quota (user 2026-12-14, footage+AI)**: one clip = one slot of **3-8 s** (`UNIT`; adjacent THIẾU slots of one line
+  merge into it, each its own part: slot j starts 0.5 s + the slots before it). A shorter leftover gets no prompt
+  (`reuse` on the `clips` line): plan.py fills it with a piece of its group's clip when >= 20 s (`GEN_APART`) from its other uses, else the library. A group of only short slots keeps its longest run as the clip.
+  A video gets **at most 54 prompts**
+  (`MAX_PROMPTS`, hard cap, user 2026-12-13; Seedance blocks not counted; THIẾU left over is filled from the library, never asked). Order (`bundle()`): story-1 strong shots (`act=` chase / fight /
+  attack / hunt / jump / charge / catch), the rest of story 1, strong shots after it, the earliest. Write story-1
   prompts with the most care. Slots left out stay THIẾU and are filled
   from the library by after-gen-vid / fill-THIEU. Prompt k of a group = clip k of the `clips` line; the label lists
-  every slot it fills (`c3v1_9 | 01:12.0 -> 01:14.5, 03:20.0 -> 03:23.0 | 7 s`). Write one beat per slot of the clip
+  every slot it fills (`c3v1_9 | 01:12.0 -> 01:14.5, 01:14.5 -> 01:17.5 | 7 s`). Write one beat per slot of the clip
   (up to the beat limit), in that order, so each slot gets its own moment; never more prompts than clips (QC error).
 
-## Steps (1h-footage+AI)
+## Steps (Muse, style 1 / fa1)
 1. `.venv/Scripts/python.exe .claude/skills/doc-edit/scripts/missing.py <key>` (the work key, the video folder or its
    audios folder): THIẾU groups `G<n>` (character + main action, or setting + light), slots, seconds, clip count
    (= the budget, Quota above), the
    story sentences (`## n`), `others there` (the other characters' footage status in those sentences), `truth`
    (sex / age / out of its slots) and `refused in library` (what plan.py's story rules turned down). The `clips` line
-   lists each clip's slots (`01:12.0(2.5s)+03:20.0(3s)`): clip k = prompt k, its length decides the beat count.
+   lists each clip's slots (`01:12.0(2.5s)+01:14.5(3s)`, then `reuse ...` = short slots without a prompt): clip k =
+   prompt k, its length decides the beat count.
 2. Per group, think before writing (the brief entries of its `## n` and the ones around them, never a lone sentence;
    from brief_s1.md, never the screenplay file):
    - **Event**: pursuit / escape / ambush / charge / strike / reaction / travel / rest...; actors with role
@@ -55,60 +77,80 @@ character / count / terrain / light locks; no `lock-assets.md` since 2026-11-24)
      clips (and the other way round). Budget = the group's clip count, each clip its own role / framing; budget 1 -> the most important missing
      action, and say in the reply which need stays unserved.
    - **Shot roles**: `predator_burst` `prey_escape` `relationship_wide` `reaction` `obstacle` `reacquisition`
-     `aftermath` `environmental_speed`; outside chases `action` `establishing` `detail`. Each prompt adds a role,
+     `aftermath` `environmental_speed` `breakaway` (prey tears free and bolts); contact (user 2026-12-14):
+     `pounce_contact` (predator lands on prey) `takedown_attempt` (trip, drag, clamp; prey still fighting at the end)
+     `struggle` (prey bucks, kicks, thrashes against the grip) `fight_clash` (two rivals rear, swipe, grapple)
+     `kill_steal` (a mob drives a predator off a kill) `ambush_strike` (croc / leopard bursts out and grabs); outside
+     chases `action` `establishing`. Every hunt / fight group of story 1 gets >= 1 contact role
+     (QC warning); 3+ clips = build-up -> contact -> struggle / breakaway or aftermath. Each prompt adds a role,
      angle or information the others lack; never 10 prompts that differ by one adjective.
 3. **Claude writes every prompt by hand, never Gemini, never a bank generator** (the
    first 21 min hold a few dozen THIẾU slots; each prompt is written for its slot, which reads better than a combined
    bank). Check each against step 2: truth (no outcome the story lacks), event and coverage (`others there`), a
    different role / framing / angle per clip, vector = where the animal travels (still = `static`, no direction on
    rises / reaches), place + light the same as the scene (dusk: the animal still clearly lit), biology,
-   relationship_wide max one. Eating = "feeds / chews / tears at the grass" (a "bite" trips the contact gate).
+   relationship_wide max one. Eating = grazing only ("feeds / chews at the grass"); feeding on prey trips `gore`.
    Format of `.work/doc_edit/<key>/prompts.txt` (overwrite): `## G<n>` (or `## +<species>` extra group),
    then per clip a line `<role> <vector> | <camera> | <place> | <light>` and its beats as `- ` lines (untimed; the
    script times them to `dur_s`). **Beats per clip by `dur_s`**: under 5 s exactly one clean readable beat; 5–7.5 s
    one main beat + at most one secondary reaction; 8 s and longer up to four (timed by the script across the clip).
-   **No slow motion (user 2026-11-10)**: a one-beat clip under 5 s needs a real-speed verb (sprints, bolts, leaps,
-   scrambles, darts...) or two actions joined by "then" (gate `pace`); never "Cinematic" or "BBC" words.
+   Contact clips (`CONTACT_ROLES`): `dur_s` <= 6 s (QC error; strong-action groups merge slots only up to 5 s; a longer single slot = a build-up / chase role), 1-2 beats.
    The script writes the header "Real-time footage at true natural speed (1x playback, 24 fps, ...). Wildlife
    documentary, ultra-photorealistic 4K, <dur_s>-second single continuous shot, 16:9, shot on <camera>, <place>,
-   <light>." and the shared closing sentence (ends "no slow motion, no speed ramp"):
+   <light>. Natural true-to-life colors like ungraded camera footage: ..." and the shared closing sentence (ends
+   "no slow motion, no speed ramp, no high-frame-rate look"):
 
-       ## G2
-       predator_burst L>R | side-on 300mm telephoto, speed-matched pan, medium-long shot | a muddy rainforest corridor between giant buttress roots, wet leaves | neutral daylight
-       - A single adult jaguar explodes into a full-speed sprint along the corridor, running left to right, wet leaves spraying.
+       ## G4
+       pounce_contact L>R | elevated rear three-quarter wide from far and high, fast tracking vehicle | open short-grass savanna, Maasai Mara, dry season | bright harsh African midday sun high overhead, short hard-edged shadows, sun-bleached straw-gold grass
+       - Exactly one adult lioness bolts left to right after exactly one adult blue wildebeest, then slams her forepaws onto its rump in a burst of dust; the wildebeest bucks hard and staggers on.
+       ## G7
+       fight_clash static | medium-wide, low side angle, 400mm telephoto, handheld | dusty open patch of savanna | bright harsh African midday sun high overhead
+       - Two adult male lions rear chest to chest, trade three fast heavy swipes and crash back down in one quick burst, then lunge and grapple at each other's manes.
 
    - Beats tell one continuous take in time order (start -> escalation -> end state); the vector, individual(s),
      place and light never change inside a clip. `place` matches the plan's ground look (`# LOOK` / `look=` in the
      spec, africa_1: dry-season floodplain, golden grass + floodwater) so the clip cuts in with its neighbours.
    - **One species per clip** (two of the same species ok); start "A single <species>" (or "Two <species>" /
-     the exact count of the bible). A predator and its prey are separate clips, intercut in the edit.
-     `relationship_wide` (both in one distant frame) only when the geography cannot be told otherwise; max one per
-     group, say it in the reply (two species morph more).
+     the exact count of the bible). Outside contact roles a predator and its prey are separate clips, intercut in the
+     edit; `relationship_wide` (both in one distant frame) only when the geography cannot be told otherwise; max one
+     per group, say it in the reply (two species morph more). Contact roles (morph safety): at most 2 animals
+     touching (a third may run alongside, clearly separate), exact counts + each animal's markings ("exactly one
+     lioness and one wildebeest"), medium-wide or wide with the full bodies in frame,
+     a physical effect at the contact (dust burst, water spray). Ambush: "the crocodile explodes from the water and
+     clamps onto the zebra's muzzle in a burst of spray; the zebra jerks back and scrambles in the mud". Kill steal:
+     "six hyenas rush in whooping, one snaps at the lioness's flank, she whirls and swats, then gives ground in
+     quick bounds".
    - **Vector** = one screen direction for the whole take: `L>R` `R>L` `away_UR` `away_UL` `toward` (only when it
      makes sense) `static`; write it out in the text ("left to right"...). Keep one axis across a chase sequence
      (the screenplay's travel direction: west-to-east = L>R). Never reverse, U-turn, mirror, flip, teleport, orbit.
      `static` = the animal moves in place (head turns, scanning, tail flicks, grooming), never a pose.
+   - **Shot size (user 2026-12-14): medium-wide (trung-xa) or wide (xa) only**, Seedance too; never medium, medium
+     close-up, close-up, detail (gates: the camera field must name `medium-wide` / `medium-long` / `wide` /
+     `extreme wide` / `establishing`; `size` on close-up / medium shot / macro / tight framing words).
    - **Camera grammar** (input/SKILL.md, 2026-11-05): one shot, one primary camera move, no cuts or dissolves
      inside it; change at least one of vantage / shot size / movement from the previous prompt of the group, prefer
-     two. Rotate: establishing wide with the animal in its setting · distant 300–600 mm telephoto behind grass
-     (compressed depth) · eye-height reaction close-up with a focus pull · prey-height simulated POV (camera at
-     eye level, never body-mounted) · side-on 200–400 mm speed-matched tracking · elevated oblique aerial / top-down
-     for route and formation · low ground-level profile with grass parallax · over-shoulder from behind a stalker ·
-     wide static the animal crosses and exits · a motivated whip-pan reacquisition. Name the shot size in the camera
-     field (wide / medium / close-up...): it fills the `shot_size` field. No drone flying through branches, no lens so
-     close the animal would be disturbed.
+     two. Rotate: establishing wide with the animal in its setting · distant 300–600 mm telephoto wide behind grass
+     (compressed depth) · prey-height simulated POV, medium-wide (camera at eye level, never body-mounted) · side-on
+     200–400 mm speed-matched medium-wide tracking · elevated oblique aerial / top-down wide for route and formation ·
+     high far diagonal-down wide · low ground-level medium-wide profile with grass parallax · wide static the animal
+     crosses and exits · a motivated whip-pan reacquisition. **Never** (user 2026-12-14, permanent, gate `camera`):
+     the POV from diagonally behind a running animal past its body toward the prey (over-shoulder / behind-the-hip).
+     Name the shot size in the camera field: it fills the `shot_size` field. No drone flying through branches.
    - **Chase camera DNA** (adjust to the story): ~40% elevated extreme-wide / high-oblique distant, ~25% high-angle
-     telephoto with pan or controlled zoom, ~20% horizontal medium-long side tracking, ~15% rear / three-quarter
-     medium. Far enough to see the whole body and the running line; roots/branches as parallax. Speed shots never
-     slow motion.
+     telephoto with pan or controlled zoom, ~20% horizontal medium-long side tracking, ~15% elevated rear
+     three-quarter wide from far and high, the animals small in frame, never a POV past an animal's body. Far enough
+     to see the whole body and the running line; roots/branches as parallax. Speed shots never slow motion.
    - **Outside chases** (edit-grammar "Visual thinking"): low tracking = hero's power, top-down over the canopy =
-     scale, high = trapped/vulnerable, static extreme close-up of eyes / claws before a lunge (the animal still
-     breathing, ears moving), slow push-in for a threat; dark animals in dappled light emerging from shade.
-   - **Light**: the screenplay's phase (neutral ~5600K daylight by default; dawn / dusk / night only when the scene
-     says so, the animal still clearly lit); no cyan cast, no heavy orange grade, no dark vignette.
+     scale, high = trapped/vulnerable, a static medium-wide of the crouched body before a lunge (the animal still
+     breathing, ears moving), slow push-in (ending medium-wide) for a threat; dark animals in dappled light emerging from shade.
+   - **Light**: the screenplay's phase (neutral ~5600K daylight by default; africa savanna / desert with no time in
+     the screenplay (user 2026-12-14): "bright harsh African midday sun high overhead, short hard-edged shadows,
+     pale-blue sky, sun-bleached straw-gold grass, pale dusty earth, heat shimmer over the ground, bright and airy
+     exposure, not blown out"; dawn / dusk / night only when the scene says so, the animal still clearly lit; true
+     golden hour = "soft warm low sun, natural colors"); no cyan cast, no heavy orange grade, no dark vignette.
    - **Biome lock** (plan.json `region`): amazon = tropical rainforest = broadleaf canopy, buttress roots, lianas, wet
      leaves, mud, streams; never snow, alpine, conifers/pine, autumn, desert, dry dust clouds (wet leaves, mud,
-     droplets, bent ferns instead). africa = East/Southern African savanna: golden dry grass, acacia / umbrella
+     droplets, bent ferns instead). africa = East/Southern African savanna: sun-bleached straw-gold grass, acacia / umbrella
      thorn trees, termite mounds, red dust, waterholes, kopjes; never snow, alpine, conifers/pine, autumn, rainforest.
      A wetland screenplay (Okavango, africa_1) = its floodplain: shallow floodwater, sedge, reeds, papyrus, dry
      islands with fan palms; the screenplay's place beats the generic savanna words.
@@ -121,25 +163,29 @@ character / count / terrain / light locks; no `lock-assets.md` since 2026-11-24)
    - Opening groups (slots before 1:30, edit-grammar "Opening"): one continuous event, so every prompt of it keeps the
      same individual(s), count, axis, light and site; medium / wide framings that show both sides come first.
    - **Story truth** (group line `truth sex=female age=young out=...`, user 2026-10-23): every prompt names it
-     ("A single adult lioness", "a newborn wildebeest calf"). `out=kill` = the story's outcome happens off the clip:
-     write the approach or the aftermath (scatter, the hunter walking off), never the contact. A near miss stays a
-     miss: the prey escapes in frame. `refused in library: sex 8, kill 2` = the library had that animal but not as
+     ("A single adult lioness", "a newborn wildebeest calf"). `out=kill` = the approach, the contact and the struggle;
+     cut before the death, never the dead animal or feeding. A near miss stays a miss: the prey escapes in frame. `refused in library: sex 8, kill 2` = the library had that animal but not as
      the story needs: write exactly what was missing (the sex, the hidden pose, the miss).
    - Environment groups (`## G` with sp=none) describe the place only, no animal, with motion in it (wind in the
      grass, drifting mist, birds crossing).
 4. `missing.py <video> --check`: QC gates (role/vector valid and stated, no contradicting direction, no direction on
-   a still action, no reversal/orbit/slow motion, biome words, biology, species named, contact / stare / pose words,
-   beats per `dur_s`, pace, near-duplicates, budget) + a preview of roles per group. Fix every error in prompts.txt, re-run.
+   a still action, no reversal/orbit, biome words, biology, species named, gore / stare / pose / slowmo / camera /
+   color words, shot size, beats per `dur_s`, pace on every beat, contact clip length, near-duplicates, budget) + a
+   preview of roles per group; the Seedance fields of seedance.txt the same gates (no vector) + no seconds / music /
+   narration / slow motion. Fix every error in prompts.txt / seedance.txt, re-run.
 5. `missing.py <key> --write` (re-runs the gates, refuses on errors) -> `<video>/missing-prompt.txt`: THIẾU blocks,
-   then extras; `shot_id` `c3v6_9` = block 9 of Chann_3's video _6 (= the clip's file name, user 2026-11-10; files
+   then extras, then the Seedance blocks (`c3v6_seedance1`...; `seedance.py gen` reads them, paused: only on the
+   user's word); `shot_id` `c3v6_9` = block 9 of Chann_3's video _6 (= the clip's file name, user 2026-11-10; files
    before keep `G2-S014`); a re-write that would move an already generated ID to another slot stops. stdout gives the save folder per group (= species name for tag-source): put them in the
    reply, never in the file. Videos planned before 2026-11-05 keep their `missing_prompts.txt`.
 
-Reply: path, prompt count, per character roles (e.g. "báo: 3 predator_burst, 1 reaction"), skipped coverage and
+Reply: path, prompt count, per character roles (e.g. "báo: 1 pounce_contact, 2 predator_burst, 1 reaction"), skipped coverage and
 why (footage already OK, budget), relationship_wide clips, biology flags. The user saves every generated clip of the
 film into its own `<video>\shots` (user 2026-11-13), named by its shot_id: after-gen-vid checks that folder and puts
 each clip on its slot, never tagged or filed (the `missing.py --write` line may still name the region `_check`: say
 `<video>\shots` in the reply). The region `_check` (`D:\AI_video\_check`, `_africa\_check`, `_frozen\_check`) is the
 shared library folder, filed by `/doc-edit ingest` (logo / delogo, tag, `organize.py [--africa|--frozen]`), never by
-after-gen-vid. f_ films: no prompts (`missing.py` refuses).
-Prompt QC cannot catch AI visual errors: the generated clips still need a look (tag-source issues, organize).
+after-gen-vid. f1 / f2 films: no prompts (`missing.py` refuses).
+Prompt QC cannot catch AI visual errors: the generated clips still need a look (tag-source issues, organize); contact
+clips morph more (merged bodies, extra limbs). A generator refusing a contact clip: rephrase as "grip / clamp /
+pounce onto" without the body part, never add blood.

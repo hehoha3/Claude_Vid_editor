@@ -1,8 +1,7 @@
 # Done: `/doc-edit done [<video> ...]` ("xong video")
 
 Done = the video is finished: **A** render + **B** `SEO.md`, then the reply. Run at once, no question. A runs in Resolve
-(`run_in_background`; several videos one after another); B needs no Resolve, Claude does it while A renders. Full-AI:
-A = `references/full-ai.md` (`$E8 done --apply`), B as below. Project / channel / timeline: `.work/doc_edit/<video>/project.txt`.
+(`run_in_background`; several videos one after another); B needs no Resolve, Claude does it while A renders. Project / channel / timeline: `.work/doc_edit/<video>/project.txt`.
 
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/ledger.py done <video> [--ws <workspace>] [--project <name>] [--timeline <name>] [--licenses]
 
@@ -13,7 +12,7 @@ A = `references/full-ai.md` (`$E8 done --apply`), B as below. Project / channel 
    licensed audio file, unlicensed ones only counted. Envato licenses are per project: remind the user.
 3. `<video>\shots\intro.mp4` -> `7. Open/vidK` + timeline `master_channN_vidK` (intro + nested `channN_vidK`, rebuilt
    when stale, never edited by hand) is rendered; no intro file -> `channN_vidK`.
-4. The 4 black fades checked (`NOT SET` -> say so), subtitles off, preset "YouTube 1080 HEVC" -> `Done_<video>.mp4`.
+4. The V1 joins checked (the 4 black fades; style 2 + Cross Dissolves) (`NOT SET` -> say so), subtitles off, preset "YouTube 1080 HEVC" -> `Done_<video>.mp4`.
 5. Render check (ffprobe: video + audio, length = timeline frames / fps +-1 s), then one `duration:` line (timeline +
    render into the duration manifest vs the asked range, + the `NARRATION PACING` lines of A2 read back; an
    out-of-range exception or a pacing BLOCK = say it, never re-cut on your own; a :00 end is moved off by plan.py's END, silently). A passing existing file is kept ("render lại" = the

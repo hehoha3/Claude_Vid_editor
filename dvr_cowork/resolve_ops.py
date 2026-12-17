@@ -327,8 +327,57 @@ def apply_fades(want, t0, fps):
     return fixed, bad
 
 
+DISSOLVE = {"type": "Cross Dissolve", "category": "simple", "position": "end"}  # style 2 V1 cuts (user 2026-12-16)
+
+
+def dissolve_cuts(spans):
+    """Left-item indexes of touching V1 neighbours (end == next start, frames): a gap stays a plain cut."""
+    return [i for i, ((_, b), (c, _)) in enumerate(zip(spans, spans[1:])) if b == c]
+
+
+def dissolve_tries(da, db, ha, hb):
+    """The longest Cross Dissolve a cut allows (user 2026-12-17 "max"), as (frames, alignment) tries, longest first:
+    Resolve keeps a shot's two dissolves inside it (whole length each: it cuts a longer one down to what is free), so
+    one may be at most half of either shot, the shot's other cut keeps the other half; and (measured on chann2_vid1
+    2026-12-17: Resolve cuts a longer ask down silently, so a re-run would replace it every time) every alignment is
+    held to the shorter handle, ha (left shot's GetRightOffset) or hb (right shot's GetLeftOffset). One length,
+    centred first, ending / starting on the cut when Resolve refuses that."""
+    d = min(ha, hb, min(da, db) // 2)
+    return [(d, a) for a in ("center", "left", "right")] if d > 0 else []
+
+
+def apply_dissolves(tl):
+    """The longest Cross Dissolve (dissolve_tries) on every touching V1 cut of a style 2 film. A cut whose dissolve is
+    already that long is left alone (re-runs stack nothing); a shorter one is replaced.
+    -> (added, [timeline frame of each cut left plain])."""
+    items = tl.GetItemListInTrack("video", 1) or []
+    have = [(int(t.GetStart()) + int(t.GetDuration()) // 2, int(t.GetDuration()), t) for t in items if t.GetType() == "transition"]
+    v = sorted((i for i in items if i.GetType() != "transition"), key=lambda i: int(i.GetStart()))
+    def add(it, d, a):
+        try:
+            return it.AddTransition(dict(DISSOLVE, alignment=a, duration=d))
+        except Exception:  # noqa: BLE001  an API refusal leaves that cut plain, never stops the step
+            return None
+
+    added, bad = 0, []
+    for k in dissolve_cuts([(int(i.GetStart()), int(i.GetEnd())) for i in v]):
+        a, b, cut = v[k], v[k + 1], int(v[k].GetEnd())
+        tries = dissolve_tries(int(a.GetDuration()), int(b.GetDuration()), int(a.GetRightOffset()), int(b.GetLeftOffset()))
+        old = [h for h in have if abs(h[0] - cut) <= h[1] // 2 + 1]
+        if old and tries and max(h[1] for h in old) >= tries[0][0] - 1:
+            continue
+        if old:  # a deleted item reads None afterwards: drop it from `have` too
+            tl.DeleteClips([h[2] for h in old], False)
+            have = [h for h in have if h not in old]
+        if any(add(a, d, al) for d, al in tries):
+            added += 1
+        else:
+            bad.append(cut)
+    return added, bad
+
+
 def v1_clips(tl):
-    """V1 items by start, without transitions (none are made; old timelines of 2026-11-21 may still hold some)."""
+    """V1 items by start, without transitions (f_ films' cross dissolves, old timelines of 2026-11-21)."""
     items = [i for i in tl.GetItemListInTrack("video", 1) or [] if i.GetType() != "transition"]
     return sorted(items, key=lambda i: int(i.GetStart()))
 

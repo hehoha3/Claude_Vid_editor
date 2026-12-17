@@ -1,10 +1,9 @@
 """python -m dvr_cowork - DaVinci Resolve co-worker CLI, one entry point for both video types (user 2026-11-05).
 
-  dvr ai <cmd> <video>         full-AI engine, >= 25 min (dvr_cowork.fullai.cli; `dvr ai -h` lists its steps)
-  dvr profile detect|context|backfill|list ...   which type a video is, the step's numbers + reference
+  dvr profile detect|context|stories|list ...   which type a video is, the step's numbers + reference
   dvr duration parse "khoảng 1 tiếng" | show <video>   natural duration policy + the video's duration manifest
   dvr pacing <video> [--timeline]   narrator gaps / coverage per phase (vo-sync speech, A2 read back)
-  dvr youtube login|remove|channels|seo|trends|reference ...
+  dvr youtube login|remove|channels|seo ...
   dvr jobs status|decide|check|fill-report|reject|metrics ...
   dvr doctor
   dvr info
@@ -148,6 +147,8 @@ def _items(tl, kinds=("video", "audio")):
     for kind in kinds:
         for n in range(1, int(tl.GetTrackCount(kind)) + 1):
             for it in tl.GetItemListInTrack(kind, n) or []:
+                if it.GetType() == "transition":  # style 2 Cross Dissolves: no clip, offsets read None
+                    continue
                 from .resolve_ops import file_path
                 yield (f"{kind[0].upper()}{n}", (it.GetStart() - t0) / fps, (it.GetEnd() - t0) / fps,
                        it.GetLeftOffset() / fps, file_path(it.GetMediaPoolItem()) or it.GetName())
@@ -326,7 +327,8 @@ def cmd_timelines(args, cfg):
 
 def cmd_backups(args, cfg):
     """Backup timelines (<name>_bak_*) of the open project: many of them make Resolve slow. --keep N --apply deletes
-    all but the newest N per kind (place / light / match / vo-sync...); destructive: only after the user's yes."""
+    all but the newest N per timeline (CLAUDE.md rule 1: `<timeline>_bak_*`, any kind: place / light / gaps...), by the
+    stamp at the end of the name; destructive: only after the user's yes."""
     import re
     from collections import defaultdict
     project = _project(cfg)
@@ -334,15 +336,15 @@ def cmd_backups(args, cfg):
     bak = [t for t in tls if "_bak" in t.GetName()]
     kinds = defaultdict(list)
     for t in bak:
-        kinds[re.sub(r"_?\d{8}_\d{6}$|_\d{6}$", "", t.GetName())].append(t)
-    old = [t for ts in kinds.values() for t in sorted(ts, key=lambda t: t.GetName())[:-args.keep or None]] \
-        if args.keep else []
+        kinds[t.GetName().split("_bak")[0]].append(t)
+    stamp = lambda t: re.findall(r"\d{8}_\d{6}|\d{6}", t.GetName())[-1:] or [""]  # noqa: E731  newest last
+    old = [t for ts in kinds.values() for t in sorted(ts, key=stamp)[:-args.keep or None]] if args.keep else []
     cur = project.GetCurrentTimeline()
     log(f"project {project.GetName()} | timelines {len(tls)} | backups {len(bak)}: "
         + ", ".join(f"{k} {len(v)}" for k, v in kinds.items()))
     if not args.keep:
         return EXIT_OK
-    log(f"keep newest {args.keep} per kind -> delete {len(old)}: " + " ".join(t.GetName() for t in old[:30]))
+    log(f"keep newest {args.keep} per timeline -> delete {len(old)}: " + " ".join(t.GetName() for t in old[:30]))
     if not args.apply:
         log("dry run: add --apply to delete (user yes first)")
         return EXIT_OK
@@ -437,7 +439,7 @@ def build_parser():
     o.add_argument("--show", type=int, default=15, help="max paths listed")
     o.set_defaults(fn=cmd_offline)
     b = sub.add_parser("backups", help="backup timelines of the open project; --keep N --apply prunes the rest")
-    b.add_argument("--keep", type=int, default=0, help="newest backups kept per kind")
+    b.add_argument("--keep", type=int, default=0, help="newest backups kept per timeline")
     b.add_argument("--apply", action="store_true", help="really delete (default dry run)")
     b.set_defaults(fn=cmd_backups)
     tt = sub.add_parser("timelines", help='move every timeline (not "Master") into bin "6. Timeline"')
@@ -475,7 +477,7 @@ def build_parser():
 
 
 # One CLI (user 2026-11-05): `python -m dvr_cowork <group> ...` runs the sub-tool, everything else is a Resolve tool.
-GROUPS = {"ai": ".fullai.cli", "profile": ".profile", "youtube": ".youtube", "jobs": ".jobs", "impact": ".impact",
+GROUPS = {"profile": ".profile", "youtube": ".youtube", "jobs": ".jobs", "impact": ".impact",
           "duration": ".duration", "pacing": ".pacing"}
 
 

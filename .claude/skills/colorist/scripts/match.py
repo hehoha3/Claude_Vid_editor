@@ -266,6 +266,7 @@ def grab(r):
                 fr.append(np.frombuffer(o.stdout, np.uint8).reshape(H, W, 3))
         if not fr:
             return None
+        FR.mkdir(parents=True, exist_ok=True)  # the cache owner: light.py calls grab too, a cleanup may drop the folder
         np.save(p, np.stack(fr))
     else:
         os.utime(p)  # in use: light.py drops cache files untouched for CACHE_DAYS
@@ -423,9 +424,8 @@ def plan(sheet=True):
     africa = is_africa(project.GetName(), tl.GetName())
     if africa:
         africa_targets()
-    light = {c["abs"].lower(): c["tags"].get("light") for r in P.REGIONS for c in P.load_clips(r)}  # every region: the timeline may hold either
+    light = {c["abs"].lower(): c["tags"].get("light") for c in P.load_clips()}  # every region: the timeline may hold either
     _, ov = overrides(pkey(project, tl))
-    FR.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(6) as ex:
         imgs = list(ex.map(grab, rows))
     rng = np.random.default_rng(0)

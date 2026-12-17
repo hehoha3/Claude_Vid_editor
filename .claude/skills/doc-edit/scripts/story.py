@@ -16,7 +16,7 @@ beat sheet holds what needs judgement (story, emotion, what each shot shows, tru
 that are mechanical become code: shot lengths from the emotion (short and shortening under tension, a long hold after
 the climax, never a metronome), side shots only in voice-free pauses of quiet beats, the music cue per change of
 emotion, music off before a strike + a hit on it, a whoosh on a chase start, a riser before a strike, natural sound
-from the action, `# TURN` on strikes.
+from the action and the shot size (every NAT_GAP s at most, nat()), `# TURN` on strikes.
 
     # REGION africa                 every '#' line goes to the spec unchanged (headers, FILM / BIBLE / HOOK lines)
     # CAST [L] sp=lion sex=female   tag -> tokens added to every shot line that starts with that one tag (truth tokens
@@ -30,7 +30,7 @@ from the action, `# TURN` on strikes.
     ~ Empty brown water | real | sp=none size=wide set=river                       side shot: a voice-free pause only
 
 Shot line: `need | [real|ai|any|GFX] | filter [| audio]` (src default any). Emotions (mean shot length start -> end
-of the beat, music cue): calm 4.5, wonder 5.0 -> 4.5, observe 3.2 -> 3.0, build 3.0 -> 1.8 (tense), tense 2.4 -> 2.0,
+of the beat in a fa_ film; an f_ film maps them onto 4-12 s after the intro, vtypes.SHOT: calm ~9.5, chase ~4.5; music cue): calm 4.5, wonder 5.0 -> 4.5, observe 3.2 -> 3.0, build 3.0 -> 1.8 (tense), tense 2.4 -> 2.0,
 chase 1.8 -> 1.3, strike 1.6 -> 1.4 (music off, hit, turn), release 5.5 -> 3.5 (calm), sad 5.0 -> 4.5 (calm).
 A7 written on a beat or a line wins over the automatic cue; plan.py still checks everything (rhythm, side share,
 truth, audio) and picks the footage.
@@ -40,6 +40,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import plan  # noqa: E402  spec parser, narration spans, tc
+from dvr_cowork.vtypes import SHOT, body_of, parse as parse_name, shot_lim  # noqa: E402  (plan.py put the root on sys.path)
 
 # emotion -> (mean shot length at the beat start, at its end, A7 keywords or None = no new cue)
 # (africa_3 benchmark 2026-10-24: 3.2 / 2.4 / 1.8 gave 1352 shots vs 955 = +40% footage and THIẾU; these give ~1150)
@@ -51,12 +52,14 @@ W = (1.25, 0.8, 1.05, 0.9, 1.15, 0.85, 1.1, 0.75)  # uneven lengths inside a sen
 WR = (1.45, 0.8, 1.15, 0.75, 1.35, 0.85, 1.05, 0.7)  # build / chase: flashes of ~0.9 s next to 2 s images
 SIDE_PAUSE, SIDE_MIN, SIDE_MAX, SIDE_SHARE = 3.0, 2.5, 5.0, 0.22  # pause (s) that takes a side shot; its length;
 # share of the beat (one shot always allowed) and of the film so far
-NAT_GAP = 8.0  # s between two automatic natural sounds
+NAT_GAP = 4.0  # s between two automatic natural sounds (user 2026-12-15: dense; the same sound again after 2 x)
 SPACING = 3  # user 2026-11-02: a shot line may come back, but with at least 3 other shots between two uses
-# act -> A6 keywords (Z:\Unseen\SFX shared_* files: footsteps_walk_grass, grass_rustle, drinking_lapping...)
+# act -> A6 keywords (Z:\Unseen\SFX shared_* files: footsteps_walk_grass, grass_rustle, drinking_lapping...; a voice /
+# growl file names its animal, plan.py KIN keeps it to that species or a relative, else audio THIẾU)
 NAT = (("drink", "drinking"), ("eat", "eating"), ("feed", "eating"), ("swim", "water"), ("fly", "wings"),
        ("chase", "footsteps"), ("run", "footsteps"), ("attack", "footsteps"), ("stalk", "grass,rustle"),
-       ("hide", "grass,rustle"), ("walk", "footsteps,grass"))
+       ("hide", "grass,rustle"), ("climb", "rustle"), ("carry_young", "footsteps"), ("walk", "footsteps,grass"))
+NEAR = {"extreme_close", "close_up", "medium"}  # foley distance; a shot without size counts as near (older beats)
 HEAD = re.compile(r">>\s*(\d+)(?:\s*-\s*(\d+))?\s+(\w+)(.*)$")
 AT = re.compile(r"^(#\s*(?:STORY|INTRO|FAST_UNTIL)\b.*?)@(\d+)")
 
@@ -92,8 +95,8 @@ def story1_only(text, s2):
 def story2_start(screenplay):
     """Start of story 2 from the screenplay's runtime map: a table row ('| Story 2 — ... | 14:00–26:30 |') or the
     one-line map (2026-11-06: 'Intro 00:00–01:30 · Story 1 ... · Story 2 the clan arrives 14:00–27:30 · ...'), else None."""
-    m = (re.search(r"^\|\s*Story\s*2\b[^|]*\|\s*([\d:.]+)\s*[–-]", screenplay, re.M | re.I)
-         or re.search(r"\bStory\s*2\b[^|·\n]*?(\d{1,2}:\d{2}(?:\.\d+)?)\s*[–-]\s*\d", screenplay, re.I))
+    m = (re.search(r"^\|\s*(?:Story|Chapter)\s*2\b[^|]*\|\s*([\d:.]+)\s*[–-]", screenplay, re.M | re.I)
+         or re.search(r"\b(?:Story|Chapter)\s*2\b[^|·\n]*?(\d{1,2}:\d{2}(?:\.\d+)?)\s*[–-]\s*\d", screenplay, re.I))
     return plan.parse_clock(m[1]) if m else None
 
 
@@ -253,29 +256,57 @@ def read_beats(text):
     return items, cast
 
 
-def lengths(total, mean, k, ramp=False):
-    """total s as shots of about `mean` s: uneven (W rotated by k), each >= ~1.2 s and <= ~6 s; ramp = getting
-    shorter across the shots (tension) and still uneven, never a sorted metronome run."""
-    n = max(1, round(total / mean), math.ceil(total / 5.5))  # a shot of up to ~6 s stays whole
-    n = max(1, min(n, int(total // 1.6)))
+def scale(x, lim):
+    """A fa_ length (its 1.2-6 s range) on the film's range `lim` (vtypes.SHOT): f_ 4-12 s, fa_ unchanged."""
+    a, b = SHOT[1][1:3]
+    return lim[1] + (x - a) * (lim[2] - lim[1]) / (b - a)
+
+
+def lengths(total, mean, k, ramp=False, lim=SHOT[1]):
+    """total s as shots of about `mean` s: uneven (W rotated by k), each >= ~lim[1] s and <= ~lim[2] s; ramp =
+    getting shorter across the shots (tension) and still uneven, never a sorted metronome run."""
+    n = max(1, round(total / mean), math.ceil(total / (lim[2] - 0.5)))  # a shot up to ~lim[2] s stays whole
+    n = max(1, min(n, int(total // (lim[1] + 0.4))))
     v = WR if ramp else W  # fast cuts: a wider swing, else 4 cuts of ~1.5 s read as a metronome (plan.py FLAT)
     w = [v[(k + j) % len(v)] * ((1.25 - 0.45 * j / (n - 1)) if ramp and n > 1 else 1) for j in range(n)]
-    return [total * x / sum(w) for x in w]
+    ls = [total * x / sum(w) for x in w]
+    lo, hi, pin = lim[1], lim[2], {}
+    while n * lo <= total <= n * hi:  # the swing / ramp pushed shots out of lo-hi: pin them there, the rest share
+        new = {j: lo if x < lo else hi for j, x in enumerate(ls) if j not in pin and not lo <= x <= hi}
+        if not new or len(pin) + len(new) == n:
+            break
+        pin.update(new)
+        free = sum(x for j, x in enumerate(ls) if j not in pin)
+        ls = [pin.get(j, x * (total - sum(pin.values())) / free) for j, x in enumerate(ls)]
+    return ls
 
 
 def nat(flt):
-    """filter tokens -> automatic A6 keywords from its action (None: no sound to add)."""
+    """filter tokens -> automatic A6 keywords from its action (None: no sound to add). Only what a microphone there
+    would hear (user 2026-12-15): a voice at any distance, foley on close_up / medium, on a wide shot only running
+    (a hoofed herd: herd, else footsteps), nothing on an aerial (the beds carry it)."""
     f = dict(t.split("=", 1) for t in flt.split())
-    acts = f.get("act", "").split(",")
-    if f.get("sp", "none") == "none":
+    acts, size, sp = f.get("act", "").split(","), set(f.get("size", "").split(",")) - {""}, f.get("sp", "none")
+    kin = plan.kin(sp.replace("_", " ").split(","))
+    if sp == "none" or size == {"aerial"}:
         return None
-    if {"rest", "sleep"} & set(acts) and "close_up" in f.get("size", ""):
+    if "call" in acts:
+        return "call"
+    if size and not size & NEAR:
+        herd = f.get("count") in ("few", "many") and "hoof" in kin  # a hoofed herd thunders; a pack is footsteps
+        return ("herd" if herd else "footsteps") if {"run", "chase"} & set(acts) else None
+    if {"rest", "sleep"} & set(acts) and size & {"close_up", "extreme_close"}:
         return "breathing"
+    if "fight" in acts:  # a predator growls; hoofed rivals scuffle
+        return "growl" if "carnivore" in kin else "footsteps"
     return next((kw for a in acts for k, kw in NAT if a == k), None)
 
 
-def expand(text, starts, vo, end=None):
-    """beat sheet text, sentence starts, voice spans -> (spec text, summary dict)."""
+def expand(text, starts, vo, end=None, vtype=None):
+    """beat sheet text, sentence starts, voice spans -> (spec text, summary dict). vtype = the film's type
+    ('f2', 'fa1'...; None = style 1): shot and side-shot lengths follow its SHOT range after the intro, its
+    INTRO shot range inside it (f_ docs intro 3-8 s, user 2026-12-16)."""
+    docs = body_of(vtype)["arc"] == "docs"  # f_: no designed strike / chase sound, no automatic # TURN
     items, cast = read_beats(text)
     n = len(starts)
     beats = [x for x in items if isinstance(x, dict)]
@@ -285,6 +316,9 @@ def expand(text, starts, vo, end=None):
     m = re.search(r"^\s*#\s*END\s+([\d:.]+)", text, re.M)
     end = plan.film_end(end or (plan.parse_clock(m[1]) if m else None), vo)
     bounds = [0.0] + starts[1:] + [end]
+    m = re.search(r"^\s*#\s*INTRO\s+(?:@(\d+)|([\d:.]+))", text, re.M)  # '@N' or a clock, as plan.parse_spec reads it
+    intro_t = (starts[int(m[1]) - 1] if m and m[1] and 1 <= int(m[1]) <= n else plan.parse_clock(m[2]) if m and m[2]
+               else plan.INTRO_MIN)
     out, sm = [], {"shots": 0, "side": 0, "side_s": 0.0, "foot_s": 0.0, "a7": 0, "off": 0, "hit": 0, "whoosh": 0,
                    "riser": 0, "a6": 0, "turns": 0, "emo": {}, "repeat": []}
     music, last_nat, last_nat_kw, prev = None, -1e9, None, None  # prev = last written shot (dict, mutable)
@@ -310,7 +344,7 @@ def expand(text, starts, vo, end=None):
         l0, l1, mood = EMO[b["emo"]]
         t0, t1 = bounds[b["a"] - 1], bounds[b["z"]]
         sm["emo"][b["emo"]] = sm["emo"].get(b["emo"], 0) + 1
-        if b["emo"] == "strike" and prev is not None:  # silence before the strike: music off on the shot before it
+        if b["emo"] == "strike" and prev is not None and not docs:  # silence before the strike: music off on the shot before it
             if music != "off":
                 prev["aud"]["7"] = "off"; sm["off"] += 1
             if prev["emo"] == "build" and "8" not in prev["aud"]:
@@ -320,24 +354,27 @@ def expand(text, starts, vo, end=None):
         first = True
         for i in range(b["a"], b["z"] + 1):
             ts, te = bounds[i - 1], bounds[i]
+            # per sentence, as plan.py judges each slot: the intro cuts fast in every type (a beat may cross its end)
+            lim = shot_lim(vtype, ts < intro_t - 0.005)
+            sc = lambda x: scale(x, lim)  # noqa: E731
             d = te - ts
             out.append(f"## {i}")
-            if (b["turn"] or b["emo"] == "strike") and i == b["a"]:
+            if (b["turn"] or (b["emo"] == "strike" and not docs)) and i == b["a"]:
                 out.append("# TURN"); sm["turns"] += 1
             p = ((ts + te) / 2 - t0) / max(t1 - t0, 1e-6)
-            mean = l0 + (l1 - l0) * p
+            mean = sc(l0 + (l1 - l0) * p)
             pause = te - max(vo[i - 1][1], ts)
-            side = (b["emo"] in QUIET and b["side"] and pause >= SIDE_PAUSE and d - pause >= 1.5
+            side = (b["emo"] in QUIET and b["side"] and pause >= sc(SIDE_PAUSE) and d - pause >= sc(1.5)
                     and (prev is None or not prev["side"])
-                    and (side_t == 0 or side_t + min(pause, SIDE_MAX) <= SIDE_SHARE * (t1 - t0))
-                    and sm["side_s"] + min(pause, SIDE_MAX) <= SIDE_SHARE * te)  # plan.py's limit is 30%
-            side_len = min(max(pause, SIDE_MIN), SIDE_MAX) if side else 0.0
+                    and (side_t == 0 or side_t + min(pause, sc(SIDE_MAX)) <= SIDE_SHARE * (t1 - t0))
+                    and sm["side_s"] + min(pause, sc(SIDE_MAX)) <= SIDE_SHARE * te)  # plan.py's limit is 30%
+            side_len = min(max(pause, sc(SIDE_MIN)), sc(SIDE_MAX)) if side else 0.0
             main = d - side_len
             fixed = b["at"].get(i, [])
-            ls = lengths(main, mean, i, ramp=b["emo"] in ("build", "chase"))  # shorter and shorter as tension rises
+            ls = lengths(main, mean, i, ramp=b["emo"] in ("build", "chase"), lim=lim)  # shorter as tension rises
             if b["emo"] == "release" and i == b["a"]:  # the shot right after the climax is the long one
                 ls.insert(0, ls.pop(ls.index(max(ls))))
-            if len(ls) < len(fixed) and main / len(fixed) >= 1.2:
+            if len(ls) < len(fixed) and main / len(fixed) >= lim[1]:
                 ls = [main / len(fixed)] * len(fixed)
             shots = []
             for j, x in enumerate(ls):
@@ -359,13 +396,13 @@ def expand(text, starts, vo, end=None):
                     a = {**{m_[0]: m_[1] for m_ in re.findall(r"A(\d)=(\S+)", b["aud"])}, **a}
                     if "7" not in a and mood and mood != music:
                         a["7"] = mood
-                    if b["emo"] == "strike" and "8" not in a:
+                    if b["emo"] == "strike" and "8" not in a and not docs:
                         a["8"] = "hit"; sm["hit"] += 1
-                    if b["emo"] == "chase" and "8" not in a:
+                    if b["emo"] == "chase" and "8" not in a and not docs:
                         a["8"] = "whoosh"; sm["whoosh"] += 1
                     first = False
-                if not is_side and "6" not in a and t - last_nat >= NAT_GAP and x >= 1.5 and (kw := nat(flt)) \
-                        and kw != last_nat_kw:
+                if "6" not in a and t - last_nat >= NAT_GAP and x >= 1.5 and (kw := nat(flt)) \
+                        and (kw != last_nat_kw or t - last_nat >= 2 * NAT_GAP):
                     a["6"] = kw; last_nat, last_nat_kw = t, kw; sm["a6"] += 1
                 elif "6" in a:
                     last_nat, last_nat_kw = t, a["6"]
@@ -406,7 +443,7 @@ def main_expand(folder):
     cues, vo, vmsg = plan.narration(folder, wait=False)
     work = plan.ROOT / ".work" / "doc_edit" / plan.video_key(folder.parent)
     out = next((Path(a[6:]) for a in sys.argv if a.startswith("--out=")), work / "spec.txt")
-    spec, sm = expand(beats_text(work), [c.t for c in cues], vo)
+    spec, sm = expand(beats_text(work), [c.t for c in cues], vo, vtype=(parse_name(folder.parent) or {}).get("code"))
     out.write_text("# generated by story.py expand from the beat sheet: edit the beats, expand again\n" + spec, "utf-8")
     emo = ", ".join(f"{k} {v}" for k, v in sm["emo"].items())
     print(f"expand: {len(cues)} sentences -> {sm['shots']} shots (beats: {emo}); side shots {sm['side']} "
@@ -472,6 +509,44 @@ def selftest():
     assert any(e["track"] == 6 for s in s3 for e in s["audio"])  # breathing on the resting close-up
     assert all(1.2 <= s["dur"] <= 6.5 for s in slots if s["line"] > 2), [s["dur"] for s in slots]
     assert sm["turns"] == 1 and sm["hit"] == 1 and sm["off"] == 1
+    # user 2026-12-15: an f_ film cuts 4-12 s after the intro (vtypes.SHOT); the raw hook keeps its own lengths
+    long_starts = [0.0, 8.0, 16.0, 40.0, 64.0, 80.0, 92.0, 120.0]
+    long_vo = [(t, t + 6.0) for t in long_starts]
+    fend = plan.film_end(150.0, long_vo)  # expand ends the film <= 8 s after the last word
+    fspec, fsm = expand(text, long_starts, long_vo, end=fend, vtype="f2")
+    fe, fi, fb = plan.parse_spec(fspec)
+    body = [s for s in plan.build(long_starts, fend, fb, fi) if s["line"] > 2]
+    assert all(3.0 <= s["dur"] <= 15.0 for s in body) and sum(s["dur"] for s in body) / len(body) > 6.0, \
+        [s["dur"] for s in body]
+    abody = [s for s in plan.build(long_starts, fend, plan.parse_spec(expand(text, long_starts, long_vo, end=fend)[0])[2],
+                                   fi) if s["line"] > 2]
+    # f_ = docs: the same strike / chase beats add no designed hit, riser, whoosh, music drop or automatic turn
+    assert [fsm[k] for k in ("hit", "riser", "whoosh", "off", "turns")] == [0] * 5, fsm
+    assert story2_start("Intro 0:00–1:30 · Chapter 1 a 01:30–09:00 · Chapter 2 b 09:00–17:00") == 540.0
+    assert len(abody) > len(body), (len(abody), len(body))  # the same beats cut faster in a fa_ film
+    # user 2026-12-16: an f_ intro is a docs intro, 3-8 s shots on the narrator (vtypes.INTRO); fa_ keeps 1.2-6 s
+    docs = ("# REGION africa\n# INTRO @6\n>> 1-5 wonder\n[L] Lioness walks | sp=lion act=walk size=wide\n"
+            "[L] Lioness looks | sp=lion act=look size=close_up\n[L] Lioness drinks | sp=lion act=drink size=medium\n"
+            "[L] Lioness rests | sp=lion act=rest size=medium\n>> 6-8 calm\n[L] Lioness sleeps | sp=lion act=sleep size=wide\n"
+            "[L] Lioness yawns | sp=lion act=rest size=close_up\n[L] Lioness grooms | sp=lion act=groom size=medium\n"
+            "[L] Lioness sits | sp=lion act=look size=wide\n")
+    def di(vt):
+        _, i, b = plan.parse_spec(expand(docs, long_starts, long_vo, end=fend, vtype=vt)[0])
+        return [s["dur"] for s in plan.build(long_starts, fend, b, i) if s.get("intro")]
+    fi_, ai_ = di("f2"), di(None)
+    assert all(2.0 <= d <= 12.0 for d in fi_) and sum(fi_) / len(fi_) >= 4.0, fi_
+    assert len(ai_) > len(fi_) and max(ai_) <= 10.0, (ai_, fi_)
+    # review 2026-12-15: a beat across the intro end takes each sentence's own range (plan.py judges per slot);
+    # the clock form '# INTRO m:ss' counts too
+    for head in ("# INTRO @4", "# INTRO 00:40.00"):
+        cross = (f"# REGION africa\n{head}\n>> 1-2 raw\n## 1\n* | hook a | real | sp=none size=wide |\n## 2\n"
+                 "* | hook b | real | sp=none size=wide |\n>> 3-8 calm\n[L] Lioness rests | sp=lion act=rest size=close_up\n"
+                 "[L] Lioness watches | sp=lion size=wide\n[L] Lioness yawns | sp=lion act=rest size=medium\n")
+        ce, ci, cb = plan.parse_spec(expand(cross, long_starts, long_vo, end=fend, vtype="f2")[0])
+        cs = plan.build(long_starts, fend, cb, ci)
+        for s in cs:
+            s["lim"] = shot_lim("f2_en_africa_151226_1", s.get("intro"))
+        plan.check_rhythm(cs)  # raises on a fa_-length shot judged by the f_ body bounds
     for bad, why in (("# REGION africa\n>> 1-7 calm\nx | sp=none\n", "missing [8]"),
                      (">> 1-8 calm\nx | sp=none\n>> 8 tense\ny | sp=none\n", "two beats"),
                      (">> 1-8 happy\nx | sp=none\n", "emotion")):
@@ -487,8 +562,33 @@ def selftest():
     n4 = [s["need"] for s in plan.build(starts, e4 or 64.0, b4, i4)]
     assert len(n4) > 8 and all(n4[k] not in n4[max(0, k - SPACING):k] for k in range(len(n4))) and not sm4["repeat"], n4
     assert expand("# REGION africa\n>> 1-8 calm\n" + pool(2), starts, vo, end=64.0)[1]["repeat"] == ["1-8"]
+    # natural sound (user 2026-12-15: dense, but only what a microphone there would hear)
+    for flt, want in (("sp=lion act=call size=wide", "call"), ("sp=lion act=walk size=wide", None),
+                      ("sp=lion act=walk size=medium", "footsteps,grass"), ("sp=zebra act=run size=aerial", None),
+                      ("sp=zebra act=run size=wide count=many", "herd"), ("sp=lion act=fight size=close_up", "growl"),
+                      ("sp=none size=wide", None), ("sp=lion act=rest size=close_up", "breathing"),
+                      ("sp=lion act=walk", "footsteps,grass"), ("sp=monkey act=climb size=medium", "rustle"),
+                      ("sp=eagle act=fly size=wide", None), ("sp=eagle act=fly size=close_up", "wings"),
+                      ("sp=cheetah act=run size=wide", "footsteps"), ("sp=zebra act=fight size=medium", "footsteps"),
+                      ("sp=zebra act=walk size=wide count=many", None),
+                      ("sp=lion act=chase size=wide count=few", "footsteps"),  # a pack is no hoofed herd
+                      ("sp=african_wild_dog act=run size=wide count=many", "footsteps")):
+        assert nat(flt) == want, (flt, nat(flt), want)
+    walk = ("# REGION africa\n>> 1-8 observe\n[L] Lioness walks | sp=lion act=walk size=medium\n"
+            "[L] Lioness drinks | sp=lion act=drink size=close_up\n[L] Lioness on the ridge | sp=lion act=walk size=wide\n"
+            "~ A bee eater calls | real | sp=bird act=call size=close_up\n")
+    ws, wsm = expand(walk, long_starts, long_vo, end=fend, vtype="f2")
+    we, wi, wb = plan.parse_spec(ws)
+    a6 = [(s["start"], e["kw"]) for s in plan.build(long_starts, fend, wb, wi) for e in s["audio"] if e["track"] == 6]
+    assert len(a6) >= 8 and ["drinking"] in [k for _, k in a6] and all(b[0] - a[0] >= NAT_GAP - 1e-6 for a, b in zip(a6, a6[1:])), a6
+    assert all(b[0] - a[0] >= 2 * NAT_GAP - 1e-6 for a, b in zip(a6, a6[1:]) if a[1] == b[1]), a6
+    assert ["call"] in [k for _, k in a6], a6  # the side shot's bird gets its own voice
     hl = lengths(9.0, 1.5, 0)
     assert len(hl) >= 5 and abs(sum(hl) - 9.0) < 1e-9 and min(hl) >= 1.2 and max(hl) - min(hl) > 0.4
+    for total, mean in ((30.0, scale(1.9, SHOT[2])), (30.0, scale(1.4, SHOT[2])), (13.0, 5.0)):
+        fl = lengths(total, mean, 0, ramp=True, lim=SHOT[2])  # f_ chase: never under 4 s
+        assert 4.0 - 1e-6 <= min(fl) and max(fl) <= 12.0 + 1e-6 and abs(sum(fl) - total) < 1e-6 and len(fl) > 1, fl
+    assert min(lengths(30.0, 1.9, 0, ramp=True)) >= 1.2  # fa_ chase flashes keep >= 1.2 s
     print("selftest ok")
 
 

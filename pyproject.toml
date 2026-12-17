@@ -25,7 +25,5 @@ dependencies = [
 dvr = "dvr_cowork.cli:main"
 
 [tool.setuptools]
-packages = ["dvr_cowork", "dvr_cowork.fullai"]
+packages = ["dvr_cowork"]
 
-[tool.setuptools.package-data]
-"dvr_cowork.fullai" = ["config.toml"]

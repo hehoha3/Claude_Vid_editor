@@ -44,10 +44,23 @@ color_pushed = "Pink"
 work_dir = ".work"
 models_dir = ".models"
 ai_video = 'D:\AI_video'      # AI-generated clips root on THIS machine (Z:\Unseen is the shared read-only drive)
-audio_lib = 'D:\Audio_lib'    # Epidemic Sound / Suno downloads on THIS machine (audio-expert scripts/fetch.py)
+audio_lib = 'D:\Audio_lib'    # Suno downloads on THIS machine (audio-expert scripts/fetch.py)
 
 [workspaces]
 # Channel folders, one sub folder per video (D:\Chann_shadowCanopy\demo_4\audios ...). Every folder matching a glob is
 # a workspace with its own clip ledger (.work/doc_edit/ledgers/<workspace>.json): a new channel = create the folder.
 globs = ['D:\Chann_*']
 recent = 3                    # (user 2026-12-11: 6 -> 3, frozen library used up) a new video never reuses clips on Edit/Open of the last N videos of its workspace
+
+[genmax]
+# Narrator voices via GenMax (https://api.genmax.io, docs https://genmax.io/llms.txt), user 2026-12-17.
+# Key: .secrets/genmax.key (git-ignored). Script: .claude/skills/create-doc-mov/scripts/genmax_voice.py
+provider = "elevenlabs"
+model_id = "eleven_multilingual_v2"   # eleven_v3 accepts stability only 0.0 / 0.5 / 1.0
+format = "mp3"
+default = { en = "en1", es = "es1" }  # the voice a video gets from its folder language; --voice <name> overrides
+
+[genmax.voices]
+# name = language + number (es2, en3 ...): the letters are the language_code. stability 0.5 = "Natural" (on dinh tu nhien)
+en1 = { voice_id = "N2lVS1w4EtoT3dr4eOWO", speed = 1.14, stability = 0.5 }
+es1 = { voice_id = "l1zE9xgNpUTaQCZzpNJa", speed = 0.93, stability = 0.5 }

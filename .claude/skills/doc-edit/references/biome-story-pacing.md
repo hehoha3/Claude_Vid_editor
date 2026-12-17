@@ -5,7 +5,7 @@ they never supply species, events, humidity, colour or sound effects: those come
 Congo = `rainforest` but only Congo species, places and sounds (no jaguar / caiman in Africa, no Amazon LUT on savanna).
 Hook rules, headers and rhythm: `edit-grammar.md`.
 
-## Hook first (both biomes)
+## Hook first (style 1; style 2 uses only the space, light and terrain notes below)
 - First 10 s: one visible event (a turn, prey leaving frame, a rival arriving, a short standoff). Then, by 10-20 s,
   a wide / medium that shows predator, prey, distance and way out. Start at the conflict and step back in time with a
   clear transition if needed. By 1:30: central question, main animal, current risk, 2-3 images promising later stories;

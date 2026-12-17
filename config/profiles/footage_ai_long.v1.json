@@ -12,11 +12,6 @@
     "congo",
     "himalaya"
   ],
-  "runtime": {
-    "default_minutes": 60,
-    "min_minutes": 25,
-    "max_minutes": null
-  },
   "note": "Describes the route only. Every 1h number (intro, tracks, bins, plan) stays in dvr_cowork, doc-edit SKILL.md and the scripts.",
   "capabilities": {
     "footage_scan": true,

@@ -5,10 +5,9 @@ User 2026-11-13: the generated clips of a video live ONLY in its own <video>\\sh
 shot_id; one-time: never tagged, never filed, never another video's slot). The region _check is the shared library
 folder (`/doc-edit ingest`), never read here.
 
-    .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/after_gen.py finish <video folder>
+    .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/after_gen.py finish <video folder> [--no-seedance]
         prep, then plan --sub-broad -> place --fill -> gen_swap --apply -> gaps -> fill-report -> reframe --fill-only (letterbox zoom) -> light.py plan + apply -> the 4 black fades
-        (each Resolve write backs up first); full-AI (<video>\\.production): ai shots-ready --apply only, Claude goes on
-        with references/full-ai.md B
+        (each Resolve write backs up first)
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/after_gen.py prep <video folder>
         only the check: jobs check of <video>\\shots (still copying / broken / not a prompt of this video) + decide ingest
 
@@ -22,13 +21,14 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path[:0] = [str(ROOT)]
 sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)  # a log file shows each step as it ends
 from dvr_cowork import jobs  # noqa: E402
-from dvr_cowork.prompt_rules import prompt_rows  # noqa: E402  missing-prompt.txt (or an older video's .csv)
+from dvr_cowork.prompt_rules import prompt_rows  # noqa: E402  missing-prompt.txt (Seedance blocks included) or an older video's .csv
 from dvr_cowork.resolve_ops import use_channel  # noqa: E402
 from dvr_cowork.videokey import video_key  # noqa: E402
 from dvr_cowork.vtypes import shot_media  # noqa: E402
 
 PY = str(ROOT / ".venv/Scripts/python.exe")
 SK = ROOT / ".claude/skills"
+NO_SEED = [x for x in sys.argv if x == "--no-seedance"]  # user 2026-12-15: intro takes the film's other generated clips
 
 
 def run(args, keep=r".", last=6, env=None):
@@ -68,23 +68,11 @@ def prep(vdir):
     return key  # shots\ clips are never tagged (user 2026-11-12 / 2026-11-13)
 
 
-def finish_full_ai(vdir):
-    """User 2026-11-24: full-AI films take the same /doc-edit after-gen-vid. The engine part runs here (ingest ->
-    body on V1/A1 -> hook contact sheets); Claude then reviews the hook, picks the sounds and runs `ai finish`
-    (doc-edit references/full-ai.md B, steps 2-5)."""
-    run(["-m", "dvr_cowork", "ai", "shots-ready", vdir, "--apply"], keep=r'"(technical_pass|placed|verified|backup|black_fades)"',
-        last=20)
-    print(f"after-gen-vid {vdir.name} (full-AI): shots on the timeline -> hook review + sound picks + `ai finish` "
-          "(references/full-ai.md B 2-5)")
-
-
 def finish(vdir):
-    if (vdir / ".production").is_dir():
-        return finish_full_ai(vdir)
     key = prep(vdir)  # one call (2026-11-14): the check stops the run on copying / broken clips
     tl = os.environ["DVR_TIMELINE"]
     print("[2] plan --sub-broad (whole V1)")
-    run([SK / "doc-edit/scripts/plan.py", vdir / "audios", "--sub-broad"], keep=r"^generated|^shots/|spec errors|WARNING slot",
+    run([SK / "doc-edit/scripts/plan.py", vdir / "audios", "--sub-broad", *NO_SEED], keep=r"^generated|^shots/|spec errors|WARNING slot",
         last=15)  # DVR_CHANNEL: set by use_channel, inherited
     md = vdir / "plan.md"
     if md.exists():  # its 3rd line = the status counts; read only the head of a long plan.md
@@ -119,7 +107,7 @@ def finish(vdir):
 
 
 if __name__ == "__main__":
-    a = sys.argv[1:]
+    a = [x for x in sys.argv[1:] if x != "--no-seedance"]
     if len(a) < 2 or a[0] not in ("prep", "finish"):
         raise SystemExit(__doc__)
     v = Path(a[1])

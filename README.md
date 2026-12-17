@@ -30,20 +30,24 @@ trong mục 5.
 | Xem phim và nói chỗ cần sửa | Đặt hình, nhạc, tiếng động, chỉnh màu, sửa theo lời bạn |
 | Bấm duyệt | Xuất file phim, viết tiêu đề / mô tả / tags, đăng lên YouTube ở chế độ **riêng tư** |
 
-**Ba loại video** (từ 2026-11-12). Loại nằm ngay trong tên folder; thời lượng do bạn chọn, 8–180 phút, loại nào cũng được:
+**Loại video = nguồn hình × thể loại kể** (user 2026-12-16; full-AI đã bỏ 2026-12-15). Tên folder luôn ghi cả hai
+(`f1`, `f2`, `fa1`, `fa2`); tên cũ `f_`, `fa_` hoặc không tiền tố = thể loại 1. Thời lượng do bạn chọn, từ 25 phút:
 
-| Loại | Tiền tố folder | Hình ảnh từ đâu |
+| | Thể loại 1 (mặc định): kể chuyện, có xung đột | Thể loại 2: phim tài liệu |
 |---|---|---|
-| **footage** | `f_` | Chỉ kho footage quay thật, không clip AI |
-| **footage+AI** | `fa_` | Kho footage quay thật, clip AI tối đa 20 % thời lượng hình, chỉ trong 21 phút đầu |
-| **full-AI** | `a_` | Toàn bộ shot do bạn tạo bằng AI theo câu lệnh của Claude |
+| **`f`**: chỉ footage quay thật | `f1` | `f2` |
+| **`fa`**: footage + clip AI (tối đa 20 % thời lượng hình) | `fa1`: AI chỉ trong story 1 (intro: footage + clip Seedance của story 1) | `fa2`: Seedance chỉ trong intro, thân phim toàn footage |
+
+- **Thể loại** quyết định cách viết (`storycraft.md` / `docs-craft.md`), intro, độ dài shot, nhạc, SFX, cách nối cảnh trên V1.
+- **Nguồn** quyết định có clip AI không, có câu lệnh (prompt) không, có lấp hết slot ngay không.
+- Công cụ tạo clip (`vtypes.GENS`): `fa1` Seedance 66 s cho cảnh hành động mạnh nhất của story 1 + Muse cho các slot
+  thiếu còn lại; `fa2` Seedance tối đa 66 s cho intro (còn dư thì tiết kiệm), Muse thêm sau; `f1`, `f2` không có.
 
 Phim tối thiểu 25 phút, không giới hạn trên; thời lượng thật trong khoảng N × 5/6 đến N × 1.5 (1h → 50–90p, 2h → 100–180p, tuỳ câu chuyện).
-Số câu chuyện (story) tính theo thời lượng: `.\dvr.cmd profile stories --minutes 60`. Từ 2 story,
+Thể loại 1: số câu chuyện (story) tính theo thời lượng (`.\dvr.cmd profile stories --minutes 60 --type fa1`), từ 2 story,
 mỗi story 5–12 phút (Story 1 dài nhất). Ví dụ 30 phút: 3, 4 hoặc 5 story; 60 phút: 6, 7 hoặc 8 story.
-Intro 30 giây nếu phim dưới 20 phút, 1:30 nếu từ 20 phút.
-
-**Bốn vùng.** Loại nào cũng làm được ở vùng nào:
+Thể loại 2: số chương và độ dài từng chương theo nội dung (docs-craft.md), không dùng SFX thiết kế (hit / riser / whoosh).
+Intro: thể loại 1 30–75 s, thể loại 2 80–100 s.
 
 | Vùng | Là gì |
 |---|---|
@@ -51,9 +55,6 @@ Intro 30 giây nếu phim dưới 20 phút, 1:30 nếu từ 20 phút.
 | `africa` | Sa mạc, đồng cỏ savanna châu Phi |
 | `frozen` | Núi tuyết, núi cao, băng tuyết, vùng cực (tên cũ `himalaya`; footage thật ở `Z:\AI Document`) |
 | `ocean` | Đại dương (đang tắt) |
-
-> Video full-AI ở vùng `amazon` / `africa` còn thiếu "bộ khoá câu lệnh" (quy định chung cho mọi prompt của vùng đó).
-> Khi bạn làm loại này, Claude sẽ nhắc bạn bổ sung trước.
 
 ---
 
@@ -125,7 +126,7 @@ Lệnh thứ 4 tải bộ nhận dạng giọng nói (khoảng 1 GB), nên có t
 Mở file `D:\Claude_editor\config.toml` bằng **Notepad** (chuột phải > Open with > Notepad). Tìm và sửa nếu máy bạn
 khác:
 - `ai_video = 'D:\AI_video'`: nơi bạn lưu clip AI.
-- `audio_lib = 'D:\Audio_lib'`: nơi lưu nhạc / tiếng động tải về (Epidemic Sound, Suno).
+- `audio_lib = 'D:\Audio_lib'`: nơi lưu nhạc / tiếng động tải về (Suno).
 - `globs = ['D:\Chann_*']`: nơi chứa các thư mục kênh.
 
 Lưu file (Ctrl+S). Để nguyên mặc định cũng được nếu máy bạn dùng đúng các ổ đĩa đó.
@@ -147,7 +148,7 @@ Mở DaVinci Resolve và mở một project bất kỳ, rồi:
 ```powershell
 cd D:\Claude_editor
 .\dvr.cmd doctor
-.venv\Scripts\python.exe -m unittest discover -s dvr_cowork\fullai\tests -t .
+.venv\Scripts\python.exe -m unittest discover -s dvr_cowork\tests -t .
 ```
 Đúng: lệnh `doctor` có dòng Resolve ghi **`[OK]`**; lệnh thứ ba kết thúc bằng chữ **`OK`**.
 
@@ -168,17 +169,12 @@ chỉ phần việc của nó không chạy, phần còn lại vẫn dựng phim
 
 | Công cụ | Claude dùng để | Cần không? |
 |---|---|---|
-| **Epidemic Sound** | Tìm và tải nhạc / tiếng động kho còn thiếu vào `D:\Audio_lib` | Nên có (nhóm có gói đăng ký) |
-| **Suno** | Tạo nhạc intro riêng khi Epidemic không có bài vừa ý | Tuỳ chọn, tốn credit tài khoản chung |
+| **Suno** | Tạo nhạc / tiếng động kho còn thiếu vào `D:\Audio_lib` | Nên có, tốn credit tài khoản chung |
 | **DaVinci Resolve MCP** | Các thao tác Resolve lặt vặt ngoài script | Nên có |
 | **PhotoCraft** | Lệnh `/thumbnail` | Chỉ khi làm thumbnail |
 
-**a) Epidemic Sound** (kết nối qua tài khoản claude.ai, không cần lệnh):
-1. Vào **https://claude.ai** > **Settings** > **Connectors** > tìm **Epidemic Sound** > **Connect** > đăng nhập tài
-   khoản Epidemic của nhóm (hỏi trưởng nhóm).
-2. Claude Code phải đăng nhập **đúng tài khoản claude.ai đó** (bước 2.8). Mở lại Claude.
-3. **Bắt buộc trước khi đăng video:** vào trang tài khoản Epidemic Sound, mục kết nối kênh (**Channels**), thêm
-   **từng kênh YouTube** của bạn. Kênh chưa được thêm thì YouTube sẽ báo bản quyền (Content ID) mọi bài nhạc Epidemic.
+**a) Epidemic Sound:** không dùng nữa (2026-12-17). Không cần kết nối; máy nào còn file `[es-...]` trong
+`D:\Audio_lib` thì hệ thống tự bỏ qua chúng.
 
 **b) Suno** (dán vào PowerShell, đang ở `D:\Claude_editor`):
 ```powershell
@@ -201,17 +197,17 @@ Hiện `False`: bỏ qua, các script của hệ thống vẫn điều khiển R
 **d) PhotoCraft** (chỉ cho `/thumbnail`): cài vào thư mục mặc định. Kiểm tra:
 `Test-Path "C:\Program Files\PhotoCraft\photocraft-cli.exe"` phải hiện `True` (cài chỗ khác thì `/thumbnail` báo lỗi).
 
-**e) Cho phép Claude dùng công cụ.** Lần đầu Claude gọi Epidemic / Suno, màn hình hỏi quyền:
-- Tìm kiếm, tải Epidemic, xem credit Suno (`account-usage`), chờ / xem bài Suno: chọn **Yes, and don't ask again**.
+**e) Cho phép Claude dùng công cụ.** Lần đầu Claude gọi Suno, màn hình hỏi quyền:
+- Xem credit Suno (`account-usage`), chờ / xem bài Suno: chọn **Yes, and don't ask again**.
 - Tạo bài Suno (`audio-create`) và tải bài Suno (`audio-download`): chọn **Yes** từng lần, đừng cho phép luôn, vì
   tốn credit.
 
 **f) Nhạc tải tay** (Envato, Storyblocks...; không dùng Pixabay nữa): khi `/doc-edit done`, Claude tự ghi danh sách license vào
 `audio_licenses.md` của video. Để file nhạc được nhận ra, giữ giấy license cạnh nó:
 - Storyblocks: giữ nguyên tên file có `-SBA-<số>`, file `... Storyblocks.pdf` ở cùng thư mục hoặc thư mục cha.
-- Epidemic / Suno: Claude tự tạo file `<tên bài>.license.txt` khi tải, không cần làm gì.
+- Suno: Claude tự tạo file `<tên bài>.license.txt` khi tải, không cần làm gì.
 
-**g) Kiểm tra:** `claude mcp list` trong PowerShell (hoặc `/mcp` trong Claude). Đúng: các dòng **Epidemic Sound**,
+**g) Kiểm tra:** `claude mcp list` trong PowerShell (hoặc `/mcp` trong Claude). Đúng: các dòng
 **suno**, **DaVinci Resolve** có dấu **✔ Connected**. Dòng khác báo lỗi (ví dụ `filmcraft`) mà bạn không dùng thì kệ nó.
 
 ---
@@ -277,17 +273,16 @@ Gỡ kênh chỉ xoá trên máy này, thư mục kênh vẫn giữ nguyên. Mu�
 
 ```
 D:\Chann_1_ShadowCanopy\          <- thư mục một kênh (tự tạo khi đăng nhập YouTube)
-    fa_amazon_051126_1\           <- một video: <loại>_<vùng>_<ngàyThángNăm>_<số thứ tự>
+    fa1_es_amazon_051126_1\        <- một video: <loại><thể loại>_<giọng>_<vùng>_<ngàyThángNăm>_<số thứ tự>
         audios\                   <- kịch bản (Claude viết) + giọng đọc của bạn
-        voice\                    <- (full-AI) giọng đọc 1.mp3, 2.mp3 ...
-        shots\                    <- (fa_ / a_) clip AI bạn tạo cho video này, tên = shot_id (c1v1_7.mp4);
+        shots\                    <- (fa1 / fa2) clip AI bạn tạo cho video này, tên = shot_id (c1v1_7.mp4);
                                      shots\intro.mp4 (tuỳ chọn) = intro kênh, được render trước phim
         thumb\                    <- thumbnail (/thumbnail); done.jpg = bản bạn chọn để đăng
         Done_<video>.mp4          <- file phim xuất ra (/doc-edit done)
     _done\                        <- bạn tự kéo video đã xong vào đây
     _pushed\                      <- thư mục riêng của bạn: Claude không bao giờ đụng vào
 ```
-- **Tên video**: `fa_africa_121126_2` = footage+AI, vùng africa, ngày 12/11/2026, video thứ 2 trong ngày của kênh.
+- **Tên video**: `fa2_en_africa_121126_2` = footage+AI, thể loại 2 (tài liệu), giọng tiếng Anh, vùng africa, ngày 12/11/2026, video thứ 2 trong ngày của kênh.
   Claude tự đặt tên. Video cũ không có tiền tố (`africa_101126_1`, `himalaya_101126_3`) vẫn chạy như trước.
 - **Giọng đọc**: mỗi dòng của kịch bản là một file, đánh số 1, 2, 3... đúng thứ tự (`1.mp3` = dòng 1).
 - **Clip AI**: lưu đúng tên ở mã `shot_id` đầu mỗi khối prompt của `missing-prompt.txt`: `c<kênh>v<video>_<số>`, ví dụ câu lệnh số 7 của
@@ -298,11 +293,15 @@ D:\Chann_1_ShadowCanopy\          <- thư mục một kênh (tự tạo khi đă
 - **Một timeline `channN_vidK` cho mỗi video** (Channel N, video thứ K trong ngày; project ngày `vid_DDMMYY`): đây là bản dựng. Các bản sao lưu tên `channN_vidK_bak_...` (Claude tạo trước khi sửa lớn) giúp
   quay lại khi cần.
 - **Các bin** (thư mục trong Media Pool): `1. Other_roll`, `2. Attack_roll`, `3. Run_roll` (hình theo hành động),
-  `4. Audio` (giọng đọc, nhạc, tiếng động), `5. Graphics` (phụ đề), `6. Timeline`; video footage / footage+AI có thêm
-  `7. Open/vidK` chứa các shot của đoạn mở đầu.
-- **Các track âm thanh**: A1 tiếng gốc của clip (footage / footage+AI để trống; full-AI: tiếng của shot ở -12 dB),
+  `4. Audio` (giọng đọc, nhạc, tiếng động), `5. Graphics` (phụ đề), `6. Timeline`, `7. Open/vidK` chứa các shot của
+  đoạn mở đầu.
+- **Các track âm thanh**: A1 tiếng gốc của clip (footage / footage+AI để trống),
   A2 giọng đọc, A3–A4 nền không khí, A5 nền thứ ba (chim / chuyển nhạc), A6 tiếng tự nhiên, A7 nhạc, A8 tiếng động
   tự nhiên, A9 tiếng động thiết kế (riser → impact ở 0:00).
+- **A6 dày ở cả hai loại** (từ 2026-12-15): hầu hết shot có con vật đều có tiếng tự nhiên, cách nhau ≥ 4 s (cùng một
+  tiếng lặp lại sau ≥ 8 s), chỉ thứ micro ở đó nghe được: tiếng kêu ở mọi cỡ cảnh; foley (bước chân, ăn, uống, thở,
+  sột soạt) chỉ close_up / medium; cảnh wide chỉ khi chạy (đàn / bước chân); aerial không có. Phim `frozen` giữ luật
+  cũ (A6 = gió, chim ở đầu / cuối story). A9 (riser / hit / whoosh) vẫn chỉ ở chỗ đổi trạng thái.
 
 ---
 
@@ -312,37 +311,31 @@ Mở **DaVinci Resolve** (Claude cần Resolve đang mở), rồi mở **Claude*
 chat của Claude. Mỗi lệnh bắt đầu bằng dấu `/`. Claude trả lời bằng tiếng Việt và luôn nói rõ bước tiếp theo bạn cần
 làm.
 
-### Bước 0: Kịch bản (cả ba loại)
+### Bước 0: Kịch bản (cả hai loại)
 
 Gõ: **`/create-doc-mov Chann_1`**. Muốn dựa theo một video mẫu: **`/create-doc-mov Chann_1 <link YouTube>`**.
 
 Claude hỏi loại video + vùng + thời lượng (nếu bạn chưa nói), tìm video đang hot, đưa 3 ý tưởng để bạn chọn, tạo
-folder video (`f_` / `fa_` / `a_`...) rồi viết kịch bản vào `audios\`. Bạn đọc kịch bản rồi **tạo giọng đọc**: mỗi
+folder video (`f1` / `f2` / `fa1` / `fa2`...) rồi viết kịch bản vào `audios\`. Bạn đọc kịch bản rồi **tạo giọng đọc**: mỗi
 dòng của file `transcript` là một file mp3, đặt tên theo số.
 
-### 5.1 Video footage (`f_`) và footage+AI (`fa_`)
+### 5.1 Video footage (`f1`, `f2`) và footage+AI (`fa1`, `fa2`)
 
 | Lần | Bạn gõ | Claude làm | Bạn làm tiếp |
 |---|---|---|---|
-| 1 | `/doc-edit D:\Chann_1_ShadowCanopy\fa_amazon_051126_1` | Đặt giọng đọc + phụ đề, chọn footage cho từng câu, dựng intro + thân phim; `fa_`: viết câu lệnh cho các shot **THIẾU** của intro + story 1. Rồi dừng | `fa_`: tạo clip AI theo câu lệnh, lưu vào `shots\` đúng tên `shot_id`. Clip có logo: `/doc-edit logo` rồi `/doc-edit delogo` |
-| 2 | `fa_`: `/doc-edit after-gen-vid <video>`; không tạo clip / phim `f_`: `/doc-edit fill-THIEU <video>` | Đặt mỗi clip vào đúng chỗ của nó, lấp nốt chỗ THIẾU bằng footage có sẵn, chỉnh màu, kiểm tra khung hình. Rồi dừng | Xem phim trong Resolve, nói chỗ cần sửa |
+| 1 | `/doc-edit D:\Chann_1_ShadowCanopy\fa1_es_amazon_051126_1` | Đặt giọng đọc + phụ đề, chọn footage cho từng câu, dựng intro + thân phim; `fa1`: viết câu lệnh cho các shot **THIẾU** của story 1 + Seedance; `fa2`: chỉ câu lệnh Seedance cho intro. Rồi dừng | `fa1` / `fa2`: tạo clip AI theo câu lệnh, lưu vào `shots\` đúng tên `shot_id`. Clip có logo: `/doc-edit logo` rồi `/doc-edit delogo` |
+| 2 | `fa1` / `fa2`: `/doc-edit after-gen-vid <video>`; không tạo clip: `/doc-edit fill-THIEU <video>` (`f1` / `f2` bỏ qua bước này: lần 1 đã lấp đủ, chỉ báo slot chưa tốt) | Đặt mỗi clip vào đúng chỗ của nó, lấp nốt chỗ THIẾU bằng footage có sẵn, chỉnh màu, kiểm tra khung hình. Rồi dừng | Xem phim trong Resolve, nói chỗ cần sửa |
 | 3 | `/doc-edit done <video>` | Ghi license nhạc, xuất `Done_<video>.mp4` (có `shots\intro.mp4` thì intro kênh được ghép trước phim), viết `SEO.md` (3 tiêu đề, mô tả, tags) = xong video | Kiểm tra file phim |
 
-Clip AI chỉ nằm trong 21 phút đầu (câu lệnh tạo clip chỉ cho đoạn này, sau đó toàn footage có sẵn) và chiếm tối đa
-20 % thời lượng hình; phim `f_` không dùng clip AI. Màu tự chỉnh lại khi cần: `/doc-edit color`.
+`fa1`: clip AI chỉ nằm trong story 1 (intro: footage + clip Seedance của story 1; câu lệnh tạo clip chỉ cho đoạn này, sau đó toàn footage có sẵn);
+`fa2`: clip Seedance chỉ trong intro. Tối đa 20 % thời lượng hình; phim `f1` / `f2` không dùng clip AI. Màu tự chỉnh lại khi cần: `/doc-edit color`.
 
-**Mở đầu 0:00 (footage / footage+AI):** màn hình đen + tiếng dây đàn rít lên → cú impact (~0:01), shot mở đầu và
-nhạc intro vào đúng cú hit, narrator từ 0:03.6, rồi intro (30 giây nếu phim dưới 20 phút, 1:30 nếu từ 20 phút).
-Claude tự chọn cú impact (`D:\Audio_lib\SXF\impact`, hai phim cùng ngày không trùng). Phim full-AI mở bằng hook 30 s
-từ 0:00.
+**Độ dài shot** (`dvr_cowork/vtypes.py` `SHOT`, theo thể loại): thể loại 2 thân phim 4–12 s (plan.py báo lỗi < 3 s hoặc > 15 s, cảnh báo
+ngoài 4–12 s; intro 3–8 s); thể loại 1 1.2–6 s (lỗi < 0.8 s / > 10 s).
 
-### 5.2 Video full-AI (`a_`)
-
-| Lần | Bạn gõ | Claude làm | Bạn làm tiếp |
-|---|---|---|---|
-| 1 | `/doc-edit D:\Chann_3_WildPeril\a_frozen_051126_2` (đã có giọng đọc trong `voice\`) | Đặt giọng đọc + phụ đề, viết câu lệnh cho **mọi** shot (file `missing-prompt.txt`). Rồi dừng | Tạo toàn bộ clip theo câu lệnh, lưu vào `shots\` đúng tên `shot_id` (`c3v2_1.mp4`, `c3v2_2.mp4`...) |
-| 2 | Gõ lại **đúng lệnh trên** | Kiểm tra clip, đặt cả phim lên timeline: 30 giây mở đầu gay cấn, câu chuyện, nhạc, gió, chim hót. Rồi dừng | Xem phim. Shot nào hỏng: "làm lại 3, 7, 12" (Claude đưa lại câu lệnh), tạo lại, ghi đè file cũ |
-| 3 | `/doc-edit done <video>` | Xuất file phim (không chỉnh màu) + viết `SEO.md` = xong video | Kiểm tra file phim |
+**Mở đầu 0:00 (thể loại 1):** màn hình đen + tiếng dây đàn rít lên → cú impact (~0:01), shot mở đầu và
+nhạc intro vào đúng cú hit, narrator từ 0:03.6, rồi intro 30–75 s. Thể loại 2: hình vào từ đen ngay 0:00, không impact, intro 80–100 s (mở đầu theo một cảm xúc: yên tĩnh, kỳ thú, khó khăn, bí ẩn hoặc thay đổi; docs-craft.md).
+Claude tự chọn cú impact (`D:\Audio_lib\SXF\impact`, hai phim cùng ngày không trùng).
 
 **Mẹo:** lấy đường dẫn video bằng cách mở thư mục video trong Windows, bấm vào thanh địa chỉ ở trên, Ctrl+C, rồi dán
 vào sau `/doc-edit `.
@@ -363,7 +356,6 @@ Nói tự nhiên bằng tiếng Việt, kèm thời điểm (phút:giây) trên 
 | "đổi shot ở 00:43, đang có cá sấu" | Thay đúng một shot đó |
 | "shot ở 21:38 có logo góc trên trái" | Xoá logo |
 | "đoạn 12:00–14:00 cần căng hơn" | Gợi ý / sửa nhịp, nhạc |
-| "làm lại 3, 7, 12" (full-AI) | Đưa lại câu lệnh cho các shot đó |
 | "dùng title 2" | Đổi tiêu đề YouTube |
 | "nhớ là ..." | Ghi nhớ quy tắc cho các lần sau |
 | `/thumbnail` + kéo ảnh vào | Làm thumbnail 4K có chữ + logo kênh |
@@ -391,7 +383,6 @@ Thông thường **Claude tự nói lỗi và cách sửa** bằng tiếng Việ
 | Không thấy ổ `Z:` | Map lại ổ mạng (nhờ người quản lý) |
 | `No Gemini API key saved` | Làm lại mục 3.1 |
 | Lỗi đăng nhập YouTube (`not logged in`, `token invalid`, `revoked`) | Bảng ở mục 3.2 c, dòng "token hỏng" |
-| `No full-AI prompt locks for region ...` | Vùng đó chưa có bộ khoá câu lệnh full-AI: nhờ người kỹ thuật thêm (docs/SYSTEM.md mục 12) |
 | `Another writer owns ...` | Claude đang làm một việc khác trong Resolve: chờ xong |
 | `quotaExceeded` | Hết lượt YouTube miễn phí trong ngày: chờ khoảng 14–15 giờ chiều (giờ VN) |
 | Resolve chạy chậm dần | Nói với Claude "dọn bớt backup timeline" |

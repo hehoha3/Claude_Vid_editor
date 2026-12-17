@@ -19,20 +19,18 @@ def channel_of(path) -> str | None:
     return f"Chann_{m[1]}" if m else None
 
 
-EPIDEMIC_CHANNELS = {"Chann_2", "Chann_4"}  # user 2026-12-05 (was 2/3, then 2/5): only these channels may use Epidemic Sound audio
-
-
-def epidemic_blocked(path, channel) -> bool:
-    """True for an Epidemic Sound file (audio-expert names carry `[es-<id>]`) on a channel that has no Epidemic right."""
+def epidemic_blocked(path) -> bool:
+    """True for an Epidemic Sound file (old audio-expert names carry `[es-<id>]`): never used on any channel (user
+    2026-12-17, was Chann_2 / 4 only); kept as a guard for libraries that still hold old downloads."""
     p = str(path).lower()
-    return channel not in EPIDEMIC_CHANNELS and ("[es-" in p or "epidemic" in p)
+    return "[es-" in p or "epidemic" in p
 
 
 def day_project(name: str) -> str:
-    """[f_|fa_|a_]<region>_DDMMYY_N (or its work key <video>__Chann_N) -> the day project vid_DDMMYY that holds every
+    """[f1_|f2_|fa1_|fa2_|f_|fa_|a_]<region>_DDMMYY_N (or its work key <video>__Chann_N) -> the day project vid_DDMMYY that holds every
     film of every channel of that day (user 2026-11-06; before: vid_DDMMYY_N); any other name, vid_* included, stays
     itself."""
-    m = re.fullmatch(r"(?!vid_)(?:[a-z]+_)+(\d{6})(?:_\d+)?", str(name).split(SEP)[0], re.I)
+    m = re.fullmatch(r"(?!vid_)(?:[a-z]+[12]?_)+(\d{6})(?:_\d+)?", str(name).split(SEP)[0], re.I)
     return f"vid_{m[1]}" if m else str(name).split(SEP)[0]
 
 
@@ -70,7 +68,7 @@ def day_index(day: str, chann_dir, work=None) -> int:
     (the timeline channN_vidK takes K). With `work` (.work/doc_edit) the channel's keys
     <name>__Chann_N count too, and a plain key counts unless its name lives only in other channels (it may be this
     channel's film that went to _pushed, whose work folder must not be reused)."""
-    pat = re.compile(rf"^(?:[a-z]+_)+{day}(?:_(\d+))?$", re.I)
+    pat = re.compile(rf"^(?:[a-z]+[12]?_)+{day}(?:_(\d+))?$", re.I)
     root, ch = Path(chann_dir), channel_of(chann_dir)
     names = [q.name for base in (root, root / "_done") if base.is_dir()
              for q in base.iterdir() if q.is_dir() and q.name.lower() != "_pushed"]
@@ -149,6 +147,12 @@ def selftest():
         for d in ("Chann_1_a/africa_121126_1", "Chann_1_a/fa_africa_121126_2", "Chann_1_a/a_frozen_121126_3"):
             (Path(t) / d).mkdir(parents=True)
         assert day_index("121126", Path(t) / "Chann_1_a") == 4
+    assert day_project("f2_en_africa_161226_2__Chann_1") == day_project("fa1_es_frozen_161226_1") == "vid_161226"
+    assert timeline_name(r"D:\Chann_1_a\fa2_en_africa_161226_4") == "chann1_vid4"
+    with tempfile.TemporaryDirectory() as t:  # the style digit never hides a film from the day count
+        for d in ("Chann_1_a/f2_en_africa_161226_1", "Chann_1_a/fa1_en_africa_161226_2"):
+            (Path(t) / d).mkdir(parents=True)
+        assert day_index("161226", Path(t) / "Chann_1_a") == 3
     print("videokey selftest ok")
 
 
