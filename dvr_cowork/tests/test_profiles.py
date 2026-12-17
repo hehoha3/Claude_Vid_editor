@@ -28,6 +28,13 @@ class ProfileTests(unittest.TestCase):
         self.assertLess(len(json.dumps(pack)), 600)
         fa = self.root / "Chann_1_y" / "fa_en_frozen_121126_2"; fa.mkdir(parents=True)
         self.assertEqual(dvr_profile.context(fa, "author")["ai_max"], 0.20)
+        self.assertEqual((info["style"], pack["gens"]), (1, []))
+        # source x style (user 2026-12-16): the digit picks the craft file and what each generator does
+        for name, craft, on in (("f2_en_africa_161226_3", "docs-craft", []), ("fa1_en_africa_161226_4", "storycraft", ["seedance", "muse"]),
+                                ("fa2_en_africa_161226_5", "docs-craft", ["seedance"])):
+            v = self.root / "Chann_1_y" / name; v.mkdir(parents=True)
+            c = dvr_profile.context(v, "author")
+            self.assertTrue(craft in c["craft"] and c["gens"] == on, c)
 
     def test_full_ai_folder_is_no_type(self):
         a = self.root / "Chann_3_x" / "a_frozen_121126_1"; a.mkdir(parents=True)

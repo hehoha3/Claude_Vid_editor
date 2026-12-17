@@ -10,6 +10,10 @@ run / chase / fight / pounce (catch) / stalk...) -> units of SEEDANCE_SLOT 3-8 s
 ceil(slot + 1) = 4-9 s, until the clips sum to 66 s (seconds left go to the handles, a clip <= 9 s). The slot gets
 pin=none (THIẾU for footage, no Veo / Kling prompt) and s["seedance"] = {id: cNvK_seedanceH, clip: N}. The intro
 never gets a Seedance slot: it previews these clips (plan.highlights).
+Style 2 (docs, fa2; user 2026-12-16): the clips go to the INTRO instead (carve_intro, after the footage match): first
+the shots the beats mark `ai` (a disaster landscape, an emotion the library cannot show; the 0:00 opener may be one),
+then the intro shots no library clip fits (THIẾU), then the ones it only half fits (WEAK). Clip = slot + 1 s, no top-up: seconds not needed are saved. A slot
+whose clip is paid for keeps its id on every re-plan (keep_intro).
 Claude writes .work/doc_edit/<video>/seedance.txt, per id the creative fields only (the form's fixed lines come
 from here: input/Prompt Form Hyper-Realistic Animal Documentary Seedance Prompt.md); medium-wide / wide only:
     ## c4v3_seedance1
@@ -51,6 +55,9 @@ LENS = {  # act -> (Shot on ..., Camera behavior ...), the form's examples 1, 3,
               "slow near-imperceptible pan tracking the subject, subtle micro-shake from the heavy telephoto lens, a fast "
               "reframe when it bursts forward, a soft focus pull as it moves"),
 }
+LAND = ("a wide cinema zoom on a fixed heavy tripod from a safe distant ridge, wide framing with the whole scale of the "
+        "terrain in frame, deep focus, the sky and the ground both readable",
+        "a locked-off frame with slight natural wind shake, a small corrective pan as the event grows")  # sp=none: no animal
 ACT_LENS = {"run": "chase", "chase": "chase", "charge": "chase", "hunt": "chase", "fight": "fight", "attack": "fight",
             "catch": "fight"}  # else stalk
 # user 2026-12-14: Seedance takes story 1's strong action: runs, chases, fights, pounces (catch), stalking
@@ -150,6 +157,66 @@ def carve(slots, s1, s2, video):
             + ("" if total == SEEDANCE_S else " - story 1 has no more strong action"))
 
 
+def paid(work, vdir):
+    """Seedance ids that are on disk or sent to the generator (seedance_jobs.json, not failed): never moved."""
+    jp = Path(work) / "seedance_jobs.json"
+    jobs = json.loads(jp.read_text("utf-8")).get("shots", {}) if jp.exists() else {}
+    return {p.stem for p in (Path(vdir) / "shots").glob("*seedance*.mp4") if is_id(p.stem)} | \
+        {i for i, j in jobs.items() if j.get("state") != "failed"}
+
+
+def reserve(s, sid, clip):
+    s.update(src="ai", filter={**s["filter"], "pin": ["none"]}, seedance={"id": sid, "clip": clip})
+
+
+def keep_intro(slots, old, done, every=False):
+    """Style 2, before the match: the last plan's intro Seedance slots keep their id when the clip is paid for (done)
+    or `every` (after-gen-vid / fill-THIEU: nothing new is asked). -> ids of `done` that lost their slot."""
+    lost = []
+    for p in old:
+        g = p.get("seedance")
+        if not g or not p.get("intro") or not (every or g["id"] in done):
+            continue
+        s = next((s for s in slots if s.get("intro") and not s.get("seedance") and s["line"] == p["line"]
+                  and abs(s["start"] - p["start"]) < 0.5 and s["dur"] <= g["clip"]), None)
+        if s:
+            reserve(s, g["id"], g["clip"])
+        elif g["id"] in done:
+            lost.append(g["id"])
+    return lost
+
+
+def carve_intro(slots, video):
+    """Style 2, after the match: Seedance for the intro slots marked `ai` (s["ask"]), then for the THIẾU ones, then the WEAK
+    ones (user: use the 66 s in the intro), each group in time order, while the clips fit in SEEDANCE_S. A slot over SEEDANCE_SLOT's max is left out and named."""
+    intro = [s for s in slots if s.get("intro") and s["src"] != "GFX"]
+    kept = [s for s in intro if s.get("seedance")]
+    total, used = sum(s["seedance"]["clip"] for s in kept), {s["seedance"]["id"] for s in kept}
+    pick, long_, over = [], [], []
+    for s in sorted((s for s in intro if not s.get("seedance") and (s.get("ask") or s.get("status") in ("THIEU", "WEAK"))),
+                    key=lambda s: (0 if s.get("ask") else 1 if s.get("status") == "THIEU" else 2, s["start"])):
+        c = dur_s(s["dur"])
+        if s["dur"] > SEEDANCE_SLOT[1] + 0.05:
+            long_.append(s)
+        elif total + c > SEEDANCE_S:
+            over.append(s)
+        else:
+            pick.append((s, c)); total += c
+    weak = sum(not s.get("ask") and s.get("status") == "WEAK" for s, _ in pick)
+    h = 0
+    for s, c in sorted(pick, key=lambda x: x[0]["start"]):
+        while (sid := shot_id(video, f"seedance{(h := h + 1)}")) in used:
+            pass
+        reserve(s, sid, c)
+        s["status"] = "THIEU"
+    at = lambda ss: ", ".join(tc(s["start"]) for s in ss)  # noqa: E731
+    n = len(kept) + len(pick)
+    return (f"seedance intro: {n} shots, {total} s of {SEEDANCE_S} s" + (f" ({SEEDANCE_S - total} s saved)" if total < SEEDANCE_S else "")
+            + f"; {sum(bool(s.get('ask')) for s, _ in pick)} asked, {sum(not s.get('ask') for s, _ in pick) - weak} not in the library, {weak} WEAK, {len(kept)} kept"
+            + (f"; over {SEEDANCE_SLOT[1]:g} s, split the line: {at(long_)}" if long_ else "")
+            + (f"; no seconds left (library at after-gen-vid): {at(over)}" if over else ""))
+
+
 # ------------------------------------------------------------------ missing.py: list / QC / blocks
 def listing(ss, work):
     """Lines of missing.py's list: the Seedance slots (id, tc, clip s, story truth, line) + those not written yet."""
@@ -178,7 +245,7 @@ def parse_fields(text):
 
 def render(s, f):
     act = next((ACT_LENS[a] for a in s["filter"].get("act", []) if a in ACT_LENS), "stalk")
-    lens, cam = LENS[act]
+    lens, cam = LENS[act] if s["filter"].get("sp", ["none"]) != ["none"] else LAND
     return " ".join([f"{SPEED}.", STYLE, f"Shot on {lens}.", f"Subject: {f['Subject']}.", f"Action: {f['Action']}.",
                       f"Micro-movements: {f['Micro']}.", f"Camera behavior: {cam}.",
                       f"Environmental response: {f['Env']}.", f"Lighting: {f['Light']}, natural exposure, no color grading.",
@@ -383,8 +450,29 @@ def selftest():
     long_ = [mk(1, 60.0, 14.0, "fight")]
     carve(long_, 60.0, 90.0, "x")
     assert [s["dur"] for s in long_] == [7.0, 7.0] and [s["seedance"]["clip"] for s in long_] == [9, 9]
+    # style 2 (user 2026-12-16): the intro's asked shots, then what the library lacks; the rest of the 66 s is saved
+    def docs(*rows):
+        out, t = [], 0.0
+        for i, (dur, st, ask) in enumerate(rows, 1):
+            s = mk(i, t, dur, "walk"); t += dur
+            s.update(intro=True, status=st, **({"ask": True} if ask else {}))
+            out.append(s)
+        return out
+    di = docs((3.6, "THIEU", True), (5.0, "OK", False), (6.0, "THIEU", False), (4.0, "WEAK", False), (9.0, "THIEU", False))
+    m = carve_intro(di, "x")
+    assert [bool(s.get("seedance")) for s in di] == [True, False, True, True, False] and "17 s of 66 s (49 s saved)" in m, m
+    assert "split the line" in m and di[0]["seedance"] == {"id": "seedance1", "clip": 5}
+    re_ = docs((3.6, "THIEU", True), (5.0, "THIEU", False), (6.0, "OK", False), (4.0, "WEAK", False), (9.0, "OK", False))
+    assert keep_intro(re_, di, {"seedance2"}) == [] and re_[2]["seedance"]["id"] == "seedance2"  # paid: stays on its slot
+    carve_intro(re_, "x")
+    assert [(s.get("seedance") or {}).get("id") for s in re_] == ["seedance1", "seedance3", "seedance2", "seedance4", None]
+    assert keep_intro(docs((20.0, "OK", False)), di, {"seedance2"}) == ["seedance2"]
+    full = docs(*[(8.0, "THIEU", k == 9) for k in range(10)])
+    m = carve_intro(full, "x")  # 9 s clips: 7 fit in 66 s, the asked one (last in time) first
+    assert sum(bool(s.get("seedance")) for s in full) == 7 and full[9].get("seedance") and "no seconds left" in m, m
     f = dict(zip(FIELDS, ("a lion", "sprints after a zebra", "mane flying", "dust thrown up", "golden hour", "wind")))
     txt = render(long_[0], f)
+    assert "safe distant ridge" in render({"filter": {"sp": ["none"]}}, f) and "safe distant ridge" not in txt
     assert txt.count(". ") >= 10 and "\n" not in txt and "Camera behavior: the lens struggling" in txt and "..." not in txt
     pinned = [mk(1, 60.0, 4.0, "chase")]
     pinned[0]["filter"]["pin"] = ["some_clip"]  # a user's pin= is kept, no Seedance THIẾU over it

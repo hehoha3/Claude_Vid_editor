@@ -1,5 +1,5 @@
 """audio-expert index: every audio root of scan-source -> .work/audio_expert/audio_index.jsonl (incremental).
-Amazona audio paths are relative to AUDIO; the other roots (Z:\\Unseen\\SFX, audio_lib = Epidemic / Suno) are
+Amazona audio paths are relative to AUDIO; the other roots (Z:\\Unseen\\SFX, audio_lib = Suno downloads) are
 stored as absolute paths (AUDIO / abs == abs). Files gone from the library indexes are dropped.
 
     .venv/Scripts/python.exe .claude/skills/audio-expert/scripts/index.py          # add new files, profile music
@@ -123,7 +123,7 @@ def selftest():
     assert round(db(t[:n])) == -20 and db(t[n:]) < -90
     assert classify("tense_music\\x.mp3")[0] == "music" and classify("SXF\\336 SFX\\RISERS\\a.wav")[0] == "sfx_riser"
     assert classify("Nature_sound\\forest_ambience\\walk-on-leaves.mp3")[0] == "natural_event"
-    assert classify("music\\DonDap_KichTinh\\x [es-1a2b3c4d].mp3")[0] == "music"  # audio_lib (fetch.py)
+    assert classify("music\\DonDap_KichTinh\\x [suno-1a2b3c4d].mp3")[0] == "music"  # audio_lib (fetch.py)
     print("selftest ok")
 
 

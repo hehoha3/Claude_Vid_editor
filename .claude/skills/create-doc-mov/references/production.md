@@ -9,7 +9,7 @@ Sections start with `=== NAME`:
 
 | Section | Content |
 | --- | --- |
-| META | `slug: Africa_Who_Drinks_Last`, `title: …`, optional `target: 60` (the user's words, nominal: `1h`, `exact 60`, `55-70`, `max 70`; dvr_cowork.duration), `lang: en` or `lang: es` (narrator language; no line = en); f_: `subject: <kind>` (vtypes.SUBJECTS, docs-craft.md "Subject") |
+| META | `slug: Africa_Who_Drinks_Last`, `title: …`, optional `target: 60` (the user's words, nominal: `1h`, `exact 60`, `55-70`, `max 70`; dvr_cowork.duration), `lang: en` or `lang: es` (narrator language; no line = en); style 2: `subject: <kind>` (an error in a style 1 folder) (vtypes.SUBJECTS, docs-craft.md "Subject") |
 | BIBLE | the animal bible table (copied into both plans; must contain male/female/young + metaphor) |
 | SP_HEAD / SP_TAIL | screenplay prose before / after the timed beats (question, runtime map, research, alternates, mix gates) |
 | VP_HEAD / VP_TAIL | plan prose (thesis, intro rules, track map / sourcing log, final gates, conform, planned-vs-fixed) |
@@ -34,7 +34,7 @@ music: …  grid: 15 2                        (intro only: per-second music text
 form: / question: / cta:                    (intro: 0.1 the opening form + why; the scene posing the question;
                                             the last intro scene, its last line = the CTA)
 link: …                                     (1.1: what from the intro Story 1 continues, with new information)
-topic: / fact: / takeaway: / question:      (f_ chapters: `topic: <kind> -- <what it tells>` on the first scene,
+topic: / fact: / takeaway: / question:      (style 2 chapters: `topic: <kind> -- <what it tells>` on the first scene,
                                             `fact: claim -- source -- limit` one per scene, >= 1 per chapter,
                                             `takeaway:` on the last scene, `question:` optional; docs-craft.md)
 - 5.0 | LW | a V-wake slides toward the bank | faint water hiss | the viewer knows, the herd does not | !
@@ -57,7 +57,7 @@ anchors. Pin only lines that describe a visible event (reveal, strike, miss, sto
 
 - scenes contiguous from 0; their end is the film's runtime, inside the `target:` range (planned: error outside,
   conformed: warning + diagnostic; a :00 end: the last scene's last shot with room grows 2–9 s, silently); shots of each scene add up to its span (±0.05 s);
-- fa_ shot 0.8–8 s (`long` ≤ 12 s, `black` ≥ 0.5 s; vtypes.screen_shot) — longer shots are where a timeline turns static; f_ films from
+- style 1 shot 0.8–8 s (`long` ≤ 12 s, `black` ≥ 0.5 s; vtypes.screen_shot) — longer shots are where a timeline turns static; style 2 films from
   Story 1 on 3–12 s (`long` ≤ 15 s), aim 4–12 s: observational, the action finishes in frame (user 2026-12-15, vtypes.SHOT);
 - no two shots with the same action text — repeated footage is not allowed as filler (callbacks are new frames);
 - voice blocks never overlap and never cross the scene's end / `vend`. A pin means "at or just after its shot": longer
@@ -66,14 +66,14 @@ anchors. Pin only lines that describe a visible event (reveal, strike, miss, sto
 - every Vietnamese line present and translated (empty, equal to the EN line or without any Vietnamese letter = error);
 - warning: a voice-free rest ≥ 6 s without any shot hook — write what the viewer learns or feels there;
 - intro contract (`intro_check`; error for new typed films while planning, warning once voiced / for older films):
-  intro fa_ 30–75 s / f_ 80–100 s (vtypes.INTRO), `form:` on 0.1, a `question:` scene, `cta:` on the last intro
-  scene whose last line's VI carries Like / Đăng ký / comment, `src:` on every picture shot, fa_ with Story 1 ≥
+  intro style 1 30–75 s / style 2 80–100 s (vtypes.INTRO), `form:` on 0.1, a `question:` scene, `cta:` on the last intro
+  scene whose last line's VI carries Like / Đăng ký / comment, `src:` on every picture shot, style 1 with Story 1 ≥
   `ceil(0.9 × N)` (`Story 1: X/Y, Other: Z/Y` in the QA; each other-story shot listed `duyệt …` for an eye check;
-  f_ any story), `link:` on 1.1. fa_ notes: Story 1 action
+  style 2 any chapter), `link:` on 1.1. Style 1 notes: Story 1 action
   (`beat: action` / `!` shot) in its first 30 s and before 03:00;
-- f_ body contract (`body_check`; same error / warning rule): META `subject:`, per chapter `topic:` / `takeaway:` / >= 1
+- style 2 body contract (`body_check`; same error / warning rule): META `subject:`, per chapter `topic:` / `takeaway:` / >= 1
   `fact:` with three ` -- ` parts. Chapter lengths are only listed in the QA, never judged; 3+ chapters of one kind = a
-  warning to check for repeats. fa_ only: the story-count warning (`profile stories`, or a `stories_reason:` line).
+  warning to check for repeats. Style 1 only: the story-count warning (`profile stories`, or a `stories_reason:` line).
 
 `--report` prints, per scene, each line as `#n@offset+duration` and every rest that still lacks a hook with its shot
 ids — the table to place shots, pins and hooks against. A normal build ends by running `validate_four_files.py` on

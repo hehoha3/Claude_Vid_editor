@@ -127,7 +127,8 @@ class Manifest(unittest.TestCase):
         self.assertEqual(json.loads(D.path("fa_es_africa_091299_2").read_text("utf-8"))["mode"], "exact")
 
     def test_types_and_render_mismatch(self):
-        for name, t in (("f_en_amazon_091299_1", "footage"), ("fa_en_frozen_091299_1", "footage_ai")):
+        for name, t in (("f_en_amazon_091299_1", "footage"), ("fa_en_frozen_091299_1", "footage_ai"),
+                        ("f2_en_amazon_091299_2", "footage"), ("fa2_en_frozen_091299_2", "footage_ai")):
             self.assertEqual(D.record(name, D.parse("20m"))["video_type"], t)
         m = D.record("f_en_amazon_091299_1", timeline_s=1290.0, rendered_s=1200.0)
         self.assertIn("differs from timeline", m["exception"])
@@ -148,11 +149,12 @@ class Manifest(unittest.TestCase):
 def source(total_s, target, lang="en", intro=60):
     """A film whose scenes end at total_s (an intro meeting the type's intro contract: fa_ 60 s, f_ 90 s, then 30 s
     scenes + one remainder), one voice line per scene."""
+    subject = "\nsubject: place" if intro > 75 else ""  # a docs film (style 2)
     spans, t = [], 0.0
     while t < total_s - 1e-6:
         spans.append((t, min(t + (intro if not spans else 30), total_s)))
         t = spans[-1][1]
-    out = [f"=== META\nslug: T\ntitle: T\ntarget: {target}\nlang: {lang}\nsubject: place\n=== BIBLE\n| male female young | metaphor |",
+    out = [f"=== META\nslug: T\ntitle: T\ntarget: {target}\nlang: {lang}{subject}\n=== BIBLE\n| male female young | metaphor |",
            "=== SP_HEAD\nhead\n=== SP_TAIL\ntail\n=== VP_HEAD\nvp\n=== VP_TAIL\nvt\n=== SCENES"]
     for n, (a, b) in enumerate(spans):
         st = lambda x: f"{int(x // 60):02d}:{x % 60:04.1f}"  # noqa: E731
@@ -179,13 +181,13 @@ class CreateDocMovBuild(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_build(self, total_s, target, name="f_en_africa_091299_1", lang="en", durations=None):
+    def run_build(self, total_s, target, name="f2_en_africa_091299_1", lang="en", durations=None):
         v = Path(self.tmp.name) / "Chann_9_T" / name
         (v / ".production").mkdir(parents=True, exist_ok=True)
         man = v / ".production" / "duration.json"
         if not man.exists():
             man.write_text("{}", "utf-8")
-        src, n = source(total_s, target, lang, vtypes.intro_of(name)["aim"] if name.startswith("f_") else 60)
+        src, n = source(total_s, target, lang, vtypes.intro_of(name)["aim"] if vtypes.style_of(name) == 2 else 60)
         (v / "t.src.md").write_text(src, "utf-8")
         cmd = [sys.executable, str(BUILD), str(v / "t.src.md"), str(v / "audios")]
         if durations:
@@ -203,7 +205,7 @@ class CreateDocMovBuild(unittest.TestCase):
         self.assertIn("(00:00–31:40)", next(v.glob("audios/*_Visual_Edit_Plan_EN.md")).read_text("utf-8"))
         r, m, _ = self.run_build(1787, "30", durations=12.5)  # measured narrator longer than the estimate
         self.assertEqual(r.returncode, 0, r.stderr)
-        n = source(1787, "30", intro=vtypes.intro_of("footage")["aim"])[1]  # voice blocks (one per scene), the f_ intro
+        n = source(1787, "30", intro=vtypes.intro_of("f2")["aim"])[1]  # voice blocks (one per scene), the f_ intro
         self.assertEqual(m["narrator_s"], 12.5 * n)
         self.assertTrue(m["estimated_narrator_s"] and m["narrator_wpm"])
         r, m, _ = self.run_build(1787, "30", durations=6.0)  # and shorter

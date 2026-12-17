@@ -20,7 +20,7 @@ Use:
 - Title, target and central question/answer.
 - Runtime map with intro, each story and ending; times span the whole film (its own end, not the asked number) without overlaps.
 - Geography and production premise: observed footage vs illustrative reconstruction.
-- Research anchors with working primary-source URLs and limitations (f_: required, one per `fact:` line of the scenes).
+- Research anchors with working primary-source URLs and limitations (style 2: required, one per `fact:` line of the scenes).
 - **Animal bible**: ID, species, adult male/female/unknown, young category/sex if known, identity markers, permitted continuity, one-line metaphor.
 - Timed screenplay: scene/beat number and start–end; geography, camera distance/direction, what the viewer sees and learns; *Animals / sex / young*; sound/musical turn; narrator text copied from the transcript.
 - Alternate edit and revised voice for shots whose outcomes lack supporting footage. Do not preserve a kill line over a non-kill clip.
@@ -65,7 +65,7 @@ Use:
 
 - Film slug/runtime and thesis.
 - Matching animal bible including male/female/young and each one-line metaphor.
-- Intro cut map. f_ (80–100 s, user 2026-12-16): fade from black at 00:00 under mystery / wonder music, narrator from 00:03.6, one shot per thought (3–8 s, real speed, each with its source story), the problem, the facts, the film's question, the CTA, straight into Story 1. fa_ (30–75 s; opener as 2026-11-06): black + riser -> impact at ~00:01 (doc-edit adds it), on the hit an epic opener and the strong intro track, narrator from 00:03.6, then coherent Story 1 highlight shots (each with its source story / shot + in-time, `Story 1: X/Y`), the question, the CTA and a calm last shot, timed by this intro's own end.
+- Intro cut map. Style 2 (80–100 s, docs-craft.md "Intro"): black 00:00-00:01 then fade in, the opener speaks alone, narrator from 00:03.6, one shot per thought (3–8 s, real speed, each with its source chapter; fa2: Seedance only for what the library lacks), the subject, the facts, the film's question, the CTA, straight into chapter 1. Style 1 (30–75 s; opener as 2026-11-06): black + riser -> impact at ~00:01 (doc-edit adds it), on the hit an epic opener and the strong intro track, narrator from 00:03.6, then coherent Story 1 highlight shots (each with its source story / shot + in-time, `Story 1: X/Y`), the question, the CTA and a calm last shot, timed by this intro's own end.
 - Track map: A2 narrator; A3 and A4 ambience; A5 actual natural sound; A6 background music; A7 and A8 restrained SFX.
 - Beat table: number/time, clip requirements, species/sex/age and direction, story function, source/continuity gate, audio and optional fallback. Note where voice yields to action.
 - Clip sourcing log specification: clip ID, license, location, exact species, count, age/sex evidence, action and true outcome, duration, direction, light, rights and usable sound.

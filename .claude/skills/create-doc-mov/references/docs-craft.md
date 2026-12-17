@@ -1,6 +1,6 @@
-# Docs craft: f_ films (real footage)
+# Docs craft: style 2 films (f2, fa2)
 
-An f_ film is a documentary: it introduces, explains and shows something real with evidence. Viewers stay because they keep
+A style 2 film is a documentary: it introduces, explains and shows something real with evidence. Viewers stay because they keep
 discovering things, not because an outcome is held back. In the source, scene `k.x` = chapter k ("story k" in the code).
 "Ecological and editorial gates" in storycraft.md also apply.
 
@@ -47,12 +47,30 @@ Americas: the human-shaped Amazon; Out of Africa: period colour only, no science
 research anchors. Never invent a number, date, name or study.
 
 ## Intro, 80-100 s
-The subject (a land, an animal, a problem, an open mystery) -> 1-2 true, surprising facts -> the thread as a question -> the CTA as the
-last line, short, with every idea of: "Cảm ơn các bạn đã đón xem, nếu yêu thích thì các bạn có thể Like và Đăng ký kênh để
+The subject (a land, an animal, a problem, an open mystery) -> 1-2 true, surprising facts -> the thread as a question -> the CTA as
+the last line, short, with every idea of: "Cảm ơn các bạn đã đón xem, nếu yêu thích thì các bạn có thể Like và Đăng ký kênh để
 nhận thông báo khi kênh có video mới nhất, hãy comment nếu bạn là người yêu thích cuộc sống hoang dã."
-Picture from any chapter, 3-8 s on the narrator's sentences, real speed, no outcome, no kill, never two individuals cut as
-one. Fade in from black at 0:00, mystery / wonder music, straight into chapter 1. `form:` on 0.1 = the subject and how it is introduced; `src:` on
-every picture shot = its chapter.
+
+**Opening feeling: choose one per film** from its subject, and vary it between films (`form:` on 0.1 = the feeling + why):
+- quiet: a land or an animal waking, an ordinary moment that will mean more later
+- wonder: scale, beauty, something rarely seen
+- hardship: the difficulty first; the opening shot is the force itself (an avalanche, burning desert heat, a wildfire, a flood, a
+  storm) and the first line names what it means for whoever lives there
+- puzzle: one strange true sign, unexplained
+- change: the same place in two states
+A strong opening states a real condition of this place. It is not a trailer: no hit, no riser, no outcome, no kill. After a hard
+opening let the second or third shot breathe.
+
+The picture opens at 0:00, the first line comes at 00:03.6: the first shot speaks alone, the first line continues it. For a
+force of nature use two framings of the same event (opener wide, then the first line's shot).
+
+Shots 3-8 s on the narrator's sentences, real speed, from any chapter, never two individuals cut as one; `src:` on every picture
+shot = its chapter. 1 s of black, fade in; the intro ends on a landscape to black, a short black, chapter 1 from black.
+
+**f2**: every intro shot exists in the library. No such landscape there = choose another opening feeling.
+**fa2**: Seedance, up to 66 s, only for what the library cannot give: the force of nature, a moment no clip shows. Real footage first;
+seconds not needed stay unused. Generated shots are illustrations: the event must be true for this region and season, and the narrator
+speaks of it in general ("every dry season, fires cross this plain"), never as footage of a named, dated event.
 
 ## Chapters
 - Chapter 1 gives what the others need. It may open quietly; no attack or early climax is required. 1.1 `link:` = the part of
@@ -103,7 +121,7 @@ One new idea per voice block. After a hard idea leave a rest with natural sound 
 - Not used: invented thoughts or motives, named heroes, "but she has no idea that…", "everything is about to change",
   "only one will survive", strings of rhetorical questions, superlatives without a source.
 
-| Story voice (fa_) | Docs voice (f_) |
+| Story voice (style 1) | Docs voice (style 2) |
 |---|---|
 | The calf is alone. Behind the grass, something is watching. Will it reach the herd in time? | A calf at the edge of the herd is easier to single out. Staying near the middle lowers that risk, and it is one reason herds bunch when a predator is near. |
 

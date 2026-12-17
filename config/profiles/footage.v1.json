@@ -22,8 +22,7 @@
   "state_backend": "dvr_cowork.jobs",
   "refs": {
     "author": [
-      ".claude/skills/create-doc-mov/SKILL.md",
-      ".claude/skills/create-doc-mov/references/docs-craft.md"
+      ".claude/skills/create-doc-mov/SKILL.md"
     ],
     "edit": [
       ".claude/skills/doc-edit/SKILL.md"

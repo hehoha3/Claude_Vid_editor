@@ -1,6 +1,6 @@
 ---
 name: doc-edit
-description: Documentary edit in Resolve, two types (footage f_, footage+AI fa_), any region (amazon / africa / frozen), >= 25 min - new video(s), plan, missing-prompts (fa_, + Seedance), logo, delogo, ingest, fill, fill-THIEU, after-gen-vid, color, place, reframe, done (render + SEO.md), seo, status. Use for /doc-edit, a pasted `D:\Chann_*\<video>` path, "lên plan / prompt cho shot thiếu", "lấp slot thiếu", "đồng bộ màu", "check folder _check", "đã gen video xong", "/scan-source /tag-source và tiếp", "xong video", "viết SEO / title / tags".
+description: Documentary edit in Resolve, source x style (f1 / f2 / fa1 / fa2), any region (amazon / africa / frozen), >= 25 min - new video(s), plan, missing-prompts (fa1 story 1 + Seedance, fa2 intro Seedance), logo, delogo, ingest, fill, fill-THIEU, after-gen-vid, color, place, reframe, done (render + SEO.md), seo, status. Use for /doc-edit, a pasted `D:\Chann_*\<video>` path, "lên plan / prompt cho shot thiếu", "lấp slot thiếu", "đồng bộ màu", "check folder _check", "đã gen video xong", "/scan-source /tag-source và tiếp", "xong video", "viết SEO / title / tags".
 model: sonnet
 ---
 
@@ -17,14 +17,22 @@ candidate sets) -> one AskUserQuestion: each candidate (path, count, missing / e
 (copy into the read folder with `shutil.copy2`, source kept, or the user moves it). Never pick a set by its name.
 
 ## Video type first
-`.venv/Scripts/python.exe -m dvr_cowork profile detect "<video>"` -> `type` + `engine` + `region` (prefix `f_` / `fa_`
-of the folder, else the files of an older film; `unknown` -> ask; full-AI `a_` was removed 2026-12-15).
-- **footage_ai** (fa_, old footage_ai_long) -> everything below; AI <= 20 % of the footage time, only in story 1 (plan.py open_ok, every region); the intro = real footage + Story 1's Seedance clips (user says no Seedance -> `--no-seedance`: the film's other generated clips).
-- **footage** (f_, user 2026-12-16) -> no AI, no generated video, no missing-prompts / Seedance / Case 1 / ingest /
-  after-gen-vid / fill-THIEU / logo: `/doc-edit <f_ folder>` = plan + place in one run (new-video.md "f_ films"):
-  plan.py fills every slot (fill-THIEU tiers: right or similar species, good place / landscape; no V1 gap), place
-  sets V1 from black at 0:00, to black at the end, Cross Dissolves on the cuts; chapter topic -> evidence shots; reply = the weak slots (`jobs
-  fill-report`). Docs intro 80-100 s, body shots 4-12 s, intro 3-8 s (`vtypes.SHOT` / `INTRO`).
+`.venv/Scripts/python.exe -m dvr_cowork profile detect "<video>"` -> `type` (source) + `style` + `engine` + `region`
+(folder prefix `f1 f2 fa1 fa2`; no digit `f_` / `fa_` / older = style 1; else the files of an older film; `unknown`
+-> ask; full-AI `a_` was removed 2026-12-15). The style decides how it is cut (intro, shot length, music, SFX, V1
+joins); the source decides AI clips, prompts and whether every slot is filled at once (user 2026-12-16):
+
+| | style 1 (default): story, conflict | style 2: documentary |
+|---|---|---|
+| `f` real footage only | `f1`: plan + place in one run | `f2`: plan + place in one run |
+| `fa` footage + AI | `fa1`: Muse prompts for story 1's THIẾU + Seedance 66 s on its strongest action | `fa2`: Seedance only in the intro (<= 66 s, the rest saved), body real footage |
+
+- **fa1** (old `fa_`, footage_ai_long) -> everything below; AI <= 20 % of the footage time, only in story 1 (plan.py open_ok, every region); the intro = real footage + Story 1's Seedance clips (user says no Seedance -> `--no-seedance`: the film's other generated clips).
+- **fa2** -> new-video.md "fa2 films": plan, intro music, re-plan, Seedance blocks only, place, stop for the clips, `/doc-edit after-gen-vid`.
+- **f1 / f2** -> no AI, no generated video, no missing-prompts / Seedance / Case 1 / ingest /
+  after-gen-vid / fill-THIEU / logo: `/doc-edit <folder>` = plan + place in one run (new-video.md "f1 / f2 films"):
+  plan.py fills every slot (fill-THIEU tiers: right or similar species, good place / landscape; no V1 gap);
+  reply = the weak slots (`jobs fill-report`). V1 joins, intro and shot lengths by the style (`vtypes.SHOT` / `INTRO`).
 - **ocean_long**: disabled, the router refuses it.
 - Neither / bare `/doc-edit status`: `state.py status`.
 
@@ -86,7 +94,7 @@ generates footage; Seedance clips: `<video>\shots\cNvK_seedanceH.mp4`, placed by
 - Fill is never a yes to render. Cost check: `jobs metrics --days=7`.
 
 ## Region
-The folder name says it (`fa_africa_*`; old `africa_*`, `himalaya_*` = frozen, `congo_*` = amazon); else ask. Spec first line
+The folder name says it (`fa2_en_africa_*`; old `africa_*`, `himalaya_*` = frozen, `congo_*` = amazon); else ask. Spec first line
 `# REGION <region>`; plan / fill / prompts use only that region's footage.
 | region | footage roots |
 |---|---|
@@ -97,17 +105,18 @@ The folder name says it (`fa_africa_*`; old `africa_*`, `himalaya_*` = frozen, `
   audio-expert fetch, plan again.
 - Africa footage is tagged per species when a film needs it (new-video.md B1b).
 
-**Story first** (f_: chapter topic -> evidence shots): shots show what the story must make the viewer understand (bible + `# HOOK` blueprint -> shot lines
+**Story first** (style 2: chapter topic -> evidence shots): shots show what the story must make the viewer understand (bible + `# HOOK` blueprint -> shot lines
 with truth tokens `sex=` `age=` `out=kill` `xact=` `no=` that plan.py enforces; no true clip = THIẾU). `story.py brief`
 -> beat sheet -> `story.py expand` -> spec.txt (new-video.md B1-B2). Before a spec read
-`references/biome-story-pacing.md` (`# BIOME savanna` / `rainforest`). Opening (edit-grammar "Opening"): fa_ black +
-riser -> impact at ~0:01, the epic opener on the hit, then Story 1 only to the intro end (30-75 s); f_ fade from black
-at 0:00, docs intro 80-100 s on the narrator, any story, straight into Story 1.
+`references/biome-story-pacing.md` (`# BIOME savanna` / `rainforest`). Opening (edit-grammar "Opening"): style 1 black +
+riser -> impact at ~0:01, the epic opener on the hit, then Story 1 only to the intro end (30-75 s); style 2 black 0:00 -> 1 s
+(no riser / impact), the opener fades in, docs intro 80-100 s on the narrator (docs-craft.md "Intro"), any chapter, then
+the style 1 ending: landscape to black, black gap, chapter 1 from black (user 2026-12-17).
 
 ## Commands
 | command (user's words) | runs | reply |
 |---|---|---|
-| `/doc-edit <audios-folder> [...]` | `references/new-video.md` per video: preflight -> A narration (background) + B plan -> C intro music + re-plan -> D prompts (story 1 + Seedance; f_ none) -> E place on empty tracks (f_: + reframe, gaps, fill-report); several folders = one agent per video for B, then a new one per video for D (never resume B: expired cache), A / C / E one after the other | new-video reply |
+| `/doc-edit <audios-folder> [...]` | `references/new-video.md` per video: preflight -> A narration (background) + B plan -> C intro music + re-plan -> D prompts (fa1 story 1 + Seedance; fa2 intro Seedance only; f1 / f2 none) -> E place on empty tracks (f1 / f2: + reframe, gaps, fill-report); several folders = one agent per video for B, then a new one per video for D (never resume B: expired cache), A / C / E one after the other | new-video reply |
 | `/doc-edit after-gen-vid <video> [--no-seedance]` ("đã gen video xong"; "không có Seedance" = the flag) | ONE `after_gen.py finish <video> [--no-seedance]` (run_in_background): jobs check of `<video>\shots` only (user 2026-11-13; no tagging; copying / broken -> STOP) -> plan `--sub-broad` (= fill-THIEU incl. last resort: THIẾU 0, no black slot) -> place `--fill` -> `gen_swap.py --apply` (V1 items at a generated clip's slot replaced, Orange, backup) -> `place.py --a1-only` (footage+AI: AI audio on free A1) -> gaps -> fill-report -> `reframe.py --fill-only --apply` (top/bottom bars -> light zoom, backup) -> light.py plan + apply (backup) -> the 4 black fades last (user 2026-11-24: on the timeline for review, not only at render) -> frame check (Working rules); the command = the yes for all of it. | one reply: shots clips checked (stray / broken), generated used / unused, placed, swapped, THIẾU left, color spread, frames checked, backups |
 | `/doc-edit plan` | B2-B3 of new-video.md (`story.py expand` when beats exist) with the WEAK pin round | B reply part 3 |
 | `/doc-edit missing-prompts [mm:ss-mm:ss]` | `references/missing-prompts.md` (story 1 + Seedance, never the intro; `--range=A-B` inside it); stop there | prompts reply + Seedance shots, s |

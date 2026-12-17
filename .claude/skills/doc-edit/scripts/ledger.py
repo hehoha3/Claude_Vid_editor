@@ -366,7 +366,7 @@ def pixabay_row(p, lic=None):
 
 
 def sidecar_row(p):
-    """Epidemic / Suno track (audio-expert fetch.py) -> [file, <stem>.license.txt, title, author] from the
+    """Suno track (audio-expert fetch.py; old Epidemic ones too) -> [file, <stem>.license.txt, title, author] from the
     "Key: value" lines of that txt beside it, else None."""
     lic = Path(p).with_suffix(".license.txt")
     if not lic.exists():
@@ -466,8 +466,7 @@ def licenses(project, vdir, fname="audio_licenses.md"):
         return f"{spans} - {title} - {c[1]}"
 
     md = [f"# License nhạc của {project.GetName()} (timeline {os.environ.get('DVR_TIMELINE')}, {date.today()})\n",
-          "Envato Elements: mỗi license chỉ cho một project, đăng ký lại cho video này.\n",
-          "Epidemic Sound: kênh YouTube phải được whitelist trong tài khoản Epidemic, nếu không sẽ bị Content ID claim.\n"]
+          "Envato Elements: mỗi license chỉ cho một project, đăng ký lại cho video này.\n"]
     md += [f"- {line(p, c)}" for p, c in lic]  # user 2026-11-09: files without a license are left out
     (Path(vdir) / fname).write_text("\n".join(md) + "\n", "utf-8")
     print(f"licenses: {len(used)} audio file(s) on the video timeline, {len(lic)} with a license listed "

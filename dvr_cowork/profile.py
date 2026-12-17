@@ -83,7 +83,7 @@ def detect(video):
     if named and named["type"]:
         t = named["type"]
         p = load(t)
-        return {"video": str(v), "source": "name", "type": t, "profile": t, "version": p["profile_version"],
+        return {"video": str(v), "source": "name", "type": t, "style": named["style"], "profile": t, "version": p["profile_version"],
                 "engine": ENGINES[p["engine_id"]], "region": named["region"], "channel": channel(v)}
     found = [t for t in LONG if (v / t).exists()] + [g for g in LONG_GLOBS if any(v.glob(g))]
     if not found:  # CLAUDE.md rule 9: never guess a type
@@ -91,8 +91,11 @@ def detect(video):
                 "ask": "No f_ / fa_ prefix and no engine files: ask footage / footage+AI"}
     pid = "footage_ai_long"
     region = (named or {}).get("region") or vtypes.region_id(v.name.split("_")[0])  # old congo_* = amazon, himalaya = frozen
-    return {"video": str(v), "source": "legacy-trace", "type": type_of(pid), "profile": pid, "version": 1,
+    return {"video": str(v), "source": "legacy-trace", "type": type_of(pid), "style": 1, "profile": pid, "version": 1,
             "engine": ENGINES[load(pid, 1)["engine_id"]], "region": region, "channel": channel(v), "traces": found}
+
+
+CRAFT = {1: ".claude/skills/create-doc-mov/references/storycraft.md", 2: ".claude/skills/create-doc-mov/references/docs-craft.md"}
 
 
 def context(video, phase):
@@ -102,8 +105,11 @@ def context(video, phase):
     info = detect(video)
     if not info["profile"]:
         raise Stop(info["ask"])
-    pack = {k: info[k] for k in ("type", "profile", "version", "engine", "region", "channel") if k in info}
+    pack = {k: info[k] for k in ("type", "style", "profile", "version", "engine", "region", "channel") if k in info}
     pack["ai_max"] = vtypes.AI_MAX[info["type"]]
+    if phase == "author":  # how it is told = the style's one craft file
+        pack["craft"] = CRAFT[info["style"]]
+    pack["gens"] = list(vtypes.gens_of(None if info["source"] == "legacy-trace" else video))
     refs = load(info["profile"]).get("refs", {})
     pack["refs"] = refs.get(phase) or refs.get("edit", [])
     pack["stage"] = "run: .venv/Scripts/python.exe -m dvr_cowork.jobs status"
@@ -121,7 +127,7 @@ def main(argv=None):
     q = sub.add_parser("stories", help="story count + minutes per story for a runtime (vtypes)")
     q.add_argument("--minutes", type=float, required=True); q.add_argument("--n", type=int)
     q.add_argument("--exact", action="store_true", help="the user's exact runtime: no aim above the nominal")
-    q.add_argument("--type", help="f | fa | footage | footage_ai (the intro length differs); default fa; anything else = STOP")
+    q.add_argument("--type", help="f1 | f2 | fa1 | fa2 (the digit = style: intro + story math); no digit = 1; anything else = STOP")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "detect": out = detect(a.video)

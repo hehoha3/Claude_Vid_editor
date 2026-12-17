@@ -12,7 +12,7 @@ Done = the video is finished: **A** render + **B** `SEO.md`, then the reply. Run
    licensed audio file, unlicensed ones only counted. Envato licenses are per project: remind the user.
 3. `<video>\shots\intro.mp4` -> `7. Open/vidK` + timeline `master_channN_vidK` (intro + nested `channN_vidK`, rebuilt
    when stale, never edited by hand) is rendered; no intro file -> `channN_vidK`.
-4. The V1 joins checked (fa_ the 4 black fades; f_ 2 edge fades + Cross Dissolves) (`NOT SET` -> say so), subtitles off, preset "YouTube 1080 HEVC" -> `Done_<video>.mp4`.
+4. The V1 joins checked (the 4 black fades; style 2 + Cross Dissolves) (`NOT SET` -> say so), subtitles off, preset "YouTube 1080 HEVC" -> `Done_<video>.mp4`.
 5. Render check (ffprobe: video + audio, length = timeline frames / fps +-1 s), then one `duration:` line (timeline +
    render into the duration manifest vs the asked range, + the `NARRATION PACING` lines of A2 read back; an
    out-of-range exception or a pacing BLOCK = say it, never re-cut on your own; a :00 end is moved off by plan.py's END, silently). A passing existing file is kept ("render lại" = the

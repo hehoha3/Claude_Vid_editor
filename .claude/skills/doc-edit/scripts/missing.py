@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from plan import AGE_CAP, HL_ACT, KILL, SEX_CAP, group_key, spec_meta, tc  # noqa: E402  the story-truth words plan.py checks, same in the prompts
 from dvr_cowork.prompt_rules import NEG, PROMPT_FILES, SPEED, TAIL, dur_s, prompt_rows, txt_text, issues, paced, render as render_prompt, shot_id, shot_size  # noqa: E402
 import seedance  # noqa: E402  its blocks close missing-prompt.txt (user 2026-12-14)
-from dvr_cowork.vtypes import SEEDANCE_SLOT as UNIT, ai_max, region_id  # noqa: E402
+from dvr_cowork.vtypes import SEEDANCE_SLOT as UNIT, ai_max, gens_of, region_id, style_of  # noqa: E402
 # prompt format (user 2026-11-05, input/SKILL.md formula): header with the clip's own length + untimed beats; the
 # shared TAIL (prompt_rules: moving animals, no stare-down, contact without gore, real speed) closes every prompt. 1h prompts carry no locks.
 BEAT = re.compile(r"-\s+(.+)")
@@ -66,6 +66,9 @@ NO_GAIT = {"sloth": ("run", "sprint", "gallop", "charge"), "snake": ("run", "spr
 STILL_DIR = re.compile(r"\b(?:rises?|rising|crouch\w*|rest\w*|motionless|remains?|stays?|reach\w*|lowers?|lowering|"
                        r"settles?|settling|sits?|sitting|freez\w*|frozen|stands? still|pauses?|listen\w*|lifts?|lifting)\b"
                        r"[^.,;]{0,30}?\b(?:from )?(?:left to right|right to left|away to (?:the )?upper (?:right|left))")
+# Muse prompts per style: which slots, which form. 2 (docs) is not built (vtypes.GENS): when it is, its writer
+# returns the same rows (shot_id, tc_in, tc_out, dur_s, generation_prompt); only the prompt text and the slot choice differ
+FORMS = {1: "story1", 2: None}
 DUP = 0.9  # two prompts of one group this similar = the same shot twice
 # generator quota (user 2026-12-14, Seedance's rule): one clip = one slot of UNIT 3-8 s (adjacent THIẾU slots of one
 # line merged), clip = dur_s 4-9 s; a shorter leftover slot gets no prompt of its own: plan.py fills it with a piece of
@@ -286,18 +289,22 @@ def main(video, mode, rng=None):
     slots = plan["slots"]
     region = region_id(plan.get("region")) or "amazon"  # plans before 2026-10-20 have no region: amazon
     BAD_ENV = BAD_ENV_REGION.get(region, BAD_ENV)
-    ss = [s for s in slots if s.get("seedance")]  # plan.py carve: story 1's strong action
+    ss = [s for s in slots if s.get("seedance")]  # plan.py: story 1's strong action (style 1) / the intro (style 2)
+    vdir = plan.get("video_dir") or video
+    form = FORMS[style_of(vdir)] if "muse" in gens_of(vdir) else None
     slots = [s for s in slots if s.get("open_ok", True) and not s.get("intro")]  # story 1 (plan.py open_ok); after story 1 plan.py
     if rng:  # fills the body with footage (BODY_SUB). --range=0:00-6:30: only THIẾU slots starting inside it
         a, b = (secs(x) for x in rng.split("-"))
         slots = [s for s in slots if a <= s.get("start", 0) < b]
-    gs = groups(slots)  # THIẾU only (user 2026-11-05: no WEAK prompts)
+    gs = groups(slots) if form else []  # no Muse in this film: Seedance blocks only. THIẾU only (user 2026-11-05: no WEAK prompts)
     spec = work / "spec.txt"  # story 2 start: story 1 comes first in bundle()
     meta = spec_meta(spec.read_text("utf-8"), plan.get("end"), plan["intro"]) if spec.exists() else {"stories": []}
     s2 = next((t for k, t in meta["stories"] if k == 2), math.inf)
     left = bundle(gs, slots, s2=s2)
     at = {s["slot"]: s.get("start", 0) for s in slots}
-    if mode == "list":
+    if mode == "list" and not form:
+        print("Muse: not used in style 2 yet (Seedance only)")
+    elif mode == "list":
         print(f"{sum(len(g['slots']) for g in gs)} THIEU slots, {sum(g['sec'] for g in gs):.0f}s -> "
               f"{len(gs)} groups, {sum(g['clips'] for g in gs)} clips (cap {MAX_PROMPTS}, "
               f"one slot {UNIT[0]:g}-{UNIT[1]:g} s a clip, clip {dur_s(0):g}-{dur_s(UNIT[1]):g} s, story 2 at {tc(s2) if s2 < math.inf else '-'}, "
@@ -315,9 +322,13 @@ def main(video, mode, rng=None):
             print("   clips " + (" ".join("+".join(f"{tc(at[g['slots'][i]])}({g['durs'][i]:g}s)" for i in c)
                                           for c in g["chunks"]) or "none (cap): library")
                   + (" | reuse " + " ".join(f"{tc(at[g['slots'][i]])}({g['durs'][i]:g}s)" for i in g["reuse"]) if g["reuse"] else ""))
-        print("\n".join(seedance.listing(ss, work)) if ss else "Seedance: no slot (fa_ story 1 strong action, plan.py)")
+    if mode == "list":
+        print("\n".join(seedance.listing(ss, work)) if ss else "Seedance: no slot")
         return
-    p = parse_prompts((work / "prompts.txt").read_text("utf-8"))
+    if not form and not ss:
+        print("no prompt for this film: nothing to write")
+        return
+    p = parse_prompts((work / "prompts.txt").read_text("utf-8")) if form else {}
     ids = {g["id"] for g in gs}
     extra = [k for k in p if k.startswith("+")]
     assert set(p) - set(extra) <= ids, f"unknown groups in prompts.txt: {sorted(set(p) - set(extra) - ids)}"

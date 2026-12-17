@@ -1,11 +1,11 @@
 # Missing footage prompts: `/doc-edit missing-prompts` (shot director V3, user 2026-11-05)
 
 Needs plan.json after the intro fit (new-video.md C). The user generates the clips; nothing is generated, imported or
-placed here. **Footage+AI: prompts only for the THIẾU slots of story 1** (`missing.py`
+placed here. **fa1 (style 1): Muse prompts only for the THIẾU slots of story 1** (`missing.py`
 `--range=A-B` narrows it); the body after story 1 is real footage, filled by plan.py,
-and there are **no WEAK prompts**. **The intro gets no prompt** (user 2026-12-14): real footage + Story 1's Seedance
+and there are **no WEAK prompts**. **The fa1 intro gets no prompt** (user 2026-12-14): real footage + Story 1's Seedance
 clips (plan.py highlights, same frames allowed); an intro THIẾU is filled with real footage by after-gen-vid /
-fill-THIEU. **Seedance** (plan.py carve, 66 s of story 1's strong action: run / chase / fight / pounce (`catch`) /
+fill-THIEU. **Seedance, style 1** (plan.py carve, 66 s of story 1's strong action: run / chase / fight / pounce (`catch`) /
 stalk): `missing.py` lists its slots after the groups, Claude writes `.work/doc_edit/<key>/seedance.txt` (fields: the `missing.py` list line), `--check` / `--write` QC it with the same gates and write its blocks **last** in the file.
 Story source = `.work/doc_edit/<video>/brief_s1.md` (the brief of the intro + story 1, written by `story.py brief`;
 missing -> run it), read once, never brief.md; in a new-video run this is a new D agent (new-video.md) and the
@@ -16,6 +16,14 @@ slot, clip length) + the prompt as ONE paragraph, no line break (the user pastes
 essentials: length, camera / shot size, place, light, the animal's action + direction, the shared TAIL). Nothing
 else goes in the file (group, need, reason -> the reply). The file = up to 54 prompts, then the Seedance prompts (not counted in the 54), same block format.
 Footage+AI prompts carry no character / terrain / light locks.
+
+## Seedance, style 2 (fa2 intro)
+plan.py `carve_intro` picks the slots (new-video.md "fa2 films"); `missing.py` lists and writes only Seedance blocks
+(no Muse in style 2 yet: `vtypes.GENS`, `missing.FORMS`). Same fields, label line and gates as style 1. A shot without
+an animal (`sp=none`, seedance.py `LAND` camera: wide, tripod, distant): `Subject` = the phenomenon and the terrain,
+`Micro` = the physical detail (snow dust, embers, sand), `Action` = how it unfolds at real speed. The event is true for
+this region and season, never a named, dated event (docs-craft.md "Intro"). Ids keep their slot on every re-plan
+(`keep_intro`); a paid clip is never moved.
 
 ## Prompt rules (`dvr_cowork/prompt_rules.py`, gated by `--check`)
 - **Contact, no gore** (user 2026-12-14, input/plan.md): pounces that land, claws hooking a rump, jaws clamping a
@@ -49,7 +57,7 @@ Footage+AI prompts carry no character / terrain / light locks.
   every slot it fills (`c3v1_9 | 01:12.0 -> 01:14.5, 01:14.5 -> 01:17.5 | 7 s`). Write one beat per slot of the clip
   (up to the beat limit), in that order, so each slot gets its own moment; never more prompts than clips (QC error).
 
-## Steps (1h-footage+AI)
+## Steps (Muse, style 1 / fa1)
 1. `.venv/Scripts/python.exe .claude/skills/doc-edit/scripts/missing.py <key>` (the work key, the video folder or its
    audios folder): THIẾU groups `G<n>` (character + main action, or setting + light), slots, seconds, clip count
    (= the budget, Quota above), the
@@ -177,7 +185,7 @@ film into its own `<video>\shots` (user 2026-11-13), named by its shot_id: after
 each clip on its slot, never tagged or filed (the `missing.py --write` line may still name the region `_check`: say
 `<video>\shots` in the reply). The region `_check` (`D:\AI_video\_check`, `_africa\_check`, `_frozen\_check`) is the
 shared library folder, filed by `/doc-edit ingest` (logo / delogo, tag, `organize.py [--africa|--frozen]`), never by
-after-gen-vid. f_ films: no prompts (`missing.py` refuses).
+after-gen-vid. f1 / f2 films: no prompts (`missing.py` refuses).
 Prompt QC cannot catch AI visual errors: the generated clips still need a look (tag-source issues, organize); contact
 clips morph more (merged bodies, extra limbs). A generator refusing a contact clip: rephrase as "grip / clamp /
 pounce onto" without the body part, never add blood.

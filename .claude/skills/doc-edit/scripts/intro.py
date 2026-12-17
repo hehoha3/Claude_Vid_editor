@@ -32,7 +32,7 @@ ROOT = HERE.parents[3]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT))
 from dvr_cowork.config import load_config  # noqa: E402
-# Intro style = vtypes.INTRO[type]["style"]. trailer (fa_): audio_lib/intro = Epidemic / Suno drums (user 2026-11-27: no
+# Intro style = vtypes.INTRO[type]["style"]. trailer (fa_): audio_lib/intro = Suno drums (Epidemic never, user 2026-12-17; 2026-11-27: no
 # Pixabay; also blocked in .work/library/audio_blocked.txt), black + riser -> impact, tense + driving + drums first.
 # docs (f_, user 2026-12-16): mystery / wonder music under the narrator from 0:00, no impact, quiet starts first.
 LIB = Path(load_config()["paths"]["audio_lib"])
@@ -230,18 +230,17 @@ def main(video, music=None):
     work = ROOT / ".work" / "doc_edit" / video_key(video)
     pj = json.loads((work / "plan.json").read_text("utf-8"))
     vdir = Path(pj["video_dir"])
-    from dvr_cowork.videokey import channel_of as _chan
-    os.environ["DVR_AUDIO_CHANNEL"] = _chan(vdir) or ""  # Epidemic audio only on Chann_2 / 4 (scan_source.audio_blocked)
     T = story1(vdir)
     from dvr_cowork.vtypes import intro_of
     row = intro_of(vdir)
     style = row["style"]
     imp = None
-    if row["impact"] and (pj["slots"][0].get("opener") or pj["slots"][0].get("black")):  # 2026-11-06: black + riser -> impact, the music from the hit
+    head = pj["slots"][0].get("opener") or pj["slots"][0].get("black")
+    if row["impact"] and head:  # 2026-11-06: black + riser -> impact, the music from the hit
         from dvr_cowork.impact import impact
-        imp = impact(video_key(video), channel=_chan(vdir))
+        imp = impact(video_key(video))
         print(f"impact: {Path(imp['path']).name} (hit {imp['hit']}s, from {imp['src_in']}s -> lands at {imp['at']}s)")
-    at = imp["at"] if imp else 0.0
+    at = imp["at"] if imp else row["black"] if head else 0.0  # the black before the opener (vtypes.INTRO)
     T = round(T - at, 3)
     print(f"intro: {at:g}s -> {(T + at) // 60:.0f}:{(T + at) % 60:04.1f} (story 1) = the music's length {T:.1f}s")
     if music:
@@ -306,7 +305,7 @@ def selftest():
     assert not driving(dict(q, bpm=70, hits10=9.3), "x/suspense-background.mp3") and not driving(dict(q, hold=0.76), "x/war.mp3")
     # user 2026-12-16: f_ docs intro = mystery / wonder music under the voice, no impact; fa_ keeps the drums first
     from dvr_cowork.vtypes import INTRO
-    assert INTRO["footage"]["music"] == ("music/BiAn_KhamPha", "music/HoangDa_ThoDan") and not INTRO["footage"]["impact"] and INTRO["footage_ai"]["impact"]
+    assert INTRO[2]["music"] == ("music/BiAn_KhamPha", "music/HoangDa_ThoDan") and not INTRO[2]["impact"] and INTRO[1]["impact"]
     prof = {"x/war drums.mp3": q, "x/mysterious wonder.mp3": dict(p, quiet=True, climax=40.0, bpm=70, hits10=2.0)}
     assert rank(prof, 90.0, False, "trailer")[0] == "x/war drums.mp3"
     assert rank(prof, 90.0, False, "docs")[0] == "x/mysterious wonder.mp3"

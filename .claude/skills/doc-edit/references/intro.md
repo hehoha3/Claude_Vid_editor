@@ -1,11 +1,12 @@
 # Intro music (part of the new-video run, user 2026-10-31: no separate `/doc-edit intro` command)
 
-f_ films (vtypes.INTRO style docs / music, user 2026-12-16): candidates = `D:\Audio_lib\music\BiAn_KhamPha` (mystery / wonder) + `music\HoangDa_ThoDan` (light tribal drums),
-quiet starts first, no drum filter, no impact / black: the music from 0:00 under the narrator, fitted to story 1's
-start; plan.py keeps the cuts on the narrator (no `intro beat` snaps, no outro landscape, no highlights). Everything
-below about the impact, drums, beat cuts and `Story 1: X/Y` is the fa_ trailer.
+Style 2 films (vtypes.INTRO[2] docs / music, user 2026-12-16): candidates = `D:\Audio_lib\music\BiAn_KhamPha` (mystery / wonder) + `music\HoangDa_ThoDan` (light tribal drums),
+quiet starts first, no drum filter, no impact: black 0:00 -> 1 s (vtypes.INTRO[2]["black"]), the music from there under
+the narrator, fitted to story 1's start; plan.py keeps the cuts on the narrator (no `intro beat` snaps, no highlights),
+the landscape outro + black gap as style 1 (user 2026-12-17). Everything
+below about the impact, drums, beat cuts and `Story 1: X/Y` is the style 1 trailer.
 
-The intro runs 0:00 -> story 1 (`# INTRO` / `# STORY 1`, fa_ 30-75 s / f_ 80-100 s by the screenplay; plan.py flags
+The intro runs 0:00 -> story 1 (`# INTRO` / `# STORY 1`, style 1 30-75 s / style 2 80-100 s by the screenplay; plan.py flags
 another length); its music ends exactly there
 (intro end = music end); it starts on the impact's hit (~0:01, user 2026-11-06), which intro.py picks at the same
 time (`dvr_cowork/impact.py`, written into intro_music.json; plan.py then puts black 0:00 -> hit and the opener on the
@@ -16,7 +17,7 @@ hit). Needs: A2 placed (narrator from 0:03.6) and plan.json. Called from
 
        .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/intro.py <video> ["<music file>"]
 
-   No file (the default): it ranks the `D:\Audio_lib\intro` tracks (never Pixabay, user 2026-11-27) (Epidemic edit / Suno, `<stem>.license.txt`,
+   No file (the default): it ranks the `D:\Audio_lib\intro` tracks (never Pixabay, user 2026-11-27) (Suno, `<stem>.license.txt`; Epidemic never,
    audio-expert fetch); the library music only when there is none; early climax, or a quiet / mysterious start that rises before
    ~45 s; hits per 10 s, steady tempo, energy that holds; tracks already on this video's A7, the intro music of the 6
    latest videos of the same channel and of every other film of this day project (from the folder name, before

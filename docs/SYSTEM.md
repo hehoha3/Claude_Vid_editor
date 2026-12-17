@@ -22,9 +22,23 @@ Hãy hình dung một đoàn làm phim nhỏ, ai cũng có việc riêng:
 script; Claude chỉ đọc bản tóm tắt ngắn rồi ra quyết định. Kết quả là nhanh, rẻ, và Claude không phải xem lại từng
 clip mỗi lần dựng.
 
-**Hai loại video (tiền tố folder `f_` / `fa_`; loại full-AI đã bỏ 2026-12-15), từ 25 phút, cùng một con đường:**
-- **footage (`f_`) và footage+AI (`fa_`)**: kịch bản → giọng đọc → Claude tìm footage trong kho cho từng câu → `fa_`:
-  chỗ nào không có thì viết câu lệnh để bạn tạo clip AI (tối đa 20 % thời lượng hình, chỉ trong story 1 (intro: footage + clip Seedance của story 1)); `f_`: lấp bằng footage thay thế
+**Loại video = nguồn hình × thể loại kể (user 2026-12-16; full-AI đã bỏ 2026-12-15), từ 25 phút, cùng một con đường:**
+
+| | Thể loại 1 (mặc định): kể chuyện, có xung đột | Thể loại 2: phim tài liệu |
+|---|---|---|
+| **`f`** chỉ footage thật | `f1` | `f2` |
+| **`fa`** footage + AI | `fa1` | `fa2` |
+
+| Công cụ (`vtypes.GENS`) | Seedance (tối đa 66 s) | Muse |
+|---|---|---|
+| `fa1` | Cảnh hành động mạnh nhất của Story 1 | Các slot thiếu còn lại của Story 1 |
+| `fa2` | Intro (chỉ cảnh kho không có; còn dư thì tiết kiệm) | Chưa có, thêm sau |
+| `f1`, `f2` | Không | Không |
+
+Thể loại quyết định cách viết, intro, độ dài shot, nhạc, SFX, cách nối cảnh V1; nguồn quyết định clip AI, prompt, lấp hết
+slot ngay. Tên cũ `f_` / `fa_` / không tiền tố = thể loại 1.
+- kịch bản → giọng đọc → Claude tìm footage trong kho cho từng câu → `fa1` / `fa2`: chỗ nào không có thì viết câu
+  lệnh để bạn tạo clip AI (tối đa 20 % thời lượng hình; `fa1` chỉ trong story 1, `fa2` chỉ Seedance trong intro); `f1` / `f2`: lấp bằng footage thay thế
   → chỉnh màu → xuất phim.
 
 **Những gì an toàn tuyệt đối:** ổ `Z:` (kho chung) chỉ đọc; Claude không tự xoá file nào; trước khi sửa lớn luôn có
@@ -111,7 +125,7 @@ hầu như không cần gõ nó: Claude tự gọi.
 | `savannah` | `Z:\Unseen\savannah` | cảnh đồng cỏ | africa |
 | `frozen_video` | `Z:\AI Document` (thư mục theo loài, tiếng Anh; footage thật dù tên là "AI") | footage thật | frozen |
 | `frozen_ai_check` | `D:\AI_video\_frozen` (`_check` = clip mới, `organize.py --frozen` xếp theo loài) | AI | frozen |
-| `audio`, `sfx`, `audio_lib` | `Z:\Unseen\Amazona\audio`, `Z:\Unseen\SFX`, `D:\Audio_lib` (Epidemic / Suno, nhạc theo mood; thay `Z:\Unseen\Sound` từ 2026-11-04) | âm thanh | chung |
+| `audio`, `sfx`, `audio_lib` | `Z:\Unseen\Amazona\audio`, `Z:\Unseen\SFX`, `D:\Audio_lib` (Suno, nhạc theo mood; Epidemic bỏ từ 2026-12-17; thay `Z:\Unseen\Sound` từ 2026-11-04) | âm thanh | chung |
 
 Thư mục kênh: `D:\Chann_<n>_<tên>\<f|fa>_<vùng>_DDMMYY_N\` với `audios\` (đầu vào), `shots\` (clip AI một lần của
 video, tên = `shot_id` `c<N>v<K>_<n>`; `intro.mp4` = intro kênh), `thumb\`, `Done_<video>.mp4`; `_done\` (video xong),
@@ -210,14 +224,14 @@ audios/ (screenplay + timestamp EN/VI + mp3/1..n)
   │     (phần sau story 1: slot THIẾU tự lấp bằng clip thay thế ngay mỗi lần plan, marker cyan)
   ▼
  intro.py tự chọn nhạc intro + cú impact → plan.py lại (cắt intro theo nhịp)
-  │ missing.py ──► missing-prompt.txt (fa_ only: slot THIẾU của intro + story 1; Claude viết tay, không prompt WEAK;
+  │ missing.py ──► missing-prompt.txt (fa1: slot THIẾU của story 1 + Seedance; fa2: chỉ Seedance của intro; Claude viết tay, không prompt WEAK;
   │                 shot_id = c<N>v<K>_<n> = tên file clip; clip dài = slot + 1 s)
   │ place.py: backup → intro + thân phim cùng lúc (V1 + A3-A9 + marker; 0:00 đen + A9 impact, shot mở đầu vào đúng cú hit;
   │           A7 sau intro = nhạc nền -36 LUFS)
   │ ── PHASE 1 dừng: chờ Case 1 (bạn tạo clip AI vào <video>\shots) hoặc Case 2 (lấp bằng footage)
   │ bạn tạo clip AI → logo / delogo
   │ PHASE 2 Case 1 `/doc-edit after-gen-vid` = after_gen.py finish (check shots\ → plan --sub-broad → place --fill →
-  │         gen_swap → gaps → fill-report → light.py) | Case 2 / f_: `/doc-edit fill-THIEU` (hoặc fallback-species)
+  │         gen_swap → gaps → fill-report → light.py) | Case 2 / f1 / f2: `/doc-edit fill-THIEU` (hoặc fallback-species)
   │         (clip để dùng lại cho nhiều video: _check → `/scan-source /tag-source và tiếp` = ingest --fill)
   │ ── dừng: frame check (`frames --stats --gemini`), bạn xem timeline; reframe · audio-expert nếu cần
   ▼
@@ -229,7 +243,7 @@ audios/ (screenplay + timestamp EN/VI + mp3/1..n)
            <video>\SEO.md: 3 title, dạng "WILD <VÙNG> | ... | Wildlife Documentary" + description
            (chapters, ghi rõ có AI) + tags (≤ 500 ký tự) = xong video
 ```
-Luồng trên là **footage / footage+AI** (`f_` bỏ qua missing.py và Case 1: plan.py không dùng clip AI). Trạng thái từng video (`.\dvr.cmd jobs status`) nằm trong `.work/automation/jobs.sqlite3`: Python tự ghi,
+Luồng trên là **footage / footage+AI** (`f1` / `f2` bỏ qua missing.py và Case 1: plan.py không dùng clip AI). Trạng thái từng video (`.\dvr.cmd jobs status`) nằm trong `.work/automation/jobs.sqlite3`: Python tự ghi,
 Claude chỉ đọc vài dòng. Mỗi lúc chỉ một script được ghi vào Resolve (khoá), hai kênh chạy lần lượt.
 
 ### 5.1 story.py: từ truyện ra spec
@@ -251,8 +265,8 @@ máy móc hoá thành code, theo cảm xúc của từng beat:
 
 Ngoài ra: độ dài không đều (không bao giờ như máy đếm nhịp), `*` đặt vào shot dài nhất; shot phụ chỉ trong khoảng lặng
 ≥ 3 s của beat yên, không hai shot phụ liền nhau, ≤ 22 % thời lượng; token viết tay luôn thắng.
-Độ dài shot theo loại (`vtypes.SHOT`): `f_` thân phim 4–12 s (plan.py lỗi < 3 s / > 15 s, cảnh báo ngoài 4–12 s; intro
-3–8 s); `fa_` 1.2–6 s (lỗi < 0.8 / > 10 s). Visual Edit Plan của `f_`: cảnh sau intro 3–12 s (`long` ≤ 15 s).
+Độ dài shot theo thể loại (`vtypes.SHOT`): thể loại 2 thân phim 4–12 s (plan.py lỗi < 3 s / > 15 s, cảnh báo ngoài 4–12 s; intro
+3–8 s); thể loại 1 1.2–6 s (lỗi < 0.8 / > 10 s). Visual Edit Plan của thể loại 2: cảnh sau intro 3–12 s (`long` ≤ 15 s).
 A6 dày ở cả hai loại (2026-12-15): `expand` đặt âm thanh tự nhiên lên hầu hết shot có con vật, cách nhau ≥ 4 s (cùng
 tiếng lặp lại ≥ 8 s sau), chỉ thứ micro ở đó nghe được: tiếng kêu (`act=call` → file tiếng của loài) ở mọi khoảng cách;
 foley (bước chân, ăn, uống, thở, sột soạt) chỉ close_up / medium; wide chỉ khi chạy (đàn / bước chân); aerial không có.
@@ -263,7 +277,7 @@ shot ≤ 2 s 0 % → 30 %, `# TURN` 0 → 11, SFX 5 → 27, âm thanh tự nhiê
 
 1. **Lọc cứng**: đúng vùng, đúng loài (`sp=`), ngày/đêm, `no=` (kể cả `no=` của cả story), không cảnh ôn đới / sở thú
    / máu, không clip quay dọc. Biome: phim `frozen` là `mountain` hoặc `polar` (`# BIOME`); phim núi loại biển, băng
-   trôi, loài vùng cực và đồ của người. Clip AI tối đa 20 % thời lượng hình, chỉ trong intro + story 1 (`fa_`), phim `f_` không có clip AI.
+   trôi, loài vùng cực và đồ của người. Clip AI tối đa 20 % thời lượng hình, `fa1` chỉ trong intro + story 1, `fa2` chỉ Seedance trong intro; phim `f1` / `f2` không có clip AI.
    **Ledger**: intro + story 1 giữ đủ luật (clip của 6 video gần nhất cùng kênh cấm trước 15:00, clip 0:00-15:00 của 9
    video gần nhất cấm trước 30:00, clip intro của kênh trong 7 ngày không vào intro); từ story 2 footage thật của ledger
    dùng lại được, tối đa 2 slot / clip, bị trừ điểm; clip AI không bao giờ. Clip `<video>\shots` chỉ vào đúng slot của
@@ -277,9 +291,9 @@ shot ≤ 2 s 0 % → 30 %, `# TURN` 0 → 11, SFX 5 → 27, âm thanh tự nhiê
    đa 3 lần, cách ≥ 5 phút. Shot dài hơn mọi clip → 2-3 clip (⧉).
 6. **YOLO**: chỉ lấy đoạn có con vật trong khung; **vary**: tốc độ gốc frame-exact, slow-mo thật cho shot tĩnh dài,
    punch-in trên nguồn 4K.
-7. **Intro** (`vtypes.INTRO`). `f_` (user 2026-12-16): intro docs 80-100 s, shot 3-8 s theo lời narrator, tốc độ thật,
-   loài của mọi story, không highlight / bám beat / landscape kết; nhạc bí ẩn / trống bộ lạc nhẹ (`music\BiAn_KhamPha`, `music\HoangDa_ThoDan`), không impact. Nhạc thân phim f_: chỉ nhạc nhẹ; đoạn căng / rượt đuổi dùng trống bộ lạc nhẹ (`HoangDa_ThoDan`), không dùng DonDap / RinhRap.
-   `fa_` (30-75 s, user 2026-12-14): shot con vật ở intro lấy frame khác (không chồng) của shot Story 1 cùng loài
+7. **Intro** (`vtypes.INTRO`, theo thể loại). Thể loại 2 (user 2026-12-16): intro docs 80-100 s, shot 3-8 s theo lời narrator, tốc độ thật,
+   loài của mọi chương, mở đầu theo một cảm xúc (docs-craft.md "Intro"), không highlight / bám beat / landscape kết; nhạc bí ẩn / trống bộ lạc nhẹ (`music\BiAn_KhamPha`, `music\HoangDa_ThoDan`), không impact. Nhạc thân phim thể loại 2: chỉ nhạc nhẹ; đoạn căng / rượt đuổi dùng trống bộ lạc nhẹ (`HoangDa_ThoDan`), không dùng DonDap / RinhRap.
+   Thể loại 1 (30-75 s, user 2026-12-14): shot con vật ở intro lấy frame khác (không chồng) của shot Story 1 cùng loài
    (136-150 %), Story 1 ≥ 90 % số shot hình (`ceil(0.9 × N)`), story khác ≤ 10 % chỉ là hình tương đồng (`duyệt`);
    plan.py báo `intro sources Story 1: X/Y`; cắt theo hit/bar của nhạc intro; 4 s cuối intro là phong cảnh fade.
 8. **Âm thanh**: từ khoá khớp tên file. SFX / âm thanh tự nhiên không bao giờ thay bằng thứ gần giống (thiếu → audio
@@ -301,15 +315,15 @@ không ưu tiên clip place.py tự đưa vào: `open_placed.txt`); mọi nhạc
 
 ### 5.3b Mở đầu 0:00 (phim footage / footage+AI từ 2026-11-06)
 
-`f_` (user 2026-12-16): hình vào từ đen ngay 0:00, không impact, intro chạy thẳng vào Story 1, V1 Cross Dissolve ở mọi
-cut, fade ra đen ở shot cuối. `fa_`: 0:00 → ~0:01 đen + A9 tiếng dây đàn rít lên → cú impact (`D:\Audio_lib\SXF\impact`, mỗi phim một file, hai phim cùng
+Thể loại 2 (user 2026-12-16): hình vào từ đen ngay 0:00, không impact, intro chạy thẳng vào chương 1, V1 Cross Dissolve ở mọi
+cut, fade ra đen ở shot cuối. Thể loại 1: 0:00 → ~0:01 đen + A9 tiếng dây đàn rít lên → cú impact (`D:\Audio_lib\SXF\impact`, mỗi phim một file, hai phim cùng
 ngày không trùng; intro.py chọn cùng lúc với nhạc, code `dvr_cowork/impact.py`); đúng cú hit: shot mở đầu (cảnh epic)
 + nhạc intro mạnh (A7); narrator từ 0:03.6; intro 30-75 s (user 2026-12-14) theo kịch bản (chỉ Story 1: câu hỏi, rồi lời cảm ơn / Like /
 Đăng ký / comment ở cuối; phim cũ giữ intro của nó). Phim chưa có impact
 (intro_music.json cũ) giữ shot mở đầu từ 0:00.
 
 Số story theo thời lượng (`dvr_cowork/vtypes.py`, `.\dvr.cmd profile stories --minutes N`): từ 2 story,
-mỗi story 5–12 phút (thường 6–10), Story 1 dài nhất — chỉ `fa_`. `f_`: số chương và độ dài theo nội dung
+mỗi story 5–12 phút (thường 6–10), Story 1 dài nhất — chỉ thể loại 1. Thể loại 2: số chương và độ dài theo nội dung
 (docs-craft.md), không dùng SFX thiết kế; phim >= 25 phút, thời lượng thật trong khoảng N × 1 đến N × 1.5 (`dvr_cowork/duration.py`).
 
 ## 6. Memory: Claude nhớ bằng gì
@@ -353,7 +367,7 @@ Ví dụ: `SELECT count(*) FROM clips WHERE tags->'species' ? 'lion' AND tags->>
 
 | Skill | Làm gì | Script chính | Ghi vào |
 |---|---|---|---|
-| `doc-edit` | footage / footage+AI: narration → brief → beat sheet → plan → place; missing-prompts (fa_), logo, delogo, ingest, fill, fill-THIEU, fallback-species, after-gen-vid, color, reframe, status, done (render + SEO.md), seo | `story.py`, `plan.py`, `place.py`, `missing.py`, `after_gen.py`, `gen_swap.py`, `fallback_swap.py`, `ledger.py`, `reframe.py`, `yolo.py`, `beats.py` (nhịp nhạc), `state.py`, `bench_story_first.py` | Timeline `channN_vidK`, `.work/doc_edit/` |
+| `doc-edit` | footage / footage+AI: narration → brief → beat sheet → plan → place; missing-prompts (fa1, fa2), logo, delogo, ingest, fill, fill-THIEU, fallback-species, after-gen-vid, color, reframe, status, done (render + SEO.md), seo | `story.py`, `plan.py`, `place.py`, `missing.py`, `after_gen.py`, `gen_swap.py`, `fallback_swap.py`, `ledger.py`, `reframe.py`, `yolo.py`, `beats.py` (nhịp nhạc), `state.py`, `bench_story_first.py` | Timeline `channN_vidK`, `.work/doc_edit/` |
 | `create-doc-mov` | Người viết narration duy nhất: bốn file (Screenplay, transcript, Timestamp EN/VI, Visual Edit Plan) cho footage types; tạo folder video | `new_video.py`, `build_four_files.py` | `<video>\audios`, `.work/doc_edit/<video>/` |
 | `research-youtube` | top / rising / competitors / outliers / pack (create-doc-mov); một engine `dvr_cowork/youtube_research` (SQLite cache, quota theo bucket PT, policy guard derived metrics), `seo` dùng chung cache | `python -m dvr_cowork.youtube_research` | `.work/youtube_research/`, `config/research_youtube.toml` |
 | `tag-source` | Agent tagger nhìn 4 frame/clip một lần → tag; xếp clip AI mới vào thư mục loài | `tag_source.py`, `organize.py` | `.work/library/` |
@@ -451,3 +465,14 @@ gói không chứa đủ mọi file với đúng kích thước. Sau `import`: `
 | ledger | Clip đã dùng của mỗi kênh, để video sau không lặp |
 | handoff | Ghi chú trạng thái hiện tại để phiên sau làm tiếp |
 | workspace | Một thư mục kênh `D:\Chann_*` |
+
+## Khi thêm Muse cho thể loại 2 (chưa làm)
+
+| Chỗ | Việc |
+|---|---|
+| `vtypes.GENS[2]` | Thêm `"muse"` |
+| `missing.py` `FORMS[2]` | Đổi `None` thành mẫu prompt riêng của docs |
+| `plan.py` `s["wait"]` | Slot nào được để THIẾU chờ Muse |
+| `references/missing-prompts.md` | Luật viết prompt Muse thể loại 2 |
+
+Giữ dòng nhãn `c1v1_9 | 01:12.0 -> 01:15.5 | 5 s` của mỗi khối prompt (các bước sau đọc dòng này).

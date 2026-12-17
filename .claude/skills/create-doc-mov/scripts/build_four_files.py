@@ -86,7 +86,7 @@ def probe(mp3_dir, n):
 
 def shot_bounds(named, sc):
     """vtypes.screen_shot of the film's type, intro bounds for 0.x scenes."""
-    return screen_shot((named or {}).get("type"), sc["id"].startswith("0."))
+    return screen_shot((named or {}).get("code"), sc["id"].startswith("0."))
 
 
 def time_shots(sc, err, bounds=None):
@@ -268,6 +268,8 @@ def body_check(scenes, vtype=None, meta=None):
     <kind> -- <what it tells>` on its first scene, `takeaway:` on its last, at least one `fact: claim -- source --
     limit`. Chapter lengths are never judged, only listed. Story films (fa_, legacy): nothing."""
     if body_of(vtype)["arc"] != "docs":
+        if vtype and (meta or {}).get("subject"):  # a docs source in a style 1 folder would be cut as a trailer
+            return [f"META `subject:` = a docs film (style 2), but the folder says {vtype}: rename it ({vtype[:-1]}2_...)"], []
         return [], []
     err, kinds, lens = [], [], []
     if (meta or {}).get("subject", "").strip().lower() not in SUBJECTS:
@@ -367,15 +369,15 @@ def build(src_path, out, check=False):
     # story count from the runtime (user 2026-11-12, dvr_cowork.vtypes.stories): scene ids k.x, 0.x = intro
     ks = {int(sc["id"].split(".")[0]) for sc in scenes if sc["id"].split(".")[0].isdigit()} - {0}
     # a docs film (f_) has no fixed count: its outline decides
-    if (named and named["type"] and body_of(named["type"])["arc"] == "story" and nominal >= MIN_MINUTES
+    if (named and named["type"] and body_of(named["code"])["arc"] == "story" and nominal >= MIN_MINUTES
             and not meta.get("stories_reason")):
-        opts = [o["stories"] for o in stories(nominal, exact=intent["mode"] != "natural", vtype=named["type"])["options"]]
+        opts = [o["stories"] for o in stories(nominal, exact=intent["mode"] != "natural", vtype=named["code"])["options"]]
         if len(ks) not in opts:
             warn.append(f"{len(ks)} stories in {nominal:g} min; options {opts} (profile stories), "
                         "or a `stories_reason:` header line")
     # intro contract for new typed films while planning; films already voiced / before 2026-12-13 get it as warnings
-    ierr, inote, imix = intro_check(scenes, (named or {}).get("type"))
-    berr, bnote = body_check(scenes, (named or {}).get("type"), meta)
+    ierr, inote, imix = intro_check(scenes, (named or {}).get("code"))
+    berr, bnote = body_check(scenes, (named or {}).get("code"), meta)
     ierr += berr
     (err if named and named["type"] and not meas else warn).extend(ierr)
     warn.extend(inote + [x for x in bnote if not x.startswith("chapters")])
@@ -601,7 +603,7 @@ need: MUST — the lunge
 
 def selftest():
     import tempfile
-    f, fa = parse_name("f_en_africa_151226_1"), parse_name("fa_en_africa_151226_1")  # user 2026-12-15: f_ cuts 4-12 s
+    f, fa = parse_name("f2_en_africa_151226_1"), parse_name("fa_en_africa_151226_1")  # user 2026-12-15: f_ cuts 4-12 s
     assert shot_bounds(f, {"id": "1.2"}) == (3.0, 12.0, 15.0) and shot_bounds(f, {"id": "0.1"}) == (2.0, 8.0, 12.0)
     assert shot_bounds(fa, {"id": "1.2"}) == shot_bounds(None, {"id": "1.2"}) == shot_bounds(fa, {"id": "0.1"}) == (0.8, 8.0, 12.0)
     sc = {"id": "1.2", "start": 0.0, "end": 12.0, "shots": [{"dur": "2.0", "flags": []}, {"dur": "*", "flags": []}]}
@@ -680,14 +682,14 @@ def intro_selftest():
     f[0]["shots"][0]["flags"] = ["black"]  # black is not counted: 17 + 2 of 19 picture shots, need ceil(17.1) = 18
     assert intro_check(f)[2] == "Story 1: 17/19, Other: 2/19 (need >= 18) FAIL", intro_check(f)[2]
     # user 2026-12-16: f_ docs intro 80-100 s, shots from any story, no motif review notes
-    e, note, mix = intro_check(film(90.0, other=12), "footage")
+    e, note, mix = intro_check(film(90.0, other=12), "f2")
     assert not e and not [x for x in note if x.startswith("duyệt")] and "Other: 12/20" in mix, (e, note, mix)
-    assert any("outside 80-100" in x for x in intro_check(film(76.0), "footage")[0])
+    assert any("outside 80-100" in x for x in intro_check(film(76.0), "f2")[0])
     assert any("outside 30-75" in x for x in intro_check(film(90.0))[0])
     # f_ = docs: no "action within 30 s / first event before 03:00" notes; subject + topic / fact / takeaway instead
     calm = film(90.0)
     calm[1]["beat"] = ""
-    assert not intro_check(calm, "footage")[1] and any("first event" in x for x in intro_check(calm)[1])
+    assert not intro_check(calm, "fa2")[1] and any("first event" in x for x in intro_check(calm)[1])
 
     def docs(*kinds, mins=(4, 11, 7)):  # chapters of very different lengths: never an error
         out, t = [{"id": "0.1", "start": 0.0, "end": 90.0}], 90.0
@@ -696,11 +698,12 @@ def intro_selftest():
                         "fact": "claim -- source -- limit"})
             t += m * 60
         return out
-    e, n = body_check(docs("place", "animal", "issue"), "footage", {"subject": "place"})
+    e, n = body_check(docs("place", "animal", "issue"), "f2", {"subject": "place"})
     assert not e and n == ["chapters (length free): 1 place 04:00.0 | 2 animal 11:00.0 | 3 issue 07:00.0"], (e, n)
-    assert any("vary" in x for x in body_check(docs("animal", "animal", "animal"), "footage", {"subject": "animal"})[1])
+    assert any("vary" in x for x in body_check(docs("animal", "animal", "animal"), "f2", {"subject": "animal"})[1])
     assert body_check([{"id": "1.1"}]) == ([], [])  # fa_ / legacy: no docs contract
-    bad = body_check([{"id": "1.1", "start": 0, "end": 60, "topic": "lion", "fact": "claim only"}], "footage", {})[0]
+    bad = body_check([{"id": "1.1", "start": 0, "end": 60, "topic": "lion", "fact": "claim only"}], "f2", {})[0]
+    assert body_check([], "f1", {"subject": "place"})[0] and not body_check([], "fa2", {"subject": "place"})[0]
     assert len(bad) == 4, bad  # subject, topic, takeaway, fact
 
 

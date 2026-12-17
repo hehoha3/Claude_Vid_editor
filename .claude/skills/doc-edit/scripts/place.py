@@ -15,8 +15,8 @@ from black; story 1's bed pre-laps the black before story 1 on A5 (prelap()).
 --intro: only 0:00 -> the plan's intro end, on V1 / A1 / A3-A9 + its markers; that range must be empty (an intro
 re-cut, or the videos placed with --skip-intro).
 Every run: audio at 0:00 fades in EDGE_IN, at the video end out EDGE_OUT (not A2); then black_fades() sets the V1
-joins: fa_ the 4 black fades (from black at 0:00 + story 1, to black at the intro end + the end) as fade handles
-(resolve_ops.apply_fades); f_ (user 2026-12-16) from black at 0:00, to black at the end, Cross Dissolves on the cuts.
+joins: the 4 black fades (from black on the first shot + story 1, to black at the intro end + the end) as fade handles
+(resolve_ops.apply_fades), every style (user 2026-12-17); style 2 adds Cross Dissolves on the other cuts (2026-12-16).
 Multi-channel project: plan.json's video_dir D:/Chann_N_*/... -> bins and timeline channN_vidK inside bin Chann_N (resolve_ops).
 Audio rules: A3/A4 entry = bed change, the bed alternates A3/A4 with BED_OVERLAP crossfades until the next change;
 A5 / A7 run from their slot until the next entry on that track, 'off', or the timeline end (looped by
@@ -37,7 +37,7 @@ from dvr_cowork.resolve_ops import (_norm, audio_bin, ensure_audio_track, ensure
                                     find_timeline, get_project, timeline_fps, timeline_label, video_timeline, open_bin_path)
 
 # starting levels (integrated LUFS per clip); final mix is done by ear in Fairlight
-TARGET = {3: -32, 4: -32, 5: -34, 6: -28, 7: -26, 8: -22, 9: -22}
+TARGET = {3: -32, 4: -32, 5: -34, 6: -36, 7: -26, 8: -22, 9: -22}  # A6 -36: user 2026-12-17 (-28 was too loud)
 # user 2026-11-14 (footage + footage+AI): after the intro A7 is only a background bed under the narrator, low but
 # still heard; the intro music keeps TARGET[7].
 A7_BODY = -36
@@ -57,7 +57,6 @@ def a1_ok(s, plan):
     return s.get("source") == "ai" and bool(s.get("open_ok"))
 FADE = {3: 4.0, 4: 4.0, 5: 2.0, 6: 0.5, 7: 3.0, 8: 0.0, 9: 0.0}
 EDGE_IN, EDGE_OUT = 1.0, 3.0  # s: the video opens from black / ends to black on every track but A2 (user 2026-10-26)
-DISSOLVE_F = 12  # frames: Cross Dissolve on every f_ V1 cut (user 2026-12-16), 0.5 s at 24 fps
 BIRD_ON, BIRD_OFF = 30.0, 30.0  # s: a birds bed = one bird file this long, then the non-bird bed, next time another bird (user 2026-10-27)
 PRELAP = 4.0  # s: --intro, story 1's bed on A5 fades in this long before the black after the intro (user 2026-10-26)
 MUSIC_XF = 4.0  # s: the old song's tail on A5 at a music change (user 2026-11-09)
@@ -290,17 +289,17 @@ def edge_fades(tl, t0, fps, end):
 
 
 def black_fades(video):
-    """V1 joins of <video>'s timeline channN_vidK, the one owner (user rules). fa_: the 4 black fades, from black on
-    the first shot + story 1's first shot, to black on the last intro shot + the last shot (intro ones: plan.json
-    fade_in / fade_out, else 2.5 / 1.5 s). f_ (user 2026-12-16): from black on the first shot, to black on the last,
-    a Cross Dissolve of DISSOLVE_F frames on every other cut (resolve_ops.apply_dissolves). Only a missing / shorter
+    """V1 joins of <video>'s timeline channN_vidK, the one owner (user rules). Every style: the 4 black fades, from black
+    on the first shot + story 1's first shot, to black on the last intro shot + the last shot (intro ones: plan.json
+    fade_in / fade_out, else 2.5 / 1.5 s; style 2 too since user 2026-12-17). Style 2 also (user 2026-12-16): a Cross
+    Dissolve as long as the cut allows on every other touching cut (resolve_ops.apply_dissolves, user 2026-12-17). Only a missing / shorter
     fade is set (a fade handle: resolve_ops.apply_fades), read back and saved. Called at the end of every main() run,
     by after_gen.py last, by ledger.render_done before every render and by hide_logo --overwrite-all. -> line."""
     from dvr_cowork.resolve_ops import CHANNEL_ENV, apply_dissolves, apply_fades, story_start, v1_clips
-    from dvr_cowork.vtypes import kind
+    from dvr_cowork.vtypes import style_of
     from dvr_cowork.videokey import timeline_name
     plan = json.loads((ROOT / ".work" / "doc_edit" / video_key(video) / "plan.json").read_text("utf-8"))
-    footage = kind(plan.get("video_dir")) == "footage"
+    docs = style_of(plan.get("video_dir")) == 2
     name = timeline_name(plan.get("video_dir")) or "?"
     m, env = re.search(r"(?i)\bchann_(\d+)", plan.get("video_dir", "")), os.environ.get(CHANNEL_ENV)
     if m:  # this video's channel, whatever was set before (overwrite-all walks several videos)
@@ -317,7 +316,7 @@ def black_fades(video):
         f = lambda s: round(s * fps)  # noqa: E731
         v = v1_clips(tl)
         slot = {f(s["start"]): s for s in plan["slots"]}
-        k = 0 if footage else story_start(v, t0 + f(plan.get("intro", 0)), f(10)) \
+        k = story_start(v, t0 + f(plan.get("intro", 0)), f(10)) \
             or sum(int(i.GetStart()) - t0 < f(plan.get("intro", 0)) - 1 for i in v)  # no black gap: the plan's intro
         # user 2026-11-23: from black on the first shot even when V1 starts at 1.00 s (black + riser before it)
         cap = lambda i, s: min(f(s), int(i.GetDuration()) - 7)  # noqa: E731  (Resolve refuses a fade > the shot)
@@ -327,8 +326,8 @@ def black_fades(video):
                      (v[k], cap(v[k], slot.get(int(v[k].GetStart()) - t0, {}).get("fade_in") or 2.5), 0)]
         fixed, bad = apply_fades(want, t0, fps)
         msg = f"black fades {video}: {len(want)} checked, {fixed} re-set" + (f", NOT SET at {bad}" if bad else "")
-        if footage:
-            n, plain = apply_dissolves(tl, DISSOLVE_F)
+        if docs:
+            n, plain = apply_dissolves(tl)
             msg += f"; cross dissolves {n} added" + (f", {len(plain)} cuts left plain (no handles) at "
                                                     + ", ".join(f"{(x - t0) / fps:.1f}s" for x in plain[:8]) if plain else "")
         pm.SaveProject()  # user 2026-12-12: always saved after the fades (last step of after-gen-vid)
@@ -649,11 +648,13 @@ def selftest():
     E = 86400  # video end frame at 24 fps; first shot / last 2.79 s shot / mid shot / bed with its own 4 s fades
     assert edge_fade(0, 85, 85, 0, 0, E, 24) == (24, 0) and edge_fade(E - 67, E, 67, 0, 0, E, 24) == (0, 60)
     assert edge_fade(100, 200, 100, 0, 0, E, 24) == (0, 0) and edge_fade(0, E, E, 96, 96, E, 24) == (96, 96)
-    # user 2026-12-16: f_ V1 = Cross Dissolve on every touching cut; a gap stays a cut, a re-run never stacks one,
-    # a clip with no handle for a centred dissolve takes one ending / starting on the cut
-    from dvr_cowork.resolve_ops import apply_dissolves, dissolve_cuts
+    # style 2 V1 = Cross Dissolve on every touching cut (user 2026-12-16), as long as the cut allows (2026-12-17):
+    # a gap stays a cut, a shorter dissolve is replaced, a clip with no handle for a centred one takes one on the cut
+    from dvr_cowork.resolve_ops import apply_dissolves, dissolve_cuts, dissolve_tries
     assert dissolve_cuts([(0, 100), (100, 200), (210, 300), (300, 400)]) == [0, 2]
-    assert dissolve_cuts([(0, 100), (100, 200), (200, 300)], done=[(94, 106)]) == [1]
+    # half of the 80 f shot = 40, held to the shorter handle (30); no handle = a plain cut
+    assert dissolve_tries(100, 80, 30, 50) == [(30, "center"), (30, "left"), (30, "right")]
+    assert dissolve_tries(100, 80, 60, 50)[0] == (40, "center") and dissolve_tries(100, 80, 0, 50) == []
 
     class It:
         def __init__(self, a, b, kind="video", ok=("center",)):
@@ -661,17 +662,22 @@ def selftest():
 
         def GetStart(self): return self.a  # noqa: E704
         def GetEnd(self): return self.b  # noqa: E704
+        def GetDuration(self): return self.b - self.a  # noqa: E704
+        def GetLeftOffset(self): return 50  # noqa: E704
+        def GetRightOffset(self): return 50  # noqa: E704
         def GetType(self): return self.kind  # noqa: E704
 
         def AddTransition(self, o):
             self.got.append(o)
             return self if o["alignment"] in self.ok else None
 
+    gone = []
     v = [It(0, 100), It(100, 200, ok=("right",)), It(200, 300, ok=()), It(300, 400), It(94, 106, "transition")]
-    tl = type("TL", (), {"GetItemListInTrack": lambda self, kind, n: v})()
-    assert apply_dissolves(tl, 12) == (1, [300]), [x.got for x in v]  # cut 100 done already, cut 200 right, 300 plain
-    assert v[1].got[-1] == {"type": "Cross Dissolve", "category": "simple", "position": "end", "alignment": "right",
-                            "duration": 12} and not v[0].got
+    tl = type("TL", (), {"GetItemListInTrack": lambda self, kind, n: v, "DeleteClips": lambda self, x, r: gone.extend(x)})()
+    assert apply_dissolves(tl) == (2, [300]), [x.got for x in v]  # cut 100's 12 f replaced, cut 200 right, 300 plain
+    assert gone == [v[4]] and v[0].got[-1]["duration"] == 50 and v[1].got[-1]["alignment"] == "right", (gone, v[0].got)
+    v[4].a, v[4].b = 75, 125  # a re-run over a dissolve already as long as the cut allows (50 f) keeps it
+    assert apply_dissolves(tl)[0] == 1 and len(gone) == 1  # only cut 200 again (its dissolve is not in the stub's list)
     # review 2026-12-16: an f_ intro runs into story 1 with no black: no pre-lap slice doubling story 1's bed
     bed = It(1000, 5000, "audio")
     tracks = {("video", 1): [It(0, 1000), It(1000, 2000)], ("audio", 3): [bed], ("audio", 4): [], ("audio", 5): []}

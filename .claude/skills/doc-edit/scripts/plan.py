@@ -38,7 +38,7 @@ from dvr_cowork.timestamps import parse_timestamp_file, to_vo_start  # noqa: E40
 from dvr_cowork.timecode import parse_clock  # noqa: E402
 from dvr_cowork.videokey import split as split_key, video_key  # noqa: E402  same name in two channels -> <video>__Chann_N
 from scan_source import REGIONS, ROOTS, audio_blocked, index_of, video_roots  # noqa: E402
-from dvr_cowork.vtypes import (AI_MAX as VT_AI_MAX, body_of, INTRO_SEEDANCE, ai_max as type_ai_max,  # noqa: E402
+from dvr_cowork.vtypes import (AI_MAX as VT_AI_MAX, body_of, gens_of, style_of, INTRO_SEEDANCE, ai_max as type_ai_max,  # noqa: E402
                                intro_mix, intro_of, intro_ok, music_kw, parse as parse_name, region_id, shot_lim, shot_media, SHOT)
 from dvr_cowork.core import probe as probe_media  # noqa: E402  ffprobe; stops on a file still copying
 import beats  # noqa: E402
@@ -104,8 +104,8 @@ BODY_SUB = "--no-body-sub" not in sys.argv
 
 def subbed(s, broad=False):
     """Does the late-substitute (broad=False) / broad tier fill this THIẾU slot? Body slots (after story 1: main()
-    sets open_ok False) always; the rest on --late-sub / --sub-all / --sub-broad as before."""
-    if BODY_SUB and s.get("open_ok") is False:
+    sets open_ok False) and slots no generator of the film covers (wait False) always; the rest on --late-sub / --sub-all / --sub-broad as before."""
+    if BODY_SUB and (s.get("open_ok") is False or s.get("wait") is False):
         return True
     return SUB_BROAD if broad else LATE_SUB and s["start"] >= LATE_SUB_T
 SUB_GAP, SUB_MAX = 60.0, 8  # late substitutes only (user 2026-10-17, amazon_2): another part of a clip already on the
@@ -134,7 +134,7 @@ SIDE_RUN = 3     # max side shots in a row; a run of 3 is rare: at most one per 
 RUN3_EVERY = 300.0
 # shot bounds (s) of fa_ / legacy films and every intro: outside HARD_* errors, outside SHOT_* a warning (holds /
 # flashes); f_ bodies 3 / 4-12 / 15 (vtypes.SHOT, user 2026-12-15). main() puts each slot's own bounds in s['lim'].
-SHOT_MIN = SHOT["footage_ai"][1]
+SHOT_MIN = SHOT[1][1]
 FLAT = 4         # this many shots in a row whose lengths differ by < FLAT_SPAN s = flat, metronome rhythm
 FLAT_SPAN = 0.4
 SHORT_T, LONG_T = 2.0, 3.5  # rhythm needs both: >= 25% shots <= 2.0 s and >= 10% shots >= 3.5 s
@@ -497,7 +497,7 @@ def check_rhythm(slots):
     the rest (outside the type's range: fa_ 1.2-6 s, f_ body 4-12 s; flat runs, short/long mix) is returned as
     warnings -> (short, long_, warnings). Bounds: s['lim'] (main(), vtypes.shot_lim), else fa_."""
     sh = [s for s in slots if s["src"] != "GFX"]
-    lim = lambda s: s.get("lim", SHOT["footage_ai"])  # noqa: E731
+    lim = lambda s: s.get("lim", SHOT[1])  # noqa: E731
     bad = lambda s, lo, hi: not lim(s)[lo] <= s["dur"] <= lim(s)[hi]  # noqa: E731
     rng = lambda xs, lo, hi: "/".join(sorted({f"{lim(s)[lo]:.1f}-{lim(s)[hi]:.1f}" for s in xs}))  # noqa: E731
     if out := [s for s in sh if bad(s, 0, 3)]:
@@ -663,33 +663,35 @@ def intro_music(slots, work, intro):
     for s in slots:
         if s.get("intro"):
             s["audio"] = [e for e in s["audio"] if e["track"] != 7]
-    at, i = float(j.get("start", 0.0)), j.get("impact")  # intro.py: the music starts on the impact's hit
-    if i and slots[0].get("opener"):  # user 2026-11-06: black + riser -> impact, the opener cuts in on the hit
+    at, i = float(j.get("start", 0.0)), j.get("impact")  # intro.py: the music starts on the impact's hit / after the black
+    if at and slots[0].get("opener"):  # user 2026-11-06 / 2026-12-17: black 0:00 -> the opener (+ riser -> impact when i)
         o = slots[0]
         slots.insert(0, {"slot": 1, "line": o["line"], "start": 0.0, "dur": at, "src": "GFX", "filter": {}, "audio": [],
-                         "need": "Đen: riser -> impact (A9), shot mở đầu vào đúng cú hit", "intro": True, "black": True})
+                         "need": "Đen: riser -> impact (A9), shot mở đầu vào đúng cú hit" if i else "Đen, shot mở đầu fade in",
+                         "intro": True, "black": True})
         o["start"], o["dur"] = at, round(o["dur"] - at, 2)
         for k, s in enumerate(slots, 1):
             s["slot"] = k
     slots[0]["audio"].append({"track": 7, "kw": ["intro"], "status": "OK", "path": j["source"], "dur": j["len"],
                               "fixed": True, "pieces": j["pieces"], "xf": j["xf"], "fade": j["fade"], "at": at})
-    if slots[0].get("black"):  # A9: the riser into the impact, the hit on `at`
+    if i and slots[0].get("black"):  # A9: the riser into the impact, the hit on `at`
         slots[0]["audio"].append({"track": 9, "kw": ["impact"], "status": "OK", "path": i["path"], "dur": i["dur"],
                                   "src_in": i["src_in"], "fixed": True, "fades": [0.08, 0.5]})
     f = next((s for s in slots if not s.get("intro")), None)  # body start, as intro.py story1()
     story1 = j["len"] + at if not f else intro if f["filter"].get("sp") == ["none"] else f["start"]
     return (f"intro music: {Path(j['source']).name} fitted to {tc(j['len'])} from {tc(at)} ({j['how']})"
-            + (f"; impact {Path(i['path']).name[:40]} (black 0:00 -> hit {tc(at)})" if slots[0].get("black") else "")
+            + (f"; impact {Path(i['path']).name[:40]} (black 0:00 -> hit {tc(at)})" if i and slots[0].get("black") else
+               f"; black 0:00 -> {tc(at)}" if slots[0].get("black") else "")
             + ("; impact but no 0:00 opener (narration before 0:03.6): music from 0:00 -> run intro.py again" if i and not slots[0].get("black") else "")
             + (f"; STALE: story 1 now starts {tc(story1)} -> run intro.py again" if abs(story1 - j["len"] - at) > 0.1 else ""))
 
 
 def intro_beats(slots, intro, opening="landscape", style="trailer"):
     """Snap the intro cuts to the A7 music plan.py picked for the intro (its own track, placed from the file start).
-    style 'docs' (vtypes.INTRO, f_): the cuts stay on the narrator and the intro runs into story 1 (no landscape
-    outro, no black gap)."""
+    style 'docs' (vtypes.INTRO, style 2): the cuts stay on the narrator; the intro ends like style 1 (landscape outro,
+    black gap, story 1 from black; user 2026-12-17), its music fitted to story 1."""
     if style == "docs":
-        return "intro beat: - (docs intro: cuts on the narrator, straight into story 1)"
+        return "intro beat: - (docs intro: cuts on the narrator)\n" + intro_outro(slots, intro)
     cue = next(((s["start"], e) for s in slots if s["start"] < intro for e in s["audio"]
                 if e["track"] == 7 and e.get("status") == "OK"), None)
     if not cue:
@@ -1231,7 +1233,7 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
     def split(s, prev):
         """No single clip is long enough: 2, then 3 parts of >= the slot's shortest normal shot, each from a different clip."""
         for k in (2, 3):
-            if s["dur"] / k < s.get("lim", SHOT["footage_ai"])[1]:
+            if s["dur"] / k < s.get("lim", SHOT[1])[1]:
                 return None
             cuts = [round(s["start"] + s["dur"] * j / k, 2) for j in range(k)] + [round(s["start"] + s["dur"], 2)]
             parts, used, p = [], set(), prev
@@ -1257,7 +1259,7 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
             cin = c.get("gen_in", {}).get(t)  # its own part of a clip cut into several slots; None = centred
             if s and not s.get("gen") and abs(s["start"] - t) < 0.5 and \
                     (s.get("seedance") or {}).get("id", Path(c["abs"]).stem) == Path(c["abs"]).stem and c["duration"] >= (cin or 0) + s["dur"] - GEN_SHORT \
-                    and (c["source"] != "ai" or s.get("open_ok", True) and not s.get("intro")):
+                    and (c["source"] != "ai" or s.get("open_ok", True) and (not s.get("intro") or s.get("seedance"))):
                 take(s, c, max(0.0, round((c["duration"] - s["dur"]) / 2, 2)) if cin is None else cin,
                      status="WEAK" if c.get("hold") else "OK", fit=1.0, top3=[],  # take() sets gen
                      alts=[[c["abs"], c["source"]]])
@@ -1311,7 +1313,7 @@ def match(slots, clips, taken=None, look=None, ai_max=None):
     # of its own slot, each >= GEN_APART s from its other uses, the piece least used (a short slot = a piece of it)
     own, extra = {}, Counter()
     for s in slots:
-        if s.get("gen") and s.get("path"):
+        if s.get("gen") and s.get("path") and not s.get("intro"):  # a style 2 intro clip stays in the intro
             own.setdefault(s["path"], set()).add(group_key(s))
     for s in slots:
         if s.get("status") != "THIEU" or s["src"] == "GFX":
@@ -1744,7 +1746,7 @@ def en_words(low):
 
 
 CATEGORY = {"sfx": "Nature_sound"}  # flat roots -> AUDIO_POOL category; audio / audio_lib: <category>/ folder
-# (Z:\Unseen\Sound "music" dropped 2026-11-04: music = audio_lib/music/<mood>/ from Epidemic / Suno)
+# (Z:\Unseen\Sound "music" dropped 2026-11-04: music = audio_lib/music/<mood>/ from Suno; Epidemic never, user 2026-12-17)
 # Foley / SFX (A6, A8, A9) never substitute (user rule 2026-10-11): every keyword must hit, and a file naming an
 # animal is only used on a slot of that animal or a close relative (no house-fly wings on an eagle, no hoof
 # footsteps on a jaguar). No such file -> audio THIẾU, reported in the plan reply; the user downloads one or drops it.
@@ -1758,7 +1760,7 @@ ANIMALS = set("fly insect insects bee wasp mosquito cricket crickets cicada frog
               # 2026-12-15 (dense A6 'call'): species_crow_call matched a lion; library voices of these named no animal
               "crow raven caracal chimpanzee bonobo tamarin toucan howler "
               # 2026-12-16: Suno voices of the Africa library (Nature_sound/<species>)
-              "mongoose meerkat impala".split())
+              "mongoose meerkat impala oxpecker".split())
 KIN = {"jaguar": "cat cheetah leopard lion tiger carnivore", "peccary": "pig boar hoof herbivore",
        "capybara": "herbivore rodent", "otter": "carnivore", "giant otter": "otter carnivore",
        "caiman": "crocodile alligator carnivore", "alligator": "crocodile caiman carnivore", "anaconda": "snake",
@@ -1778,7 +1780,7 @@ KIN = {"jaguar": "cat cheetah leopard lion tiger carnivore", "peccary": "pig boa
        # africa_1 (2026-10-21): tag variants seen in the Africa library + its waterbirds
        "african wild dog": "wild dog dog carnivore", "lioness": "lion cat carnivore",
        "red lechwe": "antelope hoof herbivore", "lechwe": "antelope hoof herbivore",
-       "heron": "bird birds", "egret": "bird birds", "cattle egret": "bird birds", "stork": "bird birds",
+       "heron": "bird birds", "egret": "bird birds", "oxpecker": "bird birds", "cattle egret": "bird birds", "stork": "bird birds",
        "marabou stork": "bird birds", "yellow-billed stork": "bird birds", "fish eagle": "eagle bird birds raptor",
        # 2026-10-24: tagged species with no kin had no sound at all although relatives' files exist
        "thomson's gazelle": "gazelle antelope hoof herbivore", "blesbok": "antelope hoof herbivore",
@@ -2099,8 +2101,6 @@ def main(folder, sem=True):
     folder = Path(folder)
     cues, vo, vmsg = narration(folder)
     video = folder.parent
-    from dvr_cowork.videokey import channel_of as _chan
-    os.environ["DVR_AUDIO_CHANNEL"] = _chan(video) or ""  # scan_source.audio_blocked: Epidemic audio only on Chann_2 / 4
     work = ROOT / ".work" / "doc_edit" / video_key(video)
     spec = Path(SPEC) if SPEC else work / "spec.txt"
     assert spec.exists(), f"write {spec} first"
@@ -2122,15 +2122,25 @@ def main(folder, sem=True):
     for s in slots:  # user 2026-12-15: f_ bodies 4-12 s, fa_ and every intro 1.2-6 s (vtypes.SHOT)
         s["lim"] = shot_lim(video, s.get("intro"))
     story_rules(slots, meta)
+    docs, ai_max, gens = style_of(video) == 2, type_ai_max(video), gens_of(video)  # source f: 0 (real footage only), fa / legacy 0.20
+    print(f"film: style {2 if docs else 1}; generators: {' + '.join(gens) or 'none (real footage only)'}")
+    seed_intro = docs and "seedance" in gens and not NO_SEEDANCE
+    for s in slots:  # style 2 + Seedance (user 2026-12-16): an intro line with src `ai` = generate it, never match it
+        if seed_intro and s.get("intro") and s["src"] == "ai" and "pin" not in s["filter"]:
+            s["ask"], s["filter"] = True, {**s["filter"], "pin": ["none"]}
+    if seed_intro:
+        pj = work / "plan.json"
+        old = json.loads(pj.read_text("utf-8"))["slots"] if pj.exists() else []
+        if lost := seedance.keep_intro(slots, old, seedance.paid(work, video), SUB_BROAD):
+            print(f"WARNING seedance: generated but their slot is gone: {', '.join(lost)} (put the line back, or leave them unused)")
     for s in slots:  # user 2026-12-14: the intro = real footage + Story 1's Seedance clips (highlights), never a prompt
-        if s.get("intro") and s["src"] != "GFX":
+        if s.get("intro") and s["src"] != "GFX" and not s.get("ask") and not s.get("seedance"):
             s["src"] = "real"
             if s["filter"].get("pin") == ["none"]:
                 s["filter"] = {k: v for k, v in s["filter"].items() if k != "pin"}
     print(seedance.carve(slots, intro, next((t for k, t in meta["stories"] if k == 2), end), video)
-          if type_ai_max(video) else "seedance: - (fa_ films only)")  # every film with AI clips: 66 s + Muse slots
+          if "seedance" in gens and not docs and not NO_SEEDANCE else "seedance: - (no story 1 clips in this film)")
     clips = load_clips(region)
-    ai_max = type_ai_max(video)  # f_ 0 (real footage only), fa_ / legacy 0.20
     if (named := parse_name(video)) and named["region"] != region:
         raise SystemExit(f"spec # REGION {region} but the folder {video.name} says {named['region']}")
     if not ai_max:  # user 2026-12-16: no prompts, no generated clips, no V1 gap: every slot filled now, weak ones reported
@@ -2139,6 +2149,8 @@ def main(folder, sem=True):
         fill_mode()
         print(f"footage film: {n - len(clips)} AI clips left out; every slot filled by the fill-THIEU tiers "
               "(weak picks: jobs fill-report)")
+    elif docs:  # fa2: the only AI clips are the ones made for its own slots (<video>\\shots), the library stays real
+        clips = [c for c in clips if c["source"] != "ai"]
     from dvr_cowork.jobs import rejected  # user feedback (V2 spec PR 4): clips rejected for this video, never again
     if rej := rejected(video_key(video)):
         n = len(clips)
@@ -2213,6 +2225,7 @@ def main(folder, sem=True):
     s2 = next((t for k, t in meta["stories"] if k == 2), end)  # intro + story 1 = 0:00 -> story 2
     for s in slots:
         s["open_ok"] = s["start"] < s2
+        s["wait"] = bool(gens) and (s["start"] < s2 if "muse" in gens and not docs else bool(s.get("intro")))
     gmsg = mark_generated(pool, video) if SUB_BROAD else "generated: --sub-broad only"
     once, shmsg = shots_clips(video) if ai_max else ([], "shots/: - (footage film)")
     gmsg += f"; {shmsg}"
@@ -2220,7 +2233,15 @@ def main(folder, sem=True):
     match(slots, pool, None, meta["look"], ai_max)
     gmsg += generated_used(slots, pool)
     hmsg = (highlights(slots, pool, meta.get("action"), meta["stories"]) if style == "trailer" else
-            "intro highlights: - (docs intro: each line's own pick, any story, real speed)") + "; " + intro_weak(slots)
+            "intro highlights: - (docs intro: each line's own pick, any story, real speed)") + "; " + (intro_weak(slots) if not docs else "")
+    if seed_intro and not SUB_BROAD:  # asked, THIẾU, then WEAK shots; a reserved slot drops its WEAK pick
+        print(seedance.carve_intro(slots, video))
+        for s in slots:
+            if s.get("seedance") and s["status"] == "THIEU":
+                for k in PICK_KEYS:
+                    s.pop(k, None)
+    if docs:
+        hmsg += "intro WEAK kept (docs): " + (", ".join(tc(s["start"]) for s in slots if s.get("intro") and s.get("status") == "WEAK") or "none")
     varmsg = vary(slots, pool)
     wmsg = fix_water(slots, pool, alib, end)
     print(intro_guard(slots, wk))
@@ -2669,7 +2690,7 @@ def selftest():
     assert len(w) == 2  # outside 1.2-6 s + metronome
     assert check_rhythm(rs(3.0, 3.1, 4.5, 3.0))[0] == 0.0  # no quota: a slow chapter passes
     # user 2026-12-15: f_ body shots 4-12 s (error < 3 / > 15), its intro keeps the fa_ bounds
-    fl = lambda *d, intro=False: [dict(s, lim=shot_lim("f_en_africa_151226_1", intro)) for s in rs(*d)]  # noqa: E731
+    fl = lambda *d, intro=False: [dict(s, lim=shot_lim("f2_en_africa_151226_1", intro)) for s in rs(*d)]  # noqa: E731
     for bad in (fl(2.5, 8.0, 6.0), fl(8.0, 16.0, 6.0)):
         try:
             check_rhythm(bad); raise SystemExit(f"f_ rhythm check passed {bad}")
@@ -2713,6 +2734,7 @@ def selftest():
     # body THIẾU (after story 1, open_ok False) always takes the substitute tiers; 0:00 -> story 2 stays
     # THIẾU (story 1: prompts; the intro: real footage); slots without open_ok (benchmarks, old tests) keep the flag-only behaviour
     assert subbed({"open_ok": False, "start": 10.0}) and subbed({"open_ok": False, "start": 10.0}, True)
+    assert subbed({"open_ok": True, "wait": False, "start": 10.0}) and not subbed({"open_ok": True, "wait": True, "start": 10.0})
     assert not subbed({"open_ok": True, "start": 10.0}, True) and not subbed({"start": 10.0}, True)
     iw = [{"slot": 1, "intro": True, "status": "WEAK", "path": "p1", "source": "ai", "alts": [["p2", "real"]]},
           {"slot": 2, "intro": True, "status": "WEAK", "opener": True, "path": "p0"}, {"slot": 3, "status": "WEAK", "path": "p3"}]
@@ -2857,7 +2879,7 @@ def selftest():
     # user 2026-12-16: f_ tense / chase cues (vtypes.music_kw -> tribal) land on the light tribal drums, never RinhRap
     lib = [{"abs": p, "category": "music", "duration": 180.0, "words": " ".join(re.split(r"[^a-z0-9]+", p) + en_words(p))}
            for p in (r"music\rinhrap_nguyhiem\a.mp3", r"music\hoangda_thodan\b.mp3")]
-    sl = [{"start": 0, "filter": {}, "audio": [{"track": 7, "kw": music_kw(["tense"], "f_en_africa_151226_1")}]}]
+    sl = [{"start": 0, "filter": {}, "audio": [{"track": 7, "kw": music_kw(["tense"], "f2_en_africa_151226_1")}]}]
     match_audio(sl, lib, 60)
     assert sl[0]["audio"][0]["path"].endswith(r"hoangda_thodan\b.mp3"), sl
     # user 2026-12-15: dense A6 'call' -> a crow / chimpanzee voice never on a lion or an elephant
@@ -2907,11 +2929,12 @@ def selftest():
     sl = [dict(op, start=0.0, dur=3.5), sh(2, 3.5, 2.0, False)]
     snap_intro(sl, 3.0, {"conf": 0.8, "events": [{"t": 4.2, "level": 5}], "bars": [], "beats": []}, 0.0)
     assert sl[1]["start"] == 3.5, "opening shot may not grow past OPEN_MAX"
-    # f_ docs intro (user 2026-12-16): cuts stay on the narrator, no landscape outro / black gap before story 1
+    # docs intro: cuts stay on the narrator (2026-12-16), the intro still ends like style 1: landscape fading out,
+    # GAP_BLACK of black, story 1 after it (user 2026-12-17)
     sl = [dict(op, start=0.0, dur=4.0, audio=[{"track": 7, "status": "OK", "path": "m.mp3", "dur": 9.0}]),
           sh(2, 4.0, 5.0), sh(3, 9.0, 6.0, False)]
-    before = json.dumps(sl)
-    assert "docs" in intro_beats(sl, 9.0, style="docs") and json.dumps(sl) == before
+    msg = intro_beats(sl, 9.0, style="docs")
+    assert "docs" in msg and sl[-2]["fade_out"] == FADE_OUT and sl[-1]["start"] == 9.0 + GAP_BLACK, (msg, sl)
     assert spec_region("# END 1:00\n# REGION Africa\n## 1\n") == "africa" and spec_region("## 1\n") == "amazon"
     assert [clip_look(x) for x in ("impala in lush green grass", "impala on dry golden grass", "lion in the Kalahari desert",
                                    "green bush on dry grass", "impala at a waterhole")] == ["green", "dry", "desert", None, None]
@@ -2951,6 +2974,10 @@ def selftest():
         old = build([3.6, 9.0], 81.0, ob, 90.0)
         intro_music(old, Path(d), 90.0)
         assert old[0]["opener"] and old[0]["start"] == 0.0 and [e["track"] for e in old[0]["audio"]] == [3, 7]
+        Path(d, "intro_music.json").write_text(json.dumps(dict(im, impact=None)), "utf-8")  # style 2: black, no A9
+        dk = build([3.6, 9.0], 81.0, ob, 90.0)
+        intro_music(dk, Path(d), 90.0)
+        assert dk[0]["black"] and dk[0]["dur"] == 1.0 and [e["track"] for e in dk[0]["audio"]] == [7] and dk[1]["opener"]
     # bin "7. Open" (user 2026-10-26): its clip fills a 'real' line in 0:00 -> story 2 only (AI: story 1, ai_ok), goes first in its band,
     # comes back OPEN_GAP s apart and is not held by the ledger ban
     oc = {"source": "ai", "open": True, "recent": True, "abs": "o", "duration": 10.0, "tags": {}}

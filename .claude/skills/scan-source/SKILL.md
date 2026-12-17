@@ -17,7 +17,7 @@ Z: is read-only: its indexes live in `.work/library/` (also SFX / Sound). Never 
 
 - Video roots belong to a region (`REGION` in scan_source.py; `/doc-edit <audios> <region>` uses only its own).
 - Audio roots are shared (user 2026-10-20): `Z:\Unseen\Amazona\audio`, `Z:\Unseen\SFX`, `audio_lib` (config.toml
-  `paths.audio_lib`, default `D:\Audio_lib`: Epidemic / Suno downloads by audio-expert fetch.py, 2026-11-04;
+  `paths.audio_lib`, default `D:\Audio_lib`: Suno downloads by audio-expert fetch.py, 2026-11-04; Epidemic never since 2026-12-17;
   `Z:\Unseen\Sound` dropped). New audio root = a line in ROOTS; a flat root also needs plan.py + audio-expert index.py
   CATEGORY.
 - Unreachable root -> skipped ("NOT REACHABLE"), index untouched. `__MACOSX` folders and `._*` files ignored.

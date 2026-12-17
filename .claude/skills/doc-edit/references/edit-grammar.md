@@ -36,15 +36,16 @@ continuity > beat intent > narrator words > beauty`. Story truth = filter tokens
   effect: predator sees -> stalks -> prey reacts -> strike -> outcome.
 - THIẾU beats a wrong animal; plan.py never puts a side shot fallback under narration.
 
-## Opening (intro fa_ 30-75 s, f_ 80-100 s) and story 1: the hook
-f_ docs intro (user 2026-12-16): the picture fades in from black at 0:00 (no black / riser / impact), mystery / wonder
-music under the voice, one shot per thought (3-8 s, real speed; plan.py skips beat snaps, highlights and the landscape
-outro), animals of any story (each line names its own; never an outcome, never two animals as one), the problem ->
-facts -> the film's question -> CTA, then straight into Story 1 (no black gap; V1 cuts are Cross Dissolves). The
-rest of this section is the fa_ trailer. f_ writes three `# HOOK` lines instead (plan.py checks only that one exists):
+## Opening (intro style 1 30-75 s, style 2 80-100 s) and story 1: the hook
+Style 2 docs intro (user 2026-12-16; opening feeling + fa2 Seedance: docs-craft.md "Intro"): black 0:00 -> 1 s (no riser / impact), the opener fades in, mystery / wonder
+music under the voice, one shot per thought (3-8 s, real speed; plan.py skips beat snaps and highlights), animals of
+any story (each line names its own; never an outcome, never two animals as one), the problem -> facts -> the film's
+question -> CTA, then the style 1 ending: landscape outro to black, black gap, Story 1 from black (user 2026-12-17;
+the 4 black fades, the other V1 cuts Cross Dissolves). The
+rest of this section is the style 1 trailer. Style 2 writes three `# HOOK` lines instead (plan.py checks only that one exists):
 `# HOOK form: docs   subject: <kind>   question: <guiding question>` / `# HOOK facts: <1-2 facts of the intro>` /
 `# HOOK never: an outcome, a kill`.
-Biome tuning: `references/biome-story-pacing.md`. Headers (optional): `# INTRO m:ss` (new films fa_ 0:30-1:15 / f_ 1:20-1:40, user
+Biome tuning: `references/biome-story-pacing.md`. Headers (optional): `# INTRO m:ss` (new films style 1 0:30-1:15 / style 2 1:20-1:40, user
 2026-12-14; parse still takes 0:15-2:00 for old specs, plan.py flags it; > 0:30 needs >= 50% of intro on `[tag]`
 shots), `# OPENING action`, `# BIOME savanna|rainforest`, `# FAST_UNTIL m:ss` (cue for hook + first two stories, no
 cut-rate rule), `# STORY n m:ss` (rising, inside END, STORY 1 at/after INTRO, never inside a voice cue; plan.py's
@@ -78,7 +79,7 @@ escalation to ~65 % (VO silent on the clearest contact) · reversal / near resul
   `age=`, no carcass / meal / kill, at 136-150 %; a later story's only inside the 10 %; scenery keeps its clip; plan.md
   `★#<slot>`; line `intro sources Story 1: X/Y, Other: Z/Y` + `duyệt` shots. Intro-only re-cut: delete V1/A1 before
   the intro end (user yes, backup), then `place.py <video> --fill --until <intro end s>` (plan.py's `intro` line). `split_intro()` cuts animal intro shots to
-  1.0-2.2 s on hits / bars / beats. No Story 1 footage -> own pick or THIẾU (Story 1 prompt for fa_; no related / other
+  1.0-2.2 s on hits / bars / beats. No Story 1 footage -> own pick or THIẾU (Story 1 prompt for fa1; no related / other
   species, never another story for the count).
 - Action zone: all intro shots but first `HL_HEAD` = 5 (set-up, 3-7) and last `HL_TAIL` = 2 (outro landscapes) show a
   chase / fight / climax of the line's species (later story shots or library clips with it as main species; chase /
@@ -101,10 +102,10 @@ escalation to ~65 % (VO silent on the clearest contact) · reversal / near resul
   changes, not every cut.
 - Mute test from plan.md texts: at 0:30, 1:00, 1:30 a stranger names subject, obstacle, event, outcome, what is open.
   "Many animals fighting" -> reorder, add a positioning wide, or drop an encounter.
-- fa_ Story 1 (~6 min): protagonist, goal, obstacle, place, action, result, consequence each visible; side shots only as
+- Style 1 Story 1 (~6 min): protagonist, goal, obstacle, place, action, result, consequence each visible; side shots only as
   cutaways in pauses; quiet beat before each escalation; ends on a visible result (catch, escape, loss, young safe) on
   a long aftermath shot, never a scenery fade.
-- f_ body (docs-craft.md): every shot proves the sentence over it (species, behaviour, place, scale). Order per
+- Style 2 body (docs-craft.md): every shot proves the sentence over it (species, behaviour, place, scale). Order per
   point: whole view -> behaviour -> the detail that explains it -> result. After a hard idea, one long shot with
   natural sound. A hunt only as evidence of a point.
 
@@ -123,15 +124,15 @@ Per sentence: tone (calm / tense / urgent) -> focal point (eyes, paw, water surf
 
 ## Rhythm
 Length follows emotion, never a metronome. With a beat sheet (new-video.md B2) `story.py expand` applies this and
-"Sound that moves the viewer"; raw beats by hand. Range per type (`vtypes.SHOT`, user 2026-12-15): **fa_ 1.2-6 s**;
-**f_ 4-12 s** from Story 1 on (slow, observational: let the action finish in frame); the f_ intro 3-8 s on the
-narrator (`vtypes.INTRO`, user 2026-12-16), the fa_ intro as fa_.
-- Short (fa_ 1.2-2 s, f_ 4-5 s): tension, chase, fight, reactions, lists ("ăn quả, bắt côn trùng..."); shrink as
-  tension rises (fa_ 3.0 -> 2.2 -> 1.6 -> 1.3), then release.
-- Medium (fa_ 2-3 s, f_ 6-8 s): ordinary narration.
-- Long (fa_ 3.5-6 s, f_ 9-12 s): new place, majestic / calm, emotional beat, reveal, payoff; the shot after a climax is long.
-- Uneven splits: 3.8 + 1.7 + 2.3, not 2.6 + 2.6 + 2.6. Pause > 6 s (f_: > 12 s) = short sequence.
-- plan.py (per slot, its type): errors fa_ < 0.8 / > 10 s, f_ body < 3 / > 15 s; warns outside the range and 4 in a
+"Sound that moves the viewer"; raw beats by hand. Range per type (`vtypes.SHOT`, user 2026-12-15): **style 1 1.2-6 s**;
+**style 2 4-12 s** from Story 1 on (slow, observational: let the action finish in frame); the style 2 intro 3-8 s on the
+narrator (`vtypes.INTRO`, user 2026-12-16), the style 1 intro as style 1.
+- Short (style 1 1.2-2 s, style 2 4-5 s): tension, chase, fight, reactions, lists ("ăn quả, bắt côn trùng..."); shrink as
+  tension rises (style 1 3.0 -> 2.2 -> 1.6 -> 1.3), then release.
+- Medium (style 1 2-3 s, style 2 6-8 s): ordinary narration.
+- Long (style 1 3.5-6 s, style 2 9-12 s): new place, majestic / calm, emotional beat, reveal, payoff; the shot after a climax is long.
+- Uneven splits: 3.8 + 1.7 + 2.3, not 2.6 + 2.6 + 2.6. Pause > 6 s (style 2: > 12 s) = short sequence.
+- plan.py (per slot, its type): errors style 1 < 0.8 / > 10 s, style 2 body < 3 / > 15 s; warns outside the range and 4 in a
   row within 0.4 s; no film quota. Reply: per
   chapter (HOOK / STORY n: shots, <=2 s and >=3.5 s share, side time, THIẾU, `# TURN`s); judge by job: action fast,
   waiting / consequence hold.
@@ -150,7 +151,7 @@ Side shot = footage whose `need` has no main-character `[tag]` (scenery, birds, 
 - Reuse: clips on the timeline (older ledgers: + "Open") of the last 6 checked videos of the workspace never in the
   first 15:00, after it any clip under in-video limits. Clip on 0:00-15:00 of the last 9 channel videos (ledger
   `open15`) never before 30:00, loses to fresh after.
-- AI <= 20 % of footage time, only in story 1 (the intro: real footage + Story 1's Seedance clips, user 2026-12-14), every region; f_ none (plan.py AI_MAX / vtypes.ai_max, open_ok;
+- AI <= 20 % of footage time, every region: fa1 only in story 1 (the intro: real footage + Story 1's Seedance clips, user 2026-12-14), fa2 only Seedance in the intro (body real footage); f1 / f2 none (plan.py AI_MAX / vtypes.ai_max, open_ok;
   timeline order, then real only). AI clip on 42 videos (all channels) never planned again (ledger `retire` ->
   `.work/scripts/retire_ai_<date>.ps1`, user runs with -Apply).
 - In one video: clip <= 6 slots, >= 90 s apart, other part first; a frame max 3 times, >= 5 min apart (plan.md ↻n,
@@ -198,8 +199,8 @@ line of that animal); over-filtering -> WEAK.
   fight `growl`, hoofed rivals `footsteps`; aerial none (the beds carry it).
   Frozen keeps its own A6 (wind / story-edge birds).
 - A7: music once from this slot until next A7, `A7=off` or file end. Moods: `calm` (gentle, peaceful),
-  `neutral`/`observe`, `mystery`/`wonder`/`explore`, `tense`/`danger`/`stalk`, `chase`/`action`/`epic` (Epidemic / Suno
-  in D:\Audio_lib\music by mood folder) + older `tense`. Folder `opening` reserved (formerly "Open"), never used here.
+  `neutral`/`observe`, `mystery`/`wonder`/`explore`, `tense`/`danger`/`stalk`, `chase`/`action`/`epic` (Suno
+  in D:\Audio_lib\music by mood folder; Epidemic never) + older `tense`. Folder `opening` reserved (formerly "Open"), never used here.
 - A8/A9: SFX at slot start (`A8=branch,snap`, `A8=thunder`); busy A8 -> A9.
 - Keywords (others = audio THIẾU): beds `forest`, `birds`, `insects`, `crickets`, `night`, `water`, `stream`, `rain`,
   `wind`, `thunder`, `fire`; foley `breathing`, `growl`, `attack`, `footsteps`, `run`, `grass`, `rustle`, `drinking`,
@@ -220,8 +221,8 @@ Per story first: what to feel at start, peak, end (beat sheet emotions; expand w
 - Strike: `A7=off` 1-3 s before attack / reveal / fall (bed + natural only), hit on the strike slot (`A8=hit` or
   `impact`, `A9=whoosh` on fast movement), then a calm / sad cue on the long post-climax shot. `A8=riser` 2-4 s before
   a peak.
-- f_: no designed SXF (hit, impact, whoosh, riser) on A8 / A9 and no music drop before a strike (story.py expand
-  adds none for f_); natural sound carries it. fa_ below.
+- Style 2: no designed SXF (hit, impact, whoosh, riser) on A8 / A9 and no music drop before a strike (story.py expand
+  adds none for style 2); natural sound carries it. Style 1 below.
 - Designed SXF (A8/A9 hit, impact, whoosh, riser) only on state changes (danger, strike, escape, fall, splash,
   reveal): ~1 per 30-60 s calm, denser in action. Natural A6 is the dense layer (Audio column).
 - Species voices only from the species or a close relative named in the text (leopard/cheetah growl or attack for
