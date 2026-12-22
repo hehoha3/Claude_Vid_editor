@@ -5,8 +5,8 @@ folder), never overwrites.
   thumb.py finish IMAGE --text "LINE 1\\nLINE 2" --logo LOGO.png --layout A|B [grade/crop/text overrides]
   thumb.py --selftest
 
-finish -> <out-dir>/<stem>/, or <video>/thumb/ for an image in a video folder D:\\Chann_N_*\\<video> (source moved in) with <stem>[_vN].psd (layered), <stem>_clean.png 3840x2160
-(no text/logo), <stem>_final.jpg 3840x2160 (< 2 MB). Brightness/saturation auto-target the look of references/look-ref.png.
+finish -> <out-dir>/<stem>/, or <video>/thumb/ for an image in a video folder D:\\Chann_N_*\\<video> (source moved in) with <stem>[_vN].psd (layered), <stem>_clean.png
+(no text/logo), <stem>_final.jpg (< 2 MB when it fits), all at the 16:9 crop's own resolution (no resampling). Brightness/saturation auto-target the look of references/look-ref.png.
 """
 import argparse, filecmp, json, math, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -18,7 +18,8 @@ from dvr_cowork.stills import still_stats  # noqa: E402
 
 PC = r"C:\Program Files\PhotoCraft\photocraft-cli.exe"
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
-W, H = 3840, 2160
+REF_W = 3840  # LAYOUT / --size / --stroke / --bottom are authored at this width, scaled to the crop (user 2026-12-22)
+W, H = REF_W, 2160  # this run's canvas = the 16:9 crop, set in cmd_finish
 # Safe boxes (x0, y0, x1, y1) at 3840x2160, read from assets/layout-*-guide.png. A logo / badge is pinned to the
 # box corner nearest the frame corner. em = glyph width per char (measured), max_pt caps the auto size.
 LAYOUT = {
@@ -91,7 +92,7 @@ def edit_psd(psd, cmds):
 
 
 def render_final(psd, final):
-    """PSD -> 3840x2160 JPG (user 2026-10-21, was 1280x720), quality stepped down until under YouTube's 2 MB."""
+    """PSD -> JPG at the canvas size (user 2026-12-22: the source resolution; was 3840x2160), quality stepped down until under YouTube's 2 MB."""
     for q in (90, 85, 80, 75, 70):
         tmp = final.with_name(final.stem + "_tmp.jpg")
         run(psd, [], tmp, "--quality", str(q))
@@ -136,6 +137,14 @@ def fit_size(lines, lay):
     return int(min((y1 - y0) / (1.15 * len(lines)), (x1 - x0) / (lay["em"] * max(len(l) for l in lines)), lay["max_pt"]))
 
 
+def scale_layout(lay, k):
+    """LAYOUT (px / pt at REF_W) -> the same layout on a canvas k times as wide."""
+    r = lambda v: round(v * k)
+    return {**lay, **{key: tuple(map(r, lay[key])) for key in ("logo", "badge", "title") if key in lay},
+            "max_pt": r(lay["max_pt"]), "stroke": r(lay["stroke"]),
+            "over": [(n, t, f, st, r(pt), tr, c, r(y)) for n, t, f, st, pt, tr, c, y in lay.get("over", [])]}
+
+
 def named(cid, params, name):
     return [(cid, params), ("layer.setProps", {"name": name})]
 
@@ -154,7 +163,7 @@ def place(path, box, name):
 
 def subject_mask(src, crop, out):
     """Main subject = largest YOLO-World animal box, cut out by SAM 2.1 (PhotoCraft's headless select.subject /
-    select.object grab sky + trees, 2026-12-21) -> white-on-black PNG of the 3840x2160 frame. False = no animal."""
+    select.object grab sky + trees, 2026-12-21) -> white-on-black PNG of the crop. False = no animal."""
     from PIL import Image
     from ultralytics import SAM, YOLOWorld
     det = YOLOWorld(str(MODELS / "yolov8s-worldv2.pt"))
@@ -165,7 +174,7 @@ def subject_mask(src, crop, out):
     box = max(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
     m = SAM(str(MODELS / "sam2.1_b.pt")).predict(str(src), bboxes=[box], verbose=False)[0].masks.data[0]
     x, y, cw, ch = crop
-    Image.fromarray(m.cpu().numpy().astype("uint8") * 255).crop((x, y, x + cw, y + ch)).resize((W, H)).save(out)
+    Image.fromarray(m.cpu().numpy().astype("uint8") * 255).crop((x, y, x + cw, y + ch)).save(out)
     return True
 
 
@@ -223,6 +232,13 @@ def cmd_finish(a):
     if a.no_color:  # frozen, ex-himalaya (user 2026-11-11): light (+ --curve) only, colour layers stay neutral
         wb, warm, vib, a.yellow_sat, a.green_sat = [0, 0, 0], 0, 0, 0, 0
     x, y, cw, ch = [int(v) for v in a.crop.split(",")] if a.crop else crop_169(d["width"], d["height"])
+    global W, H
+    W, H = cw, ch
+    zoom = W / REF_W
+    lay = scale_layout(lay, zoom)
+    a.bottom = round(a.bottom * zoom)
+    a.size = a.size and round(a.size * zoom)
+    a.stroke = None if a.stroke is None else round(a.stroke * zoom)
     # B: YOLO + SAM (~10 s cold) run in a thread while PhotoCraft grades in its own process.
     tmp = tempfile.TemporaryDirectory()
     mask = Path(tmp.name) / "subject.png"
@@ -273,7 +289,7 @@ def cmd_finish(a):
     post = [
             ("layer.newFillLayer.gradient", {"from": "#ffffff", "to": "#000000", "style": "radial"}),
             ("layer.setProps", {"name": "VIGNETTE", "blend": "Multiply", "opacity": a.vignette}),
-            ("file.placeEmbedded", {"path": str(ASSETS / f"layout-{a.layout}-guide.png"), "scale": 100,
+            ("file.placeEmbedded", {"path": str(ASSETS / f"layout-{a.layout}-guide.png"), "scale": round(100 * zoom, 2),
                                     "center": [W // 2, H // 2]}),
             ("layer.setProps", {"name": "SAFE_GUIDE", "visible": False}),
             *logo_cmds,
@@ -365,6 +381,9 @@ def selftest():
     assert fit_size(["SHORT"], LAYOUT["A"]) == 300  # capped
     assert fit_size(["A" * 40, "B"], LAYOUT["A"]) < 100
     assert 330 <= fit_size(["[SHORT MAIN TITLE]"], LAYOUT["B"]) <= 340  # the guide's title width
+    b8k = scale_layout(LAYOUT["B"], 2)  # 8K source: same layout, twice the px / pt
+    assert b8k["title"] == (600, 800, 7080, 1600) and b8k["over"][0][4] == 180
+    assert 660 <= fit_size(["[SHORT MAIN TITLE]"], b8k) <= 680
     st = lambda p50, sat: {"luma_p1_p10_p50_p90_p99": [0, 0, p50, 0, 0], "sat_mean": sat}  # noqa: E731
     assert look_delta(st(TARGET["p50"], TARGET["sat"])) == (0, 0)  # on target -> no change
     ev, vib = look_delta(st(0.25, 0.36))  # thumb_1 v2: darker + duller -> brighten + saturate
