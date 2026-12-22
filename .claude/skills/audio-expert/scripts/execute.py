@@ -4,8 +4,8 @@
 
 - Refuses on stale timeline (A2 / V1 differ from timeline_snapshot_before.json) and on timeline "Master".
 - Backup = DuplicateTimeline "<name>_bak_audio_<stamp>" before any write. A1-A4 and V1 are never touched.
-- Tracks A6-A9 must be empty unless --replace (clears them after the backup; they only hold earlier doc-edit output).
-  A5 keeps what it has; new A5 items are added in gaps (the plan was checked for overlaps with itself only).
+- Additive on A5-A9: items already there stay, new ones go in the gaps; a placement overlapping an existing item
+  (plan.clashes) stops it. --replace clears A6-A9 after the backup (they only hold earlier doc-edit output).
 - Re-run safe: a placement already on the timeline (same track, start, end) is skipped. Journal:
   runs/<run_id>/execution_log.jsonl. --rollback removes exactly the journaled items (track, start, end, name must match).
 - Starting level + edge fades come from doc-edit place.py (TARGET / FADE); the real mix is by ear.
@@ -65,8 +65,9 @@ def main(video, run, replace, rollback):
     if cur["video1"] != before["video1"]:
         raise SystemExit("stale: V1 changed since the plan was made; re-run plan.py")
     busy = {f"A{n}": len(v) for n, v in snap["audio"].items() if n in (6, 7, 8, 9) and v}
-    if busy and not replace and not log_p.exists():
-        raise SystemExit(f"A6-A9 not empty {busy}; re-run with --replace (cleared after the backup)")
+    clash = [] if replace or log_p.exists() else pl.clashes(plan, snap)
+    if clash:
+        raise SystemExit(f"overlaps existing items {clash}; move the cue or re-run with --replace (A6-A9 cleared after the backup)")
 
     mp = project.GetMediaPool()
     root = mp.GetRootFolder()
@@ -75,7 +76,7 @@ def main(video, run, replace, rollback):
     if not log_p.exists():
         bak = f"{tl.GetName()}_bak_audio_{stamp}"
         from dvr_cowork.resolve_ops import backup_timeline
-        assert backup_timeline(project, tl, bak), "backup failed, nothing changed"  # into bin "6. Timeline"
+        assert backup_timeline(project, tl, bak), "backup failed, nothing changed"  # into TIMELINE_BIN
         project.SetCurrentTimeline(tl)
         print("backup:", bak)
         if replace and busy:
@@ -83,7 +84,7 @@ def main(video, run, replace, rollback):
             print("cleared:", busy)
     ensure_audio_track(tl, 9, 2, print)
 
-    look = ensure_bin(mp, AUDIO_TOP)  # whole "4. Audio": a file already in any sub-bin is reused
+    look = ensure_bin(mp, AUDIO_TOP)  # whole AUDIO_TOP: a file already in any sub-bin is reused
     items, new = {}, {}  # new: file -> sub-bin of its first track (Ambience | Music | SFX), imported once
     for p in plan:
         k = _norm(p["source_path"])

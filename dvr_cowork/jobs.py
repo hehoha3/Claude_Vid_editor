@@ -334,7 +334,7 @@ def reject(video, fragment, why):
 
 def generated(video):
     """Content hashes of the clips `jobs check <video>` accepted from _check (Case 1): the clips generated for this
-    video. place.py imports them into the video's "7. Open/vidK" (user 2026-11-02, sub-bin 2026-11-09); organize renames / moves the files,
+    video. place.py imports them into the video's "4. AI_roll/vidK" (user 2026-11-02, sub-bin 2026-11-09); organize renames / moves the files,
     so the hash (scan_source.fast_hash), not the name, finds them."""
     return set(generated_names(video))
 
@@ -435,7 +435,7 @@ def selftest():
         assert last_decision(c, "v1")[0] == "FILL_EXISTING"
     reject("v1", r"Jaguar\run_3", "wrong species")
     assert rejected("v1") == [r"jaguar\run_3"] and rejected("v2") == []
-    with db() as c:  # clips jobs check accepted for v1 -> place.py imports them into "7. Open"
+    with db() as c:  # clips jobs check accepted for v1 -> place.py imports them into "4. AI_roll/vidK"
         c.execute("insert into checked values('h1','v1',?,1,'ok','',?)", (r"D:\AI_video\_check\Hwange-001.mp4", now()))
         c.execute("insert into checked values('h2','v1','D:/x/bad.mp4',1,'broken','eof',?)", (now(),))
     assert generated("v1") == {"h1"} and generated("v2") == set()

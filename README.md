@@ -36,18 +36,21 @@ trong mục 5.
 | | Thể loại 1 (mặc định): kể chuyện, có xung đột | Thể loại 2: phim tài liệu |
 |---|---|---|
 | **`f`**: chỉ footage quay thật | `f1` | `f2` |
-| **`fa`**: footage + clip AI (tối đa 20 % thời lượng hình) | `fa1`: AI chỉ trong story 1 (intro: footage + clip Seedance của story 1) | `fa2`: Seedance chỉ trong intro, thân phim toàn footage |
+| **`fa`**: footage + clip AI (tối đa 20 % thời lượng hình) | `fa1` | `fa2` |
 
 - **Thể loại** quyết định cách viết (`storycraft.md` / `docs-craft.md`), intro, độ dài shot, nhạc, SFX, cách nối cảnh trên V1.
 - **Nguồn** quyết định có clip AI không, có câu lệnh (prompt) không, có lấp hết slot ngay không.
-- Công cụ tạo clip (`vtypes.GENS`): `fa1` Seedance 66 s cho cảnh hành động mạnh nhất của story 1 + Muse cho các slot
-  thiếu còn lại; `fa2` Seedance tối đa 66 s cho intro (còn dư thì tiết kiệm), Muse thêm sau; `f1`, `f2` không có.
+- Công cụ tạo clip (`vtypes.GENS`), `fa1` và `fa2` như nhau (2026-12-20): intro >= 90 % là clip AI highlight của
+  story 1 (Seedance tối đa 66 s, phần Seedance không đủ thì Muse; clip Seedance hợp với slot THIẾU của story 1 thì
+  dùng lại ở đó) + tối đa 42 clip Muse cho slot THIẾU / WEAK 3-8 s có lời narrator ở story 1 (`vtypes.MUSE`);
+  `f1`, `f2` không có.
 
 Phim tối thiểu 25 phút, không giới hạn trên; thời lượng thật trong khoảng N × 5/6 đến N × 1.5 (1h → 50–90p, 2h → 100–180p, tuỳ câu chuyện).
-Thể loại 1: số câu chuyện (story) tính theo thời lượng (`.\dvr.cmd profile stories --minutes 60 --type fa1`), từ 2 story,
-mỗi story 5–12 phút (Story 1 dài nhất). Ví dụ 30 phút: 3, 4 hoặc 5 story; 60 phút: 6, 7 hoặc 8 story.
-Thể loại 2: số chương và độ dài từng chương theo nội dung (docs-craft.md), không dùng SFX thiết kế (hit / riser / whoosh).
-Intro: thể loại 1 30–75 s, thể loại 2 80–100 s.
+Cả hai thể loại (2026-12-20): số story / chương và độ dài từng phần tự do theo nội dung (`.\dvr.cmd profile stories
+--minutes 60 --type fa1` chỉ cho ngân sách thời lượng); shot intro 1.5–6 s, shot thân phim 3–12 s; ưu tiên âm thanh
+tự nhiên, SFX chỉ khi thật cần. Thể loại 1: kể căng thẳng, lôi cuốn, nhạc tense từ đầu, SFX thiết kế chỉ riser → impact
+ở 0:00 và hit ở cú vồ. Thể loại 2: khám phá, học thức, không dùng SFX thiết kế, Cross Dissolve giữa các shot.
+Intro: thể loại 1 30–75 s, thể loại 2 80–100 s; câu hỏi rồi CTA ngắn ở cuối.
 
 | Vùng | Là gì |
 |---|---|
@@ -92,7 +95,7 @@ Cài xong: **đóng hết cửa sổ PowerShell, mở cửa sổ mới**, để 
    **General** > mục **External scripting using** chọn **Local** > Save. Tắt Resolve rồi mở lại.
 2. **Tạo preset xuất phim**: mở một project bất kỳ > trang **Deliver** (biểu tượng tên lửa ở dưới cùng) > chọn
    preset **YouTube** > Format **MP4**, Codec **H.265** > bấm **...** cạnh tên preset > **Save As New Preset**, đặt tên
-   đúng **`YouTube 1080 HEVC`**. Thiếu preset này thì Claude không xuất phim được.
+   đúng **`main_preset`**. Thiếu preset này thì Claude không xuất phim được.
 
 ### 2.3 Tải hệ thống về máy
 
@@ -126,7 +129,7 @@ Lệnh thứ 4 tải bộ nhận dạng giọng nói (khoảng 1 GB), nên có t
 Mở file `D:\Claude_editor\config.toml` bằng **Notepad** (chuột phải > Open with > Notepad). Tìm và sửa nếu máy bạn
 khác:
 - `ai_video = 'D:\AI_video'`: nơi bạn lưu clip AI.
-- `audio_lib = 'D:\Audio_lib'`: nơi lưu nhạc / tiếng động tải về (Suno).
+- `audio_lib = 'D:\Audio_lib'`: nơi lưu nhạc / tiếng động tải về (Epidemic, Suno).
 - `globs = ['D:\Chann_*']`: nơi chứa các thư mục kênh.
 
 Lưu file (Ctrl+S). Để nguyên mặc định cũng được nếu máy bạn dùng đúng các ổ đĩa đó.
@@ -173,8 +176,9 @@ chỉ phần việc của nó không chạy, phần còn lại vẫn dựng phim
 | **DaVinci Resolve MCP** | Các thao tác Resolve lặt vặt ngoài script | Nên có |
 | **PhotoCraft** | Lệnh `/thumbnail` | Chỉ khi làm thumbnail |
 
-**a) Epidemic Sound:** không dùng nữa (2026-12-17). Không cần kết nối; máy nào còn file `[es-...]` trong
-`D:\Audio_lib` thì hệ thống tự bỏ qua chúng.
+**a) Epidemic Sound:** dùng lại từ 2026-12-18, chỉ cho Chann_2 / Chann_4 (kênh phải được whitelist trong tài khoản
+Epidemic). Kết nối connector "Epidemic Sound" trong cài đặt claude.ai; file `[es-...]` trong `D:\Audio_lib` bị bỏ qua ở
+các kênh khác.
 
 **b) Suno** (dán vào PowerShell, đang ở `D:\Claude_editor`):
 ```powershell
@@ -275,8 +279,7 @@ Gỡ kênh chỉ xoá trên máy này, thư mục kênh vẫn giữ nguyên. Mu�
 D:\Chann_1_ShadowCanopy\          <- thư mục một kênh (tự tạo khi đăng nhập YouTube)
     fa1_es_amazon_051126_1\        <- một video: <loại><thể loại>_<giọng>_<vùng>_<ngàyThángNăm>_<số thứ tự>
         audios\                   <- kịch bản (Claude viết) + giọng đọc của bạn
-        shots\                    <- (fa1 / fa2) clip AI bạn tạo cho video này, tên = shot_id (c1v1_7.mp4);
-                                     shots\intro.mp4 (tuỳ chọn) = intro kênh, được render trước phim
+        shots\                    <- (fa1 / fa2) clip AI bạn tạo cho video này, tên = shot_id (c1v1_7.mp4)
         thumb\                    <- thumbnail (/thumbnail); done.jpg = bản bạn chọn để đăng
         Done_<video>.mp4          <- file phim xuất ra (/doc-edit done)
     _done\                        <- bạn tự kéo video đã xong vào đây
@@ -293,8 +296,8 @@ D:\Chann_1_ShadowCanopy\          <- thư mục một kênh (tự tạo khi đă
 - **Một timeline `channN_vidK` cho mỗi video** (Channel N, video thứ K trong ngày; project ngày `vid_DDMMYY`): đây là bản dựng. Các bản sao lưu tên `channN_vidK_bak_...` (Claude tạo trước khi sửa lớn) giúp
   quay lại khi cần.
 - **Các bin** (thư mục trong Media Pool): `1. Other_roll`, `2. Attack_roll`, `3. Run_roll` (hình theo hành động),
-  `4. Audio` (giọng đọc, nhạc, tiếng động), `5. Graphics` (phụ đề), `6. Timeline`, `7. Open/vidK` chứa các shot của
-  đoạn mở đầu.
+  `4. AI_roll/vidK` (mọi clip AI / generated của video K), `5. Audio` (giọng đọc, nhạc, tiếng động),
+  `6. Graphics` (phụ đề), `7. Timeline`.
 - **Các track âm thanh**: A1 tiếng gốc của clip (footage / footage+AI để trống),
   A2 giọng đọc, A3–A4 nền không khí, A5 nền thứ ba (chim / chuyển nhạc), A6 tiếng tự nhiên, A7 nhạc, A8 tiếng động
   tự nhiên, A9 tiếng động thiết kế (riser → impact ở 0:00).
@@ -323,15 +326,15 @@ dòng của file `transcript` là một file mp3, đặt tên theo số.
 
 | Lần | Bạn gõ | Claude làm | Bạn làm tiếp |
 |---|---|---|---|
-| 1 | `/doc-edit D:\Chann_1_ShadowCanopy\fa1_es_amazon_051126_1` | Đặt giọng đọc + phụ đề, chọn footage cho từng câu, dựng intro + thân phim; `fa1`: viết câu lệnh cho các shot **THIẾU** của story 1 + Seedance; `fa2`: chỉ câu lệnh Seedance cho intro. Rồi dừng | `fa1` / `fa2`: tạo clip AI theo câu lệnh, lưu vào `shots\` đúng tên `shot_id`. Clip có logo: `/doc-edit logo` rồi `/doc-edit delogo` |
+| 1 | `/doc-edit D:\Chann_1_ShadowCanopy\fa1_es_amazon_051126_1` | Đặt giọng đọc + phụ đề, chọn footage cho từng câu, dựng intro + thân phim; `fa1` / `fa2`: câu lệnh Seedance cho intro + tối đa 42 câu lệnh Muse cho story 1 (+ shot intro Seedance không đủ). Rồi dừng | `fa1` / `fa2`: tạo clip AI theo câu lệnh, lưu vào `shots\` đúng tên `shot_id`. Clip có logo: `/doc-edit logo` rồi `/doc-edit delogo` |
 | 2 | `fa1` / `fa2`: `/doc-edit after-gen-vid <video>`; không tạo clip: `/doc-edit fill-THIEU <video>` (`f1` / `f2` bỏ qua bước này: lần 1 đã lấp đủ, chỉ báo slot chưa tốt) | Đặt mỗi clip vào đúng chỗ của nó, lấp nốt chỗ THIẾU bằng footage có sẵn, chỉnh màu, kiểm tra khung hình. Rồi dừng | Xem phim trong Resolve, nói chỗ cần sửa |
-| 3 | `/doc-edit done <video>` | Ghi license nhạc, xuất `Done_<video>.mp4` (có `shots\intro.mp4` thì intro kênh được ghép trước phim), viết `SEO.md` (3 tiêu đề, mô tả, tags) = xong video | Kiểm tra file phim |
+| 3 | `/doc-edit done <video>` | Ghi license nhạc, xuất `Done_<video>.mp4`, viết `SEO.md` (3 tiêu đề, mô tả, tags) = xong video | Kiểm tra file phim |
 
 `fa1`: clip AI chỉ nằm trong story 1 (intro: footage + clip Seedance của story 1; câu lệnh tạo clip chỉ cho đoạn này, sau đó toàn footage có sẵn);
-`fa2`: clip Seedance chỉ trong intro. Tối đa 20 % thời lượng hình; phim `f1` / `f2` không dùng clip AI. Màu tự chỉnh lại khi cần: `/doc-edit color`.
+`fa1` / `fa2`: clip Seedance trong intro, tối đa 42 clip Muse trong story 1. Tối đa 20 % thời lượng hình; phim `f1` / `f2` không dùng clip AI. Màu tự chỉnh lại khi cần: `/doc-edit color`.
 
-**Độ dài shot** (`dvr_cowork/vtypes.py` `SHOT`, theo thể loại): thể loại 2 thân phim 4–12 s (plan.py báo lỗi < 3 s hoặc > 15 s, cảnh báo
-ngoài 4–12 s; intro 3–8 s); thể loại 1 1.2–6 s (lỗi < 0.8 s / > 10 s).
+**Độ dài shot** (`dvr_cowork/vtypes.py` `SHOT` / `INTRO_SHOT`, mọi phim, 2026-12-20): thân phim 3–12 s (plan.py báo lỗi
+< 2 s hoặc > 15 s, cảnh báo ngoài 3–12 s); intro 1.5–6 s (lỗi < 1 s / > 8 s).
 
 **Mở đầu 0:00 (thể loại 1):** màn hình đen + tiếng dây đàn rít lên → cú impact (~0:01), shot mở đầu và
 nhạc intro vào đúng cú hit, narrator từ 0:03.6, rồi intro 30–75 s. Thể loại 2: hình vào từ đen ngay 0:00, không impact, intro 80–100 s (mở đầu theo một cảm xúc: yên tĩnh, kỳ thú, khó khăn, bí ẩn hoặc thay đổi; docs-craft.md).

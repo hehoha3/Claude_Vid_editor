@@ -13,20 +13,23 @@ nominal: the story + measured narrator decide, "1h" = min 60, max 90 min (nomina
 exact / a range / max only in the user's words; `dvr_cowork duration parse|show`, manifest per video):
 - **Source** (what the pictures come from): `f` real footage only (no prompts / generated video / after-gen-vid /
   fill-THIEU: `/doc-edit` = plan + place in one run, every slot filled, right or similar species, no V1 gap; weak slots
-  reported); `fa` footage library + AI clips <= 20 % of the footage time (doc-edit flow: plan, prompts, Case 1 / 2,
-  place, color, done). Generated clips: the region `_check` (filed into the library, reusable) or `<video>\shots`
-  (one-time clips of that film, named by shot_id, never filed).
-- **Style** (how it is told and cut): `1` (default) story with conflict (storycraft.md): trailer intro 30-75 s, only
-  Story 1 (>= 90 % of its shots), shots 1.2-6 s, 4 black fades, `profile stories` = 2+ stories, 5-12 min each, Story 1
-  longest. `2` documentary (docs-craft.md): varied subject (place, animal, issue...), sourced facts, chapter count +
-  lengths free (budget only), docs intro 80-100 s, body shots 4-12 s, intro 3-8 s, V1 the 4 black fades + 2 black gaps
-  like style 1 (user 2026-12-17), Cross Dissolves on the other cuts, no designed SFX, natural sound first (A6). Question then CTA last in both intros.
-- Generators (`vtypes.GENS`): `fa1` Seedance 66 s on story 1's strongest action + Muse for story 1's other THIẾU
-  (intro = real footage + story 1's Seedance); `fa2` Seedance only in the intro (<= 66 s, what the library lacks, the
-  rest saved), body real footage; Muse for style 2 later. `f1`, `f2`: none.
+  reported); `fa` footage + its own AI clips (66 s Seedance + 42 Muse, intro Muse inside the 42) <= 20 % of the footage
+  time, no library AI clips (user 2026-12-20) (doc-edit flow: plan, prompts, Case 1 / 2, place, color, done).
+  Generated clips: `<video>\shots` (one-time clips of that film, named by shot_id, never filed).
+- **Style** (how it is told and cut; both, user 2026-12-20: intro shots 1.5-6 s, body shots 3-12 s, story / chapter count
+  + lengths free (budget only), V1 4 black fades + 2 black gaps (0:00, intro end), natural sound / ambience / animal
+  voices first (A6), SFX only where a moment truly needs it, question then a one-sentence CTA last in the intro): `1` (default)
+  story with conflict (storycraft.md): tense, gripping, tense music from 0:00, trailer intro 30-75 s, only Story 1
+  (>= 90 % of its shots), designed SFX only the 0:00 riser -> impact + strike hits. `2` documentary (docs-craft.md):
+  discovery / learning, no tension built, varied subject (place, animal, issue...), sourced facts, docs intro 80-100 s,
+  Cross Dissolves on the other V1 cuts, no designed SFX.
+- Generators (`vtypes.GENS`, `fa1` + `fa2` alike, user 2026-12-20): the intro >= 90 % AI clips of Story 1's highlights
+  (`vtypes.INTRO_AI`): Seedance <= 66 s, a Seedance clip that fits a story 1 THIẾU slot is used there too; the intro
+  shots the 66 s cannot cover get Muse. Muse <= 42 story 1 slots (THIẾU / WEAK, 3-8 s, under the narrator:
+  `vtypes.MUSE`); the rest real footage. `f1`, `f2`: none.
 - Folder `D:\Chann_N_<Name>\<f1|f2|fa1|fa2>_<en|es>_<region>_DDMMYY_N` (lang = narrator; e.g. `fa2_en_africa_161226_1`); no digit (`fa_`, `f_`) or no
   prefix / lang = older films, style 1. Type = `dvr_cowork profile detect <video>` (prefix, else the 1h files); `profile context <video>
-  --phase <step>` = that step's numbers + the one reference to read (`craft` = the style's file at `author`). Stories = `profile stories --minutes N --type f1|f2|fa1|fa2`.
+  --phase <step>` = that step's numbers + the one reference to read (`craft` = the style's file at `author`). Budget = `profile stories --minutes N --type f1|f2|fa1|fa2`.
 - Region: `amazon` (Amazon, Congo jungle), `africa` (savanna, desert), `frozen` (snow, ice, high mountains, polar; old
   name `himalaya`; footage `Z:\AI Document` = real footage despite the name), `ocean` (disabled). Registry: `dvr_cowork/vtypes.py`.
 
@@ -38,11 +41,11 @@ exact / a range / max only in the user's words; `dvr_cowork duration parse|show`
 DaVinci MCP: general ops. Skills load on demand.
 
 ## Rules
-1. One timeline per video, **`channN_vidK`** (K = the folder's `_K`), in `Chann_N/6. Timeline` of the day project
+1. One timeline per video, **`channN_vidK`** (K = the folder's `_K`), in `Chann_N/7. Timeline` of the day project
    **`vid_DDMMYY`**; missing -> a copy of that bin's template `channN_vidK` (none: empty + A1-A9 named). Backups `<timeline>_bak_*`, keep the newest 3; restore the user's current
    timeline after scripts. Tracks: A1 empty in f1 / f2 (older videos keep theirs); fa1 / fa2 (any runtime): AI clips' audio -12 dB (say the dB); A2 narrator only; A3/A4 ambience bed; A5 ambience 3 (extra bed / birds + music crossfades); A6
-   natural; A7 music; A8 natural SFX, A9 designed SFX (A9 at 0:00 = riser -> impact); natural sound dense on A6 (edit-grammar). Bins: `7. Open/vidK` = that video's intro shots;
-   all music / sound -> `4. Audio/*`.
+   natural; A7 music; A8 natural SFX, A9 designed SFX (A9 at 0:00 = riser -> impact); natural sound dense on A6 (edit-grammar). Bins (user 2026-12-17): `1-3. *_roll` real footage by action; `4. AI_roll/vidK` = every AI / generated clip
+   of that video; all music / sound -> `5. Audio/*`; `6. Graphics/sub-title`; `7. Timeline`.
 2. Destructive = deleting/clearing clips, tracks, timelines, grades, ripple edits, `place.py`, `--replace`,
    `grade.py apply`: list exactly what changes (track counts), get an explicit "yes" this turn.
    Calling a `/doc-edit` step command = the yes for the change its SKILL.md row names (backup first); place on empty

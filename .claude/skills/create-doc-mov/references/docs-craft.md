@@ -48,8 +48,7 @@ research anchors. Never invent a number, date, name or study.
 
 ## Intro, 80-100 s
 The subject (a land, an animal, a problem, an open mystery) -> 1-2 true, surprising facts -> the thread as a question -> the CTA as
-the last line, short, with every idea of: "Cảm ơn các bạn đã đón xem, nếu yêu thích thì các bạn có thể Like và Đăng ký kênh để
-nhận thông báo khi kênh có video mới nhất, hãy comment nếu bạn là người yêu thích cuộc sống hoang dã."
+the last line: storycraft.md "CTA" (one sentence, 15-25 words).
 
 **Opening feeling: choose one per film** from its subject, and vary it between films (`form:` on 0.1 = the feeling + why):
 - quiet: a land or an animal waking, an ordinary moment that will mean more later
@@ -64,12 +63,14 @@ opening let the second or third shot breathe.
 The picture opens at 0:00, the first line comes at 00:03.6: the first shot speaks alone, the first line continues it. For a
 force of nature use two framings of the same event (opener wide, then the first line's shot).
 
-Shots 3-8 s on the narrator's sentences, real speed, from any chapter, never two individuals cut as one; `src:` on every picture
-shot = its chapter. 1 s of black, fade in; the intro ends on a landscape to black, a short black, chapter 1 from black.
+Shots 1.5-6 s on the narrator's sentences (user 2026-12-20), real speed, f2 from any chapter, never two individuals cut as one;
+`src:` on every picture shot = its chapter. 1 s of black, fade in; the intro ends on a landscape to black, a short black, chapter 1 from black.
 
 **f2**: every intro shot exists in the library. No such landscape there = choose another opening feeling.
-**fa2**: Seedance, up to 66 s, only for what the library cannot give: the force of nature, a moment no clip shows. Real footage first;
-seconds not needed stay unused. Generated shots are illustrations: the event must be true for this region and season, and the narrator
+**fa2** (user 2026-12-20, as fa1): >= 90 % of the intro's picture shots are AI highlights of chapter 1 (`src:1`; doc-edit makes
+them with Seedance, up to 66 s, and Muse where the 66 s run out): write the intro from chapter 1's strongest pictures, the force
+of nature, a moment no clip shows. Chapter 1 may also get up to 42 generated shots (3-8 s) where the library has no picture
+for what the narrator says (doc-edit). Generated shots are illustrations: the event must be true for this region and season, and the narrator
 speaks of it in general ("every dry season, fires cross this plain"), never as footage of a named, dated event.
 
 ## Chapters

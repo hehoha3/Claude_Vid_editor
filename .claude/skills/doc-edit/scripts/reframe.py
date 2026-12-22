@@ -211,7 +211,7 @@ def main(video, apply, fill_only=False):
         return
     bak = f"{tl.GetName()}_bak_reframe_{dt.datetime.now():%Y%m%d_%H%M%S}"
     from dvr_cowork.resolve_ops import backup_timeline
-    assert backup_timeline(project, tl, bak), "backup failed, nothing changed"  # into bin "6. Timeline"
+    assert backup_timeline(project, tl, bak), "backup failed, nothing changed"  # into TIMELINE_BIN
     project.SetCurrentTimeline(tl)
     bad = 0
     for r, z, pan, tilt, why in fills + creative:

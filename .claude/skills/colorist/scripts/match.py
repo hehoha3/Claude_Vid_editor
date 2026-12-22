@@ -592,7 +592,7 @@ def apply():
     assert project.RefreshLUTList()
     bak = f"{tl.GetName()}_bak_match_{dt.datetime.now():%Y%m%d_%H%M%S}"
     from dvr_cowork.resolve_ops import backup_timeline
-    assert backup_timeline(project, tl, bak), "backup failed, nothing changed"  # into bin "6. Timeline"
+    assert backup_timeline(project, tl, bak), "backup failed, nothing changed"  # into TIMELINE_BIN
     project.SetCurrentTimeline(tl)
     groups = {g.GetName(): g for g in project.GetColorGroupsList() or []}
     ok, bad = 0, []

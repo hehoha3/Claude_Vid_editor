@@ -1,6 +1,6 @@
 ---
 name: audio-expert
-description: Sound design on channN_vidK A5-A9 (music / natural / SXF, backup) and missing sounds from Suno into D:\Audio_lib (Epidemic never). Use for /audio-expert, "sắp xếp audio", "thêm SXF / music", "tạo nhạc / sound Suno", audio THIẾU. Never V1 / A1-A4.
+description: Sound design on channN_vidK A5-A9 (music / natural / SXF, backup) and missing sounds from Epidemic / Suno into D:\Audio_lib. Use for /audio-expert, "sắp xếp audio", "thêm SXF / music", "tải nhạc / sound Epidemic", "tạo nhạc / sound Suno", audio THIẾU. Never V1 / A1-A4.
 ---
 
 # Audio expert (V1: selection + placement)
@@ -23,11 +23,12 @@ release); silence is a choice (pre-attack, aftermath), not a gap to fill.
 | A8 | SXF 1: natural SFX (snaps, splashes, calls as hits) | yes |
 | A9 | SXF 2: designed SFX (risers, impacts, whooshes, drops) | yes |
 
-Doc-edit output on A6-A9 may be replaced after the backup (`--replace`); anything the user placed by hand on A5-A9 is
+execute adds into the gaps of A5-A9 (an overlap with an existing item stops it); doc-edit output on A6-A9 may be replaced after the backup (`--replace`); anything the user placed by hand on A5-A9 is
 protected: ask first. Never timeline "Master".
 
 Only licensed files (`D:\Audio_lib`, fetched with their `.license.txt`); a missing sound -> mode fetch from
-Suno (credits: online_sources.md). Epidemic Sound is never used (user 2026-12-17).
+Epidemic without asking, else Suno (credits: online_sources.md). Epidemic files only on Chann_2 / 4
+(`videokey.EPIDEMIC_CHANNELS`); use `Z:\Unseen\SFX`, `Z:\Unseen\Amazona\audio` and `D:\Audio_lib` together.
 
 ## Modes
 Data in `.work/audio_expert/`: `audio_index.jsonl` (never open whole; filter in Python), `learning_plan.md`,
@@ -37,7 +38,7 @@ Data in `.work/audio_expert/`: `audio_index.jsonl` (never open whole; filter in 
 |---|---|
 | learn | refresh `learning_plan.md` / `learning_log.md` (evidence-based: read / observed / verified / unsure) |
 | index | `.venv/Scripts/python.exe .claude/skills/audio-expert/scripts/index.py` (incremental; music gets a waveform arc; nothing is "listened") |
-| fetch | library gap -> Suno -> `scripts/fetch.py` -> audio_lib; read `references/online_sources.md` first (cost order, queries, layout) |
+| fetch | library gap -> Epidemic / Suno -> `scripts/fetch.py` -> audio_lib; read `references/online_sources.md` first (cost order, queries, layout) |
 | analyze | screenplay + timestamp + `.work/voice_<audio>/plan.json` (speech windows) -> `<video>/sound_map.json` |
 | plan | write `<video>/cues.txt` (format in its header), then `scripts/plan.py <video> --run <id>` -> placement_plan.json, placement_report.md, mix_notes.md |
 | execute | `scripts/execute.py <video> <run_id> [--replace]` (backup, A5-A9 only, readback, journal, re-run safe); `--rollback` removes only journaled items |
@@ -53,8 +54,8 @@ Data in `.work/audio_expert/`: `audio_index.jsonl` (never open whole; filter in 
 - Music: pick by waveform arc and natural end; cut before its end -> fade note. Stop music before an attack, let body
   sound carry it; no happy music after an escape. Reuse a track only as a named motif (M-calm = hypnotic journey,
   M-danger = suspicions, M-drop = sub drop at act changes).
-- Species sounds: Z:\Unseen\SFX has some (lion, hyena, hippo, elephant, baboon...); a missing one -> Suno
-  Sounds (mode fetch) judged by `audio-listen` (online_sources.md, user 2026-12-16), never
+- Species sounds: Z:\Unseen\SFX has some (lion, hyena, hippo, elephant, baboon...); a missing one -> Epidemic
+  SearchSoundEffects (mode fetch), else Suno Sounds judged by `audio-listen` (online_sources.md, user 2026-12-16), never
   a bird or generic hit passed off as a species voice; still missing -> report.
 - Evidence labels: music = `waveform_analysis` (mood from filename), else `filename_only`, confidence <= 0.6. Never
   say "listened". Confidence below ~0.6 on a cue that matters -> leave the slot empty, say so.

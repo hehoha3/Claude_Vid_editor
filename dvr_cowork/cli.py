@@ -90,7 +90,7 @@ def cmd_doctor(args, cfg):
     line("OK" if has_model else "WARN",
          f"Whisper model '{cfg['whisper']['model']}' " + ("cached" if has_model else "not downloaded yet (run: dvr prefetch)"))
     try:
-        from .resolve_ops import VIDEO_TL, project_info
+        from .resolve_ops import VIDEO_TL, audio_bin, project_info
         resolve = _connect(cfg, lock=False)
         info = project_info(resolve, cfg)
         line("OK", f"Resolve {info.get('resolve_version', '')} | project '{info['project']}'")
@@ -100,7 +100,7 @@ def cmd_doctor(args, cfg):
         else:  # no video path given and the current timeline is no channN_vidK: nothing to check yet
             line("INFO", f"no video timeline channN_vidK open. Timelines: {', '.join(info['timelines'])}")
         line("OK" if info.get("audio_bin_exists") else "INFO",
-             f"bin '{cfg['resolve']['audio_bin']}' " + ("exists" if info.get("audio_bin_exists") else "will be created"))
+             f"bin '{audio_bin(2)}' " + ("exists" if info.get("audio_bin_exists") else "will be created"))
     except Exception as e:  # noqa: BLE001
         ok = False
         line("FAIL", f"Resolve: {e}")
@@ -316,7 +316,7 @@ def cmd_frames(args, cfg):
 
 
 def cmd_timelines(args, cfg):
-    """Every timeline of the open project into bin "6. Timeline" (user 2026-10-24; scripts also do it at each backup)."""
+    """Every timeline of the open project into TIMELINE_BIN (user 2026-10-24; scripts also do it at each backup)."""
     from .resolve_ops import TIMELINE_BIN, tidy_timelines
     project = _project(cfg)
     n = tidy_timelines(project)
@@ -442,7 +442,7 @@ def build_parser():
     b.add_argument("--keep", type=int, default=0, help="newest backups kept per timeline")
     b.add_argument("--apply", action="store_true", help="really delete (default dry run)")
     b.set_defaults(fn=cmd_backups)
-    tt = sub.add_parser("timelines", help='move every timeline (not "Master") into bin "6. Timeline"')
+    tt = sub.add_parser("timelines", help='move every timeline (not "Master") into bin "7. Timeline"')
     tt.set_defaults(fn=cmd_timelines)
 
     vo = sub.add_parser("vo-sync", help="sync narration to a [mm:ss] timestamp file on the VO track")

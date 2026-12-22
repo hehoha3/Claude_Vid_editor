@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path[:0] = [str(ROOT)]
 sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)  # a log file shows each step as it ends
 from dvr_cowork import jobs  # noqa: E402
-from dvr_cowork.prompt_rules import prompt_rows  # noqa: E402  missing-prompt.txt (Seedance blocks included) or an older video's .csv
+from dvr_cowork.prompt_rules import prompt_rows  # noqa: E402  missing-prompt.txt + seedance-prompt.txt or an older video's .csv
 from dvr_cowork.resolve_ops import use_channel  # noqa: E402
 from dvr_cowork.videokey import video_key  # noqa: E402
 from dvr_cowork.vtypes import shot_media  # noqa: E402

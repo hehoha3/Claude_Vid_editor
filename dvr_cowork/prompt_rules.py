@@ -125,6 +125,8 @@ def shot_size(camera):
 
 # User 2026-11-17: the prompts file is a .txt (no CSV any more); videos prompted before keep their .csv (read only).
 PROMPT_FILES = ("missing-prompt.txt", "missing-prompt.csv")
+# user 2026-12-18: Seedance blocks (same label + paragraph format) are their own file beside missing-prompt.txt.
+SEEDANCE_FILE = "seedance-prompt.txt"
 
 
 def txt_text(rows):
@@ -145,11 +147,18 @@ def prompt_file(vdir):
 
 
 def prompt_rows(vdir):
-    """[{shot_id, tc_in, tc_out, dur_s, generation_prompt}] of the video's .txt (the old .csv: all its columns);
-    [] when there is none."""
+    """[{shot_id, tc_in, tc_out, dur_s, generation_prompt}] of the video's missing-prompt.txt (the old .csv: all its
+    columns) + seedance-prompt.txt; [] when there is none."""
     p = prompt_file(vdir)
-    if not p.exists():
-        return []
+    return (rows_of(p) if p.exists() else []) + seedance_rows(vdir)
+
+
+def seedance_rows(vdir):
+    p = Path(vdir) / SEEDANCE_FILE
+    return rows_of(p) if p.exists() else []
+
+
+def rows_of(p):
     text = p.read_text("utf-8-sig")
     if p.suffix == ".csv":
         return list(csv.DictReader(io.StringIO(text)))
@@ -200,4 +209,6 @@ if __name__ == "__main__":
                            "slots": [("00:12.0", "00:15.5")], "generation_prompt": "a | b c"}
         assert rows[1]["shot_id"] == "c1v1_2" and rows[1]["tc_in"] == "" and rows[1]["generation_prompt"] == "x"
         assert rows[2]["tc_in"] == "01:00.0" and rows[2]["slots"] == [("01:00.0", "01:02.0"), ("02:10.0", "02:13.0")]
+        (Path(d) / SEEDANCE_FILE).write_text("c1v1_seedance1 | 00:01.0 -> 00:05.0 | 5 s\nz\n", "utf-8")
+        assert [r["shot_id"] for r in prompt_rows(d)][-1] == "c1v1_seedance1" and len(prompt_rows(d)) == 4  # both files
     print("prompt_rules ok")

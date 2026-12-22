@@ -39,7 +39,7 @@ music: strong intro track, drums
 - * | MW | the first wildebeest leaps off the bank | splash | the crossing starts | src:1.1-03
 > Every year, the river decides who crosses. ||
 (… more 0.x scenes; the last one carries `cta:` and ends on the CTA line, e.g.)
-> Thanks for watching. If you enjoy it, like and subscribe so you never miss a new film, and tell us in the comments if you love wild life. || Cảm ơn các bạn đã đón xem, nếu yêu thích thì các bạn có thể Like và Đăng ký kênh để nhận thông báo khi kênh có video mới nhất, hãy comment nếu bạn là người yêu thích cuộc sống hoang dã.
+> If you love the wild, like, subscribe, and tell us in the comments what you think happens next. || Nếu bạn yêu thiên nhiên hoang dã, hãy Like, Đăng ký kênh và comment cho chúng tôi biết bạn nghĩ điều gì sẽ xảy ra tiếp theo.
 (@ 1.1 then opens with `link: the first wildebeest down the bank, now from the water` — new information, not the intro again)
 
 @ 1.4 | 05:00 | 05:28 | The strike

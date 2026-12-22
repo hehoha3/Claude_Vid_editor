@@ -1,6 +1,6 @@
 r"""Intro music (user 2026-10-25; part of the /doc-edit new-video run since 2026-10-31, no separate command): fitted
 so it ends where story 1 starts; then plan.py cuts the intro shots on its hits / bars and place.py lays it with the
-body (music on A7, bin "4. Audio/Music"; --intro = only 0:00 -> story 1, for a re-cut).
+body (music on A7, bin "5. Audio/Music"; --intro = only 0:00 -> story 1, for a re-cut).
 
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/intro.py <video>                 pick the best track + fit it
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/intro.py <video> "<music file>"  fit the user's track
@@ -32,7 +32,7 @@ ROOT = HERE.parents[3]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT))
 from dvr_cowork.config import load_config  # noqa: E402
-# Intro style = vtypes.INTRO[type]["style"]. trailer (fa_): audio_lib/intro = Suno drums (Epidemic never, user 2026-12-17; 2026-11-27: no
+# Intro style = vtypes.INTRO[type]["style"]. trailer (fa_): audio_lib/intro = Epidemic / Suno drums (Epidemic on Chann_2 / 4 only; 2026-11-27: no
 # Pixabay; also blocked in .work/library/audio_blocked.txt), black + riser -> impact, tense + driving + drums first.
 # docs (f_, user 2026-12-16): mystery / wonder music under the narrator from 0:00, no impact, quiet starts first.
 LIB = Path(load_config()["paths"]["audio_lib"])
@@ -230,6 +230,8 @@ def main(video, music=None):
     work = ROOT / ".work" / "doc_edit" / video_key(video)
     pj = json.loads((work / "plan.json").read_text("utf-8"))
     vdir = Path(pj["video_dir"])
+    from dvr_cowork.videokey import channel_of as _chan
+    os.environ["DVR_AUDIO_CHANNEL"] = _chan(vdir) or ""  # Epidemic audio only on Chann_2 / 4 (scan_source.audio_blocked)
     T = story1(vdir)
     from dvr_cowork.vtypes import intro_of
     row = intro_of(vdir)
@@ -238,7 +240,7 @@ def main(video, music=None):
     head = pj["slots"][0].get("opener") or pj["slots"][0].get("black")
     if row["impact"] and head:  # 2026-11-06: black + riser -> impact, the music from the hit
         from dvr_cowork.impact import impact
-        imp = impact(video_key(video))
+        imp = impact(video_key(video), channel=_chan(vdir))
         print(f"impact: {Path(imp['path']).name} (hit {imp['hit']}s, from {imp['src_in']}s -> lands at {imp['at']}s)")
     at = imp["at"] if imp else row["black"] if head else 0.0  # the black before the opener (vtypes.INTRO)
     T = round(T - at, 3)

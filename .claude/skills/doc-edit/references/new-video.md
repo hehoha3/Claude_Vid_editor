@@ -1,7 +1,7 @@
 ## New video (f1 / f2 / fa1 / fa2, >= 25 min): `/doc-edit <audios-folder> [amazon|africa|frozen]`
 
 Order (user 2026-11-05): **0 preflight -> A narration (background) + B plan (foreground) -> C intro music + re-plan
--> D prompts (story 1 + Seedance; the intro gets none) -> E place**. One run, no pause (user 2026-11-23): A2 + subtitles placed ->
+-> D prompts (intro Seedance + Muse; story 1 Muse) -> E place**. One run, no pause (user 2026-11-23): A2 + subtitles placed ->
 straight on to B, C, D, E with no status reply or "làm tiếp?" question between steps; stop only on a STOP / error
 the user must decide, or at the end (prompts out, Case 1 / 2). Progress = one short line between steps, the full
 reply at the end. The body (after story 1) is filled at once by plan.py (BODY_SUB: the
@@ -15,11 +15,16 @@ C = the style's intro music (intro.md); E = place, then `reframe.py <video> --fi
 light zoom, backup), `dvr_cowork gaps` (0), `jobs fill-report <video>` = the weak slots for the reply. V1 by the style
 (place.py black_fades): the 4 black fades (+ style 2 Cross Dissolves on the other cuts). Skip D and reply parts 5-6;
 reply part 4 lists the weak slots (tiers C / D, `any light`, WEAK) with timecodes for the user to look at.
-**fa2 films** (user 2026-12-16): 0 -> A -> B -> C -> re-plan -> `missing.py` (Seedance blocks only; Muse comes
-later) -> E place -> stop for the clips -> `/doc-edit after-gen-vid`. plan.py `carve_intro`: Seedance for the intro
-shots marked `ai` (B2), then the intro THIẾU, then the intro WEAK, <= 66 s, clip = slot + 1 s, never topped up (`… s
-saved`); a shot > 8 s is not made (split its sentence). The body is real footage, filled at once. A clip without a file
-is filled with footage at after-gen-vid. `seedance intro: 0 shots` and no intro THIẾU -> done after E, no prompt step.
+**fa1 / fa2 films** (user 2026-12-16, both styles 2026-12-20): 0 -> A -> B -> C -> re-plan -> `missing.py` (Muse
+prompts + the Seedance blocks) -> E place -> stop for the clips -> `/doc-edit after-gen-vid`. plan.py `intro_ai`: the
+intro's picture shots until >= 90 % are AI (Story 1's highlights): Seedance (`carve_intro`) for the shots marked `ai`
+(B2), then THIẾU, WEAK, the rest, <= 66 s, clip = slot + 1 s, never topped up (`… s saved`; a shot > 8 s is not made:
+split its sentence); the shots the 66 s cannot cover get Muse (`muse intro:`). plan.py `muse_story1` (user 2026-12-17 /
+20): <= 42 story 1 slots that are THIẾU / WEAK / FALLBACK, 3-8 s, under the narrator wait for a Muse clip: the lines
+marked `ai` first, then one per sentence, earliest first (`muse story 1: n/42 ...`; under 42 = the library had the
+rest: say the number, never pad it). A Seedance clip that fits a story 1 THIẾU slot of its group fills it too (after
+the clips exist). Every other body slot is real footage, filled at once. A clip without a file is filled with footage
+at after-gen-vid. `seedance intro: 0 shots`, `muse intro: 0` and `muse story 1: 0/42` -> done after E, no prompt step.
 
 Region = the video folder's name (`fa2_en_africa_…`; old `africa_` / `amazon_`, `himalaya_` = frozen, `congo_` = amazon) or the command's
 word; neither -> ask, stop. `<video>` = the folder's parent (`D:\Chann_1_shadowCanopy\amazon_2\audios` -> `amazon_2`);
@@ -58,7 +63,7 @@ and asks back for its reply part (B: 3, D: 4) plus every workaround it needed.
 
 Bash `run_in_background`, go straight to B, never poll. Narrator from 0:03.6 (user 2026-10-25;
 a timestamp file starting elsewhere is shifted as a whole: `first line moved`). It measures each file's speech onset, writes `.work/<key>_mp3/plan.json`,
-imports into `4. Audio/Narrator`, backs up the video timeline, lays file n on A2 at timestamp n, writes the VI SRT. Read only its
+imports into `5. Audio/Narrator`, backs up the video timeline, lays file n on A2 at timestamp n, writes the VI SRT. Read only its
 stdout (`report.md` only for flagged rows): `pushed` (file n runs into n+1: timestamps or take need a look),
 `boundary_uncertain` (old style: listen), `head_trimmed` / `tail_trimmed` (harmless). A2 not empty / locked, no
 the timeline, bad timestamp line -> it stops: report it; never `--force-clear` without the user's yes.
@@ -126,12 +131,15 @@ or opening REVIEW -> name the beats in the reply; never move, stretch or regener
    build / chase, a long hold first in release, uneven, '*' on the longest), side shots only in voice-free pauses
    >= 3 s of quiet beats (one at a time, <= 22 %), an A7 cue at each change of emotion (wonder -> wonder, observe ->
    neutral, build / tense -> tense, chase -> chase, release / sad -> calm), strike = A7 off on the shot before (+
-   riser after a build) + A8 hit + `# TURN`, chase start A8 whoosh, A6 natural sound from the act (>= 8 s apart). A
+   riser after a build) + A8 hit + `# TURN` (style 1's only designed SFX, user 2026-12-20), A6 natural sound from the act (>= 8 s apart). A
    token written on the beat or the line always wins. Style 2 (docs): default emotions `observe` `calm` `wonder`
    `release`; `build` / `tense` only for a real event on screen, `chase` / `strike` only when the hunt is evidence for
-   a point; expand adds no hit / riser / whoosh / A7 off / `# TURN` for style 2. fa2: `ai` in the src column
+   a point; expand adds no hit / riser / A7 off / `# TURN` for style 2. fa1 / fa2: `ai` in the src column
    marks an intro shot the library cannot have (the force of nature, a moment no clip shows; `# OPENER <need> | ai |
-   sp=none size=wide` too); never `ai` outside the intro. Yours: one beat per screenplay beat or per change of emotion
+   sp=none size=wide` too); in story / chapter 1 `ai` marks a key shot for Muse:
+   what the sentence names and the viewer must see to understand it (an ordinary picture is fine, it need not be dramatic), best as an
+   `N:` line of 3-8 s, spread over the early sentences, up to ~42; the library is still tried first, `ai` only puts the line first when
+   nothing fits; never `ai` after story / chapter 1. Yours: one beat per screenplay beat or per change of emotion
    inside it; **at least 4 pool lines** per beat that has more shots than lines (`N:` lines open sentence N only
    and do not count), in story order with changing sizes (establish -> subject -> reaction -> payoff); side lines
    only in quiet beats. A line comes back only with 3 other shots between (`SPACING`): `shot line back within 3
@@ -140,7 +148,7 @@ or opening REVIEW -> name the beats in the reply; never move, stretch or regener
 
        # REGION africa                   <- always, first line of part 01
        # END 29:50                       <- target length; omit = last sentence end + 2 s
-       # INTRO 1:08                      <- the screenplay's intro end, style 1 0:30-1:15 (Story 1) / style 2 1:20-1:40 (any chapter)
+       # INTRO @9                        <- chapter 1's first sentence (a clock snaps to the next sentence: A2 sits later), style 1 0:30-1:15 / style 2 1:20-1:40
        # OPENING action                  <- optional: landscape (default) | action; with # BIOME savanna|rainforest (frozen: mountain|polar),
        # BIOME savanna                      # STORY 1 01:08 (chapter starts), # FAST_UNTIL, '# TURN' under a ## N:
        # STORY 1 01:08                      edit-grammar "Opening ... the hook" + biome-story-pacing.md
@@ -189,13 +197,13 @@ bars. Read `intro music:` / `intro beat:` (cuts not on a beat = narration onsets
 `intro outro:` + the HOOK line. Two films of one day: run C film by film (the second skips the first's track).
 Style 2: intro.py picks a mystery / wonder or light tribal-drum track (`music\BiAn_KhamPha`, `music\HoangDa_ThoDan`, no impact) and plan.py keeps the cuts on the voice. Body A7 (user 2026-12-16): gentle music only; tense / chase / epic / dark cues become `tribal` (vtypes.MUSIC -> HoangDa_ThoDan), never DonDap / RinhRap.
 
-### D. Prompts: story 1 + Seedance (`references/missing-prompts.md`; a new agent per video, see above)
-`references/missing-prompts.md` (story 1 + Seedance; the intro gets none, user 2026-12-14; at most 54 prompts).
-No THIẾU and no Seedance slot -> skip, say so. Stop: the user generates.
+### D. Prompts: intro Seedance + Muse (`references/missing-prompts.md`; a new agent per video, see above)
+`references/missing-prompts.md` (intro Seedance + the intro shots it misses, story 1 Muse <= 42).
+No Muse and no Seedance slot -> skip, say so. Stop: the user generates.
 
 ### E. Place (after C and D; Resolve one video at a time)
 `place.py <key>` (no flag; `DVR_TIMELINE=channN_vidK` in front in a day project): intro + body on empty tracks (not
-empty -> stop, report); style 1: black 0:00 -> the impact's hit (A9, blue marker), the opener and the intro music from the hit; intro shots -> bin `7. Open/vidK`, music -> `4. Audio/Music`, story 1's bed pre-laps the black.
+empty -> stop, report); style 1: black 0:00 -> the impact's hit (A9, blue marker), the opener and the intro music from the hit; AI clips -> bin `4. AI_roll/vidK`, music -> `5. Audio/Music`, story 1's bed pre-laps the black.
 Style 2: black 0:00 -> 1 s, black gap before story 1, its last line `black fades ...; cross dissolves N added` (cuts left plain = no handles: name them).
 Then `dvr_cowork gaps` (must say 0 gaps to fill) and `dvr_cowork backups`.
 
@@ -213,7 +221,7 @@ Then `dvr_cowork gaps` (must say 0 gaps to fill) and `dvr_cowork backups`.
    relationship_wide clips, biology flags; the user saves the clips into `D:\AI_video\_check` (amazon),
    `D:\AI_video\_africa\_check` (africa, flat) or `D:\AI_video\_frozen\_check` (library, reusable), or one-time
    clips of this film into `<video>\shots` (same names).
-6. Seedance (the last blocks of `missing-prompt.txt`): shots, s, timecode range; the user saves the clips into
+6. Seedance (`<video>\seedance-prompt.txt`, always written beside `missing-prompt.txt`): shots, s, timecode range; the user saves the clips into
    `<video>\shots` as the ids (`cNvK_seedanceH.mp4`).
 No "next step" line: the user calls the next command (Case 1 / Case 2, SKILL.md).
 

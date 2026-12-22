@@ -15,7 +15,7 @@ expand: .work/doc_edit/<video>/beats.txt (or beats_parts/*.txt joined in name or
 beat sheet holds what needs judgement (story, emotion, what each shot shows, truth tokens); the rules of edit-grammar
 that are mechanical become code: shot lengths from the emotion (short and shortening under tension, a long hold after
 the climax, never a metronome), side shots only in voice-free pauses of quiet beats, the music cue per change of
-emotion, music off before a strike + a hit on it, a whoosh on a chase start, a riser before a strike, natural sound
+emotion, music off before a strike + a hit on it, a riser before a strike (style 1's only designed SFX), natural sound
 from the action and the shot size (every NAT_GAP s at most, nat()), `# TURN` on strikes.
 
     # REGION africa                 every '#' line goes to the spec unchanged (headers, FILM / BIBLE / HOOK lines)
@@ -30,8 +30,9 @@ from the action and the shot size (every NAT_GAP s at most, nat()), `# TURN` on 
     ~ Empty brown water | real | sp=none size=wide set=river                       side shot: a voice-free pause only
 
 Shot line: `need | [real|ai|any|GFX] | filter [| audio]` (src default any). Emotions (mean shot length start -> end
-of the beat in a fa_ film; an f_ film maps them onto 4-12 s after the intro, vtypes.SHOT: calm ~9.5, chase ~4.5; music cue): calm 4.5, wonder 5.0 -> 4.5, observe 3.2 -> 3.0, build 3.0 -> 1.8 (tense), tense 2.4 -> 2.0,
-chase 1.8 -> 1.3, strike 1.6 -> 1.4 (music off, hit, turn), release 5.5 -> 3.5 (calm), sad 5.0 -> 4.5 (calm).
+of the beat on the EMO_RANGE 1.2-6 s scale, mapped onto the film's range: body 3-12 s (vtypes.SHOT: calm ~9.5, chase
+~4.1), intro 1.5-6 s (INTRO_SHOT); music cue): calm 4.5, wonder 5.0 -> 4.5, observe 3.2 -> 3.0, build 3.0 -> 1.8 (tense), tense 2.4 -> 2.0,
+chase 1.8 -> 1.3, strike 1.6 -> 1.4 (style 1: music off, hit, turn; the only designed SFX, user 2026-12-20), release 5.5 -> 3.5 (calm), sad 5.0 -> 4.5 (calm).
 A7 written on a beat or a line wins over the automatic cue; plan.py still checks everything (rhythm, side share,
 truth, audio) and picks the footage.
 """
@@ -256,13 +257,16 @@ def read_beats(text):
     return items, cast
 
 
+EMO_RANGE = (1.2, 6.0)  # the scale EMO's lengths are written on
+
+
 def scale(x, lim):
-    """A fa_ length (its 1.2-6 s range) on the film's range `lim` (vtypes.SHOT): f_ 4-12 s, fa_ unchanged."""
-    a, b = SHOT[1][1:3]
+    """An EMO length (EMO_RANGE) on the slot's range `lim` (vtypes.shot_lim): body 3-12 s, intro 1.5-6 s."""
+    a, b = EMO_RANGE
     return lim[1] + (x - a) * (lim[2] - lim[1]) / (b - a)
 
 
-def lengths(total, mean, k, ramp=False, lim=SHOT[1]):
+def lengths(total, mean, k, ramp=False, lim=SHOT):
     """total s as shots of about `mean` s: uneven (W rotated by k), each >= ~lim[1] s and <= ~lim[2] s; ramp =
     getting shorter across the shots (tension) and still uneven, never a sorted metronome run."""
     n = max(1, round(total / mean), math.ceil(total / (lim[2] - 0.5)))  # a shot up to ~lim[2] s stays whole
@@ -304,11 +308,16 @@ def nat(flt):
 
 def expand(text, starts, vo, end=None, vtype=None):
     """beat sheet text, sentence starts, voice spans -> (spec text, summary dict). vtype = the film's type
-    ('f2', 'fa1'...; None = style 1): shot and side-shot lengths follow its SHOT range after the intro, its
-    INTRO shot range inside it (f_ docs intro 3-8 s, user 2026-12-16)."""
-    docs = body_of(vtype)["arc"] == "docs"  # f_: no designed strike / chase sound, no automatic # TURN
-    items, cast = read_beats(text)
+    ('f2', 'fa1'...; None = style 1): its style (docs or story). Shot and side-shot lengths: vtypes.SHOT after the
+    intro, INTRO_SHOT inside it (user 2026-12-20, every film)."""
+    docs = body_of(vtype)["arc"] == "docs"  # style 2: no designed strike sound, no automatic # TURN
     n = len(starts)
+    if m := re.search(r"^(\s*#\s*INTRO\s+)([\d:.]+)", text, re.M):  # a screenplay clock -> '@N' = the sentence that
+        # opens chapter 1: A2 sits later than the screenplay (VO_START shift), so the clock would cut the intro's last
+        # sentence (CTA) off the intro (chann2_vid3 2026-12-20)
+        k = next((i for i, s in enumerate(starts, 1) if s >= plan.parse_clock(m[2]) - 0.005), n)
+        text = f"{text[:m.start(2)]}@{k}{text[m.end(2):]}"
+    items, cast = read_beats(text)
     beats = [x for x in items if isinstance(x, dict)]
     covered = {i for x in beats for i in range(x["a"], x["z"] + 1)}
     assert covered == set(range(1, n + 1)), \
@@ -316,10 +325,9 @@ def expand(text, starts, vo, end=None, vtype=None):
     m = re.search(r"^\s*#\s*END\s+([\d:.]+)", text, re.M)
     end = plan.film_end(end or (plan.parse_clock(m[1]) if m else None), vo)
     bounds = [0.0] + starts[1:] + [end]
-    m = re.search(r"^\s*#\s*INTRO\s+(?:@(\d+)|([\d:.]+))", text, re.M)  # '@N' or a clock, as plan.parse_spec reads it
-    intro_t = (starts[int(m[1]) - 1] if m and m[1] and 1 <= int(m[1]) <= n else plan.parse_clock(m[2]) if m and m[2]
-               else plan.INTRO_MIN)
-    out, sm = [], {"shots": 0, "side": 0, "side_s": 0.0, "foot_s": 0.0, "a7": 0, "off": 0, "hit": 0, "whoosh": 0,
+    m = re.search(r"^\s*#\s*INTRO\s+@(\d+)", text, re.M)
+    intro_t = starts[int(m[1]) - 1] if m and 1 <= int(m[1]) <= n else plan.INTRO_MIN
+    out, sm = [], {"shots": 0, "side": 0, "side_s": 0.0, "foot_s": 0.0, "a7": 0, "off": 0, "hit": 0,
                    "riser": 0, "a6": 0, "turns": 0, "emo": {}, "repeat": []}
     music, last_nat, last_nat_kw, prev = None, -1e9, None, None  # prev = last written shot (dict, mutable)
     hist = []  # needs of the shots written so far (SPACING)
@@ -355,7 +363,7 @@ def expand(text, starts, vo, end=None, vtype=None):
         for i in range(b["a"], b["z"] + 1):
             ts, te = bounds[i - 1], bounds[i]
             # per sentence, as plan.py judges each slot: the intro cuts fast in every type (a beat may cross its end)
-            lim = shot_lim(vtype, ts < intro_t - 0.005)
+            lim = shot_lim(ts < intro_t - 0.005)
             sc = lambda x: scale(x, lim)  # noqa: E731
             d = te - ts
             out.append(f"## {i}")
@@ -398,8 +406,6 @@ def expand(text, starts, vo, end=None, vtype=None):
                         a["7"] = mood
                     if b["emo"] == "strike" and "8" not in a and not docs:
                         a["8"] = "hit"; sm["hit"] += 1
-                    if b["emo"] == "chase" and "8" not in a and not docs:
-                        a["8"] = "whoosh"; sm["whoosh"] += 1
                     first = False
                 if "6" not in a and t - last_nat >= NAT_GAP and x >= 1.5 and (kw := nat(flt)) \
                         and (kw != last_nat_kw or t - last_nat >= 2 * NAT_GAP):
@@ -448,7 +454,7 @@ def main_expand(folder):
     emo = ", ".join(f"{k} {v}" for k, v in sm["emo"].items())
     print(f"expand: {len(cues)} sentences -> {sm['shots']} shots (beats: {emo}); side shots {sm['side']} "
           f"({sm['side_s']:.0f}s = {sm['side_s'] / max(sm['foot_s'], 1):.0%}); music cues {sm['a7']}, off before a strike "
-          f"{sm['off']}, hits {sm['hit']}, whoosh {sm['whoosh']}, riser {sm['riser']}, natural A6 {sm['a6']}, turns "
+          f"{sm['off']}, hits {sm['hit']}, riser {sm['riser']}, natural A6 {sm['a6']}, turns "
           f"{sm['turns']}; {vmsg}\n-> {out}")
     if sm["repeat"]:
         print(f"shot line back within {SPACING} shots (give the beat >= {SPACING + 1} lines) in beats: " + ", ".join(sm["repeat"]))
@@ -485,13 +491,13 @@ def selftest():
 >> 7-8 release
 [L] Lioness pants | act=rest size=close_up
 """
-    starts = [0.0, 8.0, 16.0, 26.0, 35.0, 40.0, 44.0, 54.0]
-    vo = [(t, t + 2.0) for t in starts]
-    spec, sm = expand(text, starts, vo, end=64.0)
+    starts = [0.0, 8.0, 16.0, 40.0, 64.0, 80.0, 92.0, 120.0]  # body shots 3-12 s (user 2026-12-20): sentences of 8-28 s
+    vo = [(t, t + 6.0) for t in starts]
+    spec, sm = expand(text, starts, vo, end=128.0)
     end, intro, blocks = plan.parse_spec(spec)
-    slots = plan.build(starts, end or 64.0, blocks, intro)  # the expanded spec is valid for plan.py
+    slots = plan.build(starts, end or 128.0, blocks, intro)  # the expanded spec is valid for plan.py
     assert intro == 16.0 and "# STORY 1 00:16.00 no=river" in spec
-    assert abs(sum(s["dur"] for s in slots) - 64.0) < 1e-6
+    assert abs(sum(s["dur"] for s in slots) - 128.0) < 1e-6
     assert "sp=lion act=rest size=close_up sex=female" in spec  # cast tokens added
     assert "* | [L] hook b | any | act=run sp=lion sex=female |" in spec  # raw lines too (2026-11-05)
     assert cast_raw("# TURN", {"L": ["sp=lion"]}) == "# TURN" and cast_raw("## 2", {}) == "## 2"
@@ -503,13 +509,13 @@ def selftest():
     assert {"track": 8, "kw": ["hit"]} in s6[0]["audio"] and "## 6\n# TURN" in spec
     assert any(e["track"] == 7 and e["kw"] == ["calm"] for s in slots if s["line"] == 7 for e in s["audio"])
     side = [s for s in slots if s["need"] == "Grass in the wind"]
-    assert side and all(s["start"] >= starts[s["line"] - 1] + 2.0 - 1e-6 for s in side)  # in the voice-free pause
+    assert side and all(s["start"] >= starts[s["line"] - 1] + 6.0 - 1e-6 for s in side)  # in the voice-free pause
     assert [e for s in slots if s["line"] == 3 for e in s["audio"] if e["track"] == 3] == [{"track": 3, "kw": ["wind"]}]
     s3 = [s for s in slots if s["line"] in (3, 4)]
     assert any(e["track"] == 6 for s in s3 for e in s["audio"])  # breathing on the resting close-up
-    assert all(1.2 <= s["dur"] <= 6.5 for s in slots if s["line"] > 2), [s["dur"] for s in slots]
+    assert all(3.0 - 1e-6 <= s["dur"] <= 12.5 for s in slots if s["line"] > 2), [s["dur"] for s in slots]
     assert sm["turns"] == 1 and sm["hit"] == 1 and sm["off"] == 1
-    # user 2026-12-15: an f_ film cuts 4-12 s after the intro (vtypes.SHOT); the raw hook keeps its own lengths
+    # user 2026-12-20: every film cuts 3-12 s after the intro (vtypes.SHOT); the raw hook keeps its own lengths
     long_starts = [0.0, 8.0, 16.0, 40.0, 64.0, 80.0, 92.0, 120.0]
     long_vo = [(t, t + 6.0) for t in long_starts]
     fend = plan.film_end(150.0, long_vo)  # expand ends the film <= 8 s after the last word
@@ -520,11 +526,11 @@ def selftest():
         [s["dur"] for s in body]
     abody = [s for s in plan.build(long_starts, fend, plan.parse_spec(expand(text, long_starts, long_vo, end=fend)[0])[2],
                                    fi) if s["line"] > 2]
-    # f_ = docs: the same strike / chase beats add no designed hit, riser, whoosh, music drop or automatic turn
-    assert [fsm[k] for k in ("hit", "riser", "whoosh", "off", "turns")] == [0] * 5, fsm
+    # style 2 = docs: the same strike beats add no designed hit, riser, music drop or automatic turn
+    assert [fsm[k] for k in ("hit", "riser", "off", "turns")] == [0] * 4, fsm
     assert story2_start("Intro 0:00–1:30 · Chapter 1 a 01:30–09:00 · Chapter 2 b 09:00–17:00") == 540.0
-    assert len(abody) > len(body), (len(abody), len(body))  # the same beats cut faster in a fa_ film
-    # user 2026-12-16: an f_ intro is a docs intro, 3-8 s shots on the narrator (vtypes.INTRO); fa_ keeps 1.2-6 s
+    assert [s["dur"] for s in abody] == [s["dur"] for s in body]  # one shot range in both styles
+    # user 2026-12-20: every intro cuts 1.5-6 s (vtypes.INTRO_SHOT)
     docs = ("# REGION africa\n# INTRO @6\n>> 1-5 wonder\n[L] Lioness walks | sp=lion act=walk size=wide\n"
             "[L] Lioness looks | sp=lion act=look size=close_up\n[L] Lioness drinks | sp=lion act=drink size=medium\n"
             "[L] Lioness rests | sp=lion act=rest size=medium\n>> 6-8 calm\n[L] Lioness sleeps | sp=lion act=sleep size=wide\n"
@@ -534,34 +540,34 @@ def selftest():
         _, i, b = plan.parse_spec(expand(docs, long_starts, long_vo, end=fend, vtype=vt)[0])
         return [s["dur"] for s in plan.build(long_starts, fend, b, i) if s.get("intro")]
     fi_, ai_ = di("f2"), di(None)
-    assert all(2.0 <= d <= 12.0 for d in fi_) and sum(fi_) / len(fi_) >= 4.0, fi_
-    assert len(ai_) > len(fi_) and max(ai_) <= 10.0, (ai_, fi_)
+    assert fi_ == ai_ and all(1.5 - 1e-6 <= d <= 6.0 + 1e-6 for d in fi_), (fi_, ai_)
     # review 2026-12-15: a beat across the intro end takes each sentence's own range (plan.py judges per slot);
-    # the clock form '# INTRO m:ss' counts too
-    for head in ("# INTRO @4", "# INTRO 00:40.00"):
+    # the clock form '# INTRO m:ss' counts too; a clock before a sentence start (A2 shifted by VO_START) snaps to it
+    for head in ("# INTRO @4", "# INTRO 00:40.00", "# INTRO 00:35.00"):
         cross = (f"# REGION africa\n{head}\n>> 1-2 raw\n## 1\n* | hook a | real | sp=none size=wide |\n## 2\n"
                  "* | hook b | real | sp=none size=wide |\n>> 3-8 calm\n[L] Lioness rests | sp=lion act=rest size=close_up\n"
                  "[L] Lioness watches | sp=lion size=wide\n[L] Lioness yawns | sp=lion act=rest size=medium\n")
         ce, ci, cb = plan.parse_spec(expand(cross, long_starts, long_vo, end=fend, vtype="f2")[0])
+        assert ci == 40.0, (head, ci)
         cs = plan.build(long_starts, fend, cb, ci)
         for s in cs:
-            s["lim"] = shot_lim("f2_en_africa_151226_1", s.get("intro"))
+            s["lim"] = shot_lim(s.get("intro"))
         plan.check_rhythm(cs)  # raises on a fa_-length shot judged by the f_ body bounds
     for bad, why in (("# REGION africa\n>> 1-7 calm\nx | sp=none\n", "missing [8]"),
                      (">> 1-8 calm\nx | sp=none\n>> 8 tense\ny | sp=none\n", "two beats"),
                      (">> 1-8 happy\nx | sp=none\n", "emotion")):
         try:
-            expand(bad, starts, vo, end=64.0)
+            expand(bad, starts, vo, end=128.0)
             raise SystemExit(f"selftest: no error for {why}")
         except AssertionError as e:
             assert why.split()[0] in str(e) or why in str(e), (why, str(e))
     # SPACING (user 2026-11-02): 4 lines -> no line back within 3 shots; 2 lines -> expand names the beat
     pool = lambda n: "".join(f"[L] Lioness shot {c} | sp=lion act=rest\n" for c in "abcd"[:n])  # noqa: E731
-    spec4, sm4 = expand("# REGION africa\n>> 1-8 calm\n" + pool(4), starts, vo, end=64.0)
+    spec4, sm4 = expand("# REGION africa\n>> 1-8 calm\n" + pool(4), starts, vo, end=128.0)
     e4, i4, b4 = plan.parse_spec(spec4)
-    n4 = [s["need"] for s in plan.build(starts, e4 or 64.0, b4, i4)]
+    n4 = [s["need"] for s in plan.build(starts, e4 or 128.0, b4, i4)]
     assert len(n4) > 8 and all(n4[k] not in n4[max(0, k - SPACING):k] for k in range(len(n4))) and not sm4["repeat"], n4
-    assert expand("# REGION africa\n>> 1-8 calm\n" + pool(2), starts, vo, end=64.0)[1]["repeat"] == ["1-8"]
+    assert expand("# REGION africa\n>> 1-8 calm\n" + pool(2), starts, vo, end=128.0)[1]["repeat"] == ["1-8"]
     # natural sound (user 2026-12-15: dense, but only what a microphone there would hear)
     for flt, want in (("sp=lion act=call size=wide", "call"), ("sp=lion act=walk size=wide", None),
                       ("sp=lion act=walk size=medium", "footsteps,grass"), ("sp=zebra act=run size=aerial", None),
@@ -583,12 +589,13 @@ def selftest():
     assert len(a6) >= 8 and ["drinking"] in [k for _, k in a6] and all(b[0] - a[0] >= NAT_GAP - 1e-6 for a, b in zip(a6, a6[1:])), a6
     assert all(b[0] - a[0] >= 2 * NAT_GAP - 1e-6 for a, b in zip(a6, a6[1:]) if a[1] == b[1]), a6
     assert ["call"] in [k for _, k in a6], a6  # the side shot's bird gets its own voice
-    hl = lengths(9.0, 1.5, 0)
-    assert len(hl) >= 5 and abs(sum(hl) - 9.0) < 1e-9 and min(hl) >= 1.2 and max(hl) - min(hl) > 0.4
-    for total, mean in ((30.0, scale(1.9, SHOT[2])), (30.0, scale(1.4, SHOT[2])), (13.0, 5.0)):
-        fl = lengths(total, mean, 0, ramp=True, lim=SHOT[2])  # f_ chase: never under 4 s
-        assert 4.0 - 1e-6 <= min(fl) and max(fl) <= 12.0 + 1e-6 and abs(sum(fl) - total) < 1e-6 and len(fl) > 1, fl
-    assert min(lengths(30.0, 1.9, 0, ramp=True)) >= 1.2  # fa_ chase flashes keep >= 1.2 s
+    from dvr_cowork.vtypes import INTRO_SHOT
+    hl = lengths(12.0, 2.0, 0, lim=INTRO_SHOT)
+    assert len(hl) >= 5 and abs(sum(hl) - 12.0) < 1e-9 and min(hl) >= 1.5 and max(hl) - min(hl) > 0.4, hl
+    for total, mean in ((30.0, scale(1.9, SHOT)), (30.0, scale(1.4, SHOT)), (13.0, 5.0)):
+        fl = lengths(total, mean, 0, ramp=True, lim=SHOT)  # a chase: never under 3 s
+        assert 3.0 - 1e-6 <= min(fl) and max(fl) <= 12.0 + 1e-6 and abs(sum(fl) - total) < 1e-6 and len(fl) > 1, fl
+    assert min(lengths(30.0, 1.9, 0, ramp=True, lim=INTRO_SHOT)) >= 1.5  # intro chase flashes keep >= 1.5 s
     print("selftest ok")
 
 

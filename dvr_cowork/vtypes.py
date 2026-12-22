@@ -1,9 +1,9 @@
 """Video types, regions and story math: the one registry every script imports (user 2026-11-12).
 
 Folder name = type + region + day + n: `f_` footage (no AI), `fa_` footage+AI (AI <= 20 % of the footage time, only
-in story 1, every region); e.g. `fa_africa_121126_1`. Full-AI (`a_`) was removed (user 2026-12-15): such names are no film. Names without a prefix (before 2026-11-12: `africa_121126_2`,
+in the intro and story 1; every region); e.g. `fa_africa_121126_1`. Full-AI (`a_`) was removed (user 2026-12-15): such names are no film. Names without a prefix (before 2026-11-12: `africa_121126_2`,
 `himalaya_101126_3`) are legacy: profile.detect reads their files. Runtime >= 25 min for every type, no upper limit; the story count
-follows the runtime (`stories`). `python -m dvr_cowork profile stories --minutes 60` prints the options.
+is free. `python -m dvr_cowork profile stories --minutes 60` prints the budget.
 """
 from __future__ import annotations
 
@@ -12,9 +12,8 @@ import re
 from pathlib import Path
 
 # A film = source (type: f / fa, what the pictures come from) x style (1 / 2, how it is told and cut), user 2026-12-16:
-#   1 (default) = story: conflict, trailer intro, fast cuts, epic music   2 = docs: calm, explained, varied subjects
+#   1 (default) = story: conflict, trailer intro, tense music   2 = docs: calm, explained, varied subjects
 # f1, f2, fa1, fa2. Style never decides the source and the source never decides the style. No digit (f_, fa_, older) = 1.
-STYLES = {1: "story", 2: "docs"}
 TYPES = {"f": "footage", "fa": "footage_ai"}  # folder prefix -> type id (= profile id)
 PREFIX = {v: k for k, v in TYPES.items()}
 TYPE_ALIASES = {"footage+ai": "footage_ai", "footage-ai": "footage_ai", "fa": "footage_ai", "f": "footage",
@@ -25,34 +24,34 @@ REGION_ALIASES = {"himalaya": "frozen", "congo": "amazon", "jungle": "amazon", "
                   "savannah": "africa", "desert": "africa", "snow": "frozen", "ice": "frozen", "polar": "frozen"}
 AI_MAX = {"footage": 0.0, "footage_ai": 0.20}  # share of the footage time (plan.py)
 MIN_MINUTES = 25  # user 2026-12-11: shortest film; no upper limit
-# Shot length (s) per STYLE: (error below, warn below, warn above, error above). 2 = slow, observational 4-12 s from
-# chapter 1 on; its docs intro has its own bounds (INTRO).
-SHOT = {1: (0.8, 1.2, 6.0, 10.0), 2: (3.0, 4.0, 12.0, 15.0)}
-# user 2026-12-13: fa_ films get exactly 66 s of Seedance clips (sum of --duration) on the earliest strong-action
-# shots of story 1; a Seedance slot is 3-8 s, its clip slot + 1 s (4-9 s). doc-edit scripts/seedance.py
+# Shot length (s), every style (user 2026-12-20): (error below, warn below, warn above, error above). Body 3-12 s, intro
+# 1.5-6 s. The style decides how they are cut (style 1 tense, intro on the music; style 2 observational, Cross
+# Dissolves), never the range.
+SHOT, INTRO_SHOT = (2.0, 3.0, 12.0, 15.0), (1.0, 1.5, 6.0, 8.0)
+# Generators of a footage+AI film, both styles (user 2026-12-20): Seedance = the intro only, at most SEEDANCE_S s of clip
+# (sum of --duration, seconds not needed are saved), a clip = its slot + 1 s; a Seedance clip that fits a story 1 THIẾU
+# slot is used there too (plan.py GEN_REUSE). Muse = at most MUSE["clips"] story 1 slots of MUSE["slot"] s under the
+# narrator that the library lacks, one clip a slot (plan.py muse_story1); intro shots the 66 s cannot cover get a Muse
+# clip out of the same 42 (plan.py intro_ai: story 1 gives back its last-ranked). doc-edit scripts/seedance.py
 SEEDANCE_S, SEEDANCE_SLOT = 66, (3.0, 8.0)
-# Generators of a footage+AI film per STYLE (user 2026-12-16). 1: Seedance = story 1's strongest action, Muse = its other
-# THIẾU slots. 2: Seedance = the intro (what the library lacks, the rest of the 66 s is saved); Muse comes later:
-# add "muse" here + missing.FORMS[2].
-GENS = {1: ("seedance", "muse"), 2: ("seedance",)}
-# Story math (user 2026-11-12): stories 5-12 min each, aim 8.5 (6-10 typical); Story 1 the longest (x1.3, <= 15).
+GENS = ("seedance", "muse")
+MUSE = {"clips": 42, "slot": SEEDANCE_SLOT}
+INTRO_AI = 0.9  # fa_: >= 90 % of the intro's picture shots are AI clips of Story 1's highlights (Seedance, then Muse)
+# Stories / chapters: count and minutes free in every style (user 2026-12-20), the outline decides.
 # The last line ends ~0:28 before the end.
 END_S = 28
-# Intro per STYLE, frame 0 -> story 1 (the beats, narrator and music decide; aim = only the story-math default).
-# 1 (user 2026-12-13/14): a trailer, 30-75 s, >= 90 % of its picture shots (black / GFX not counted) from
-# Story 1, cut on the music. 2 (user 2026-12-16): a docs intro, 80-100 s, sets up the problem + the film's
-# question + a short CTA, shots from any story (no outcome shown), 3-8 s on the narrator, mystery music under the voice.
-# music = the intro track's D:\Audio_lib folders (intro.py); impact = black + riser -> impact opener (A9);
-# black = s of black at 0:00 before the opener when there is no impact (user 2026-12-17: style 2 opens from black too)
-INTRO = {1: {"range": (30, 75), "aim": 50, "story1": 0.9, "style": "trailer", "shot": SHOT[1],
-                        "music": ("intro",), "impact": True, "black": 0.0},
-         2: {"range": (80, 100), "aim": 90, "story1": 0.0, "style": "docs", "shot": (2.0, 3.0, 8.0, 12.0),
-                     "music": ("music/BiAn_KhamPha", "music/HoangDa_ThoDan"), "impact": False, "black": 1.0}}
-INTRO_SEEDANCE = 0.8  # user 2026-12-14: <= 80 % of the intro's picture shots are Story 1 Seedance clips; the rest footage + landscape
-STORY_MIN, STORY_MAX, STORY_AIM, STORY1_GAIN, STORY1_MAX = 5.0, 12.0, 8.5, 1.3, 15.0
-# Body per STYLE (after the intro). 1: stories, count + minutes from the runtime, Story 1 the longest.
-# 2 (user 2026-12-16): a documentary whose chapters differ in subject and length; the material of each chapter
-# decides its minutes and the outline decides the count, only the film's total runtime is budgeted. Scene ids stay k.x.
+# Intro per STYLE, frame 0 -> story 1 (the beats, narrator and music decide; aim = only the budget default), shots
+# INTRO_SHOT, the question then a short CTA last. 1 (user 2026-12-13/14): a trailer, 30-75 s, >= 90 % of its picture
+# shots (black / GFX not counted) from Story 1, cut on tense music from 0:00. 2 (user 2026-12-16): a docs intro,
+# 80-100 s, sets up the problem + the film's question, shots from any story in f2 (no outcome shown), on the narrator,
+# mystery music under the voice. fa_ (both): INTRO_AI. music = the intro track's D:\Audio_lib folders (intro.py);
+# impact = black + riser -> impact opener (A9); black = s of black at 0:00 before the opener when there is no impact
+INTRO = {1: {"range": (30, 75), "aim": 50, "story1": 0.9, "style": "trailer",
+             "music": ("intro",), "impact": True, "black": 0.0},
+         2: {"range": (80, 100), "aim": 90, "story1": 0.0, "style": "docs",
+             "music": ("music/BiAn_KhamPha", "music/HoangDa_ThoDan"), "impact": False, "black": 1.0}}
+# Body per STYLE (after the intro). 1: stories with conflict, tense and gripping (storycraft.md). 2 (user 2026-12-16):
+# a documentary of discovery and learning whose chapters differ in subject and length (docs-craft.md). Scene ids k.x.
 BODY = {1: {"arc": "story"}, 2: {"arc": "docs"}}
 # What a docs film (META `subject:`) or a chapter (`topic: <kind> -- ...`) can be about
 SUBJECTS = ("place", "animal", "issue", "behaviour", "process", "relationship", "event", "discovery", "comparison")
@@ -103,8 +102,8 @@ def ai_max(video) -> float:
 
 
 def gens_of(x) -> tuple:
-    """Generators of a film / type word: GENS of its style; a footage film (f1 / f2) has none."""
-    return GENS[style_of(x)] if AI_MAX[kind(x)] else ()
+    """Generators of a film / type word: GENS for footage+AI (fa1 / fa2), none for a footage film (f1 / f2)."""
+    return GENS if AI_MAX[kind(x)] else ()
 
 
 def kind(x) -> str:
@@ -151,15 +150,14 @@ def body_of(x) -> dict:
     return BODY[style_of(x)]
 
 
-def shot_lim(video, intro=False) -> tuple:
-    """Shot bounds of a video from its folder name (legacy / unknown names = footage_ai): SHOT, or its INTRO row's."""
-    return intro_of(video)["shot"] if intro else SHOT[style_of(video)]
+def shot_lim(intro=False) -> tuple:
+    """Shot bounds (every film): INTRO_SHOT in the intro, else SHOT."""
+    return INTRO_SHOT if intro else SHOT
 
 
-def screen_shot(x, intro=False) -> tuple:
-    """Screenplay shot (min, max, max marked `long`) of a type / film (create-doc-mov): style 2 = shot_lim's (hard min,
-    max, hard max); fa_ 0.8 / 8 / 12 s, wider than its plan picks (a shot over 10 s = 2-3 clips in plan.py)."""
-    lo, _, hi, top = shot_lim(x, intro) if style_of(x) == 2 else (0.8, 0, 8.0, 12.0)
+def screen_shot(intro=False) -> tuple:
+    """Screenplay shot (min, max, max marked `long`) for create-doc-mov: shot_lim's range + its hard max."""
+    _, lo, hi, top = shot_lim(intro)
     return lo, hi, top
 
 
@@ -185,52 +183,37 @@ def intro_ok(seconds, vtype=None) -> bool:
     return a <= float(seconds) <= b
 
 
+def intro_share(vtype=None) -> float:
+    """Story 1 share of the intro's picture shots: INTRO_AI for footage+AI (its AI highlights), else the INTRO row's
+    story1 (f1 0.9, f2 0 = any story)."""
+    return INTRO_AI if gens_of(vtype) else intro_of(vtype)["story1"]
+
+
 def intro_mix(story_ids, vtype=None) -> dict:
     """Intro picture shots by source story (1 = Story 1; black / GFX left out by the caller): PASS when
-    Story 1 >= ceil(share x N), share = the type's INTRO story1 (f_ 0: any story). A label count only: same
-    individual / same event still needs a look."""
+    Story 1 >= ceil(intro_share x N). A label count only: same individual / same event still needs a look."""
     ids = [int(x) for x in story_ids]
     n, s1 = len(ids), sum(x == 1 for x in ids)
-    need = math.ceil(intro_of(vtype)["story1"] * n - 1e-9)
+    need = math.ceil(intro_share(vtype) * n - 1e-9)
     return {"n": n, "story1": s1, "other": n - s1, "need": need, "ok": s1 >= need,
             "line": f"Story 1: {s1}/{n}, Other: {n - s1}/{n} (need >= {need})" + ("" if s1 >= need else " FAIL")}
 
 
-def split_minutes(body, n) -> list[float]:
-    """Story lengths (min, 0.5 steps) for n stories in `body` minutes: Story 1 the longest, the rest even."""
-    if n == 1:
-        return [round(body * 2) / 2]
-    avg = body / n  # the others keep >= 85 % of the average (15 min: 8 + 6, not 9 + 5)
-    s1 = round(max(avg, min(avg * STORY1_GAIN, STORY1_MAX, body - max(STORY_MIN, avg * .85) * (n - 1))) * 2) / 2
-    rest = (body - s1) / (n - 1)
-    return [s1] + [round(rest * 2) / 2] * (n - 1)
-
-
-def stories(minutes, n=None, exact=False, vtype=None) -> dict:
-    """Story options for a runtime: up to 3 counts closest to STORY_AIM, the best marked; n = only that count.
-    The budget aims at minutes x duration.aim (1h -> 66 min, inside 60-90); exact = the user's own number.
-    vtype: the film's type (its INTRO aim / range); None = footage_ai. A docs film (f_) gets the runtime budget only:
-    no chapter count, no chapter minutes."""
+def stories(minutes, exact=False, vtype=None) -> dict:
+    """Runtime budget of a film: aim at minutes x duration.aim (1h -> 66 min, inside 60-90; exact = the user's own
+    number), its intro (the type's INTRO aim / range; None = footage_ai) and the body minutes. Story / chapter count
+    and minutes are free in every style (user 2026-12-20): the outline sets the count, each one's material its minutes."""
     from .config import load_config
     m = float(minutes)
     if m < MIN_MINUTES:
         raise ValueError(f"runtime {m:g} min under {MIN_MINUTES}")
     aim = round(m * (1.0 if exact else load_config()["duration"]["aim"]), 1)
     intro = intro_of(vtype)
-    body = aim - (intro["aim"] + END_S) / 60
-    docs = body_of(vtype)["arc"] == "docs"
-    ok = [k for k in range(2, int(body // STORY_MIN) + 1) if STORY_MIN <= body / k <= STORY_MAX]
-    ok = ok or [max(1, round(body / STORY_AIM))]
-    best = sorted(ok, key=lambda k: (abs(body / k - STORY_AIM), k))
-    pick = [n] if n else sorted(best[:3])
     from .duration import parse, ranges  # natural policy (input/plan.md): N is nominal, the story decides
     r = ranges(parse(f"{m:g}m"), floor_s=MIN_MINUTES * 60)
     return {"minutes": m, "aim_min": aim, "range": [round(x / 60, 2) for x in r["range"]], "intro_s": intro["aim"],
-            "intro_range": intro["range"], "end_s": END_S,
-            "body_min": round(body, 1),
-            **({"chapters": "free: the outline sets the count, each chapter's material its minutes"} if docs else {}),
-            "recommended": None if docs else best[0],
-            "options": [] if docs else [{"stories": k, "story_min": split_minutes(body, k)} for k in pick]}
+            "intro_range": intro["range"], "end_s": END_S, "body_min": round(aim - (intro["aim"] + END_S) / 60, 1),
+            "stories": "free: the outline sets the count, each story's material its minutes"}
 
 
 def selftest():
@@ -249,35 +232,27 @@ def selftest():
     except ValueError:
         pass
     assert ai_max("fa_amazon_121126_1") == 0.20 and ai_max("f_africa_121126_1") == 0 and ai_max("africa_121126_2") == 0.20
-    got = {m: [o["stories"] for o in stories(m)["options"]] for m in (30, 60, 90)}
-    assert got == {30: [3, 4, 5], 60: [7, 8, 9], 90: [11, 12, 13]}, got  # aim 1.1: 1h budgets 66 min
-    assert stories(60)["aim_min"] == 66 and stories(60, exact=True)["aim_min"] == 60
-    s = stories(60, 7)["options"][0]["story_min"]
-    assert s[0] > s[1] and abs(sum(s) - stories(60)["body_min"]) < 1.5, s
+    assert stories(60)["aim_min"] == 66 and stories(60, exact=True)["aim_min"] == 60  # aim 1.1: 1h budgets 66 min
+    assert "options" not in stories(60) and stories(60)["stories"].startswith("free")  # user 2026-12-20: count free
     assert stories(60)["intro_range"] == (30, 75) and stories(240)["range"] == [240, 360]
     assert intro_ok(30) and intro_ok(50) and intro_ok(75) and not intro_ok(76) and not intro_ok(29.9)
     assert intro_mix([1] * 18 + [2] * 2)["ok"] and not intro_mix([1] * 17 + [3] * 3)["ok"]
     assert intro_mix([1] * 9 + [2])["ok"] and not intro_mix([1] * 8 + [2] * 3)["ok"]  # 11 shots: ceil(9.9) = 10
     assert stories(60)["range"] == [60, 90] and stories(120)["range"] == [120, 180] and stories(25)["range"][0] == 25
-    # user 2026-12-16: f_ docs intro 80-100 s (aim 90) from any story, shots 3-8 s; fa_ / legacy keep the trailer
+    # user 2026-12-16: f2 docs intro 80-100 s (aim 90) from any story; fa_ style 1 / legacy keep the trailer
     f = "f2_en_africa_151226_1"
     assert intro_of(f)["range"] == (80, 100) and intro_of(None) is intro_of("africa_121126_2") is INTRO[1]
     assert intro_of("f2") is intro_of(r"D:\Chann_1_x\f2_africa_161226_1") and intro_of(f)["style"] == "docs"
     assert intro_ok(90, f) and intro_ok(80, "fa2") and not intro_ok(79, "f2") and not intro_ok(101, f)
     assert intro_ok(75) and not intro_ok(76, "fa_africa_121126_1") and not intro_ok(90)
     assert intro_mix([2, 3], f)["ok"] and not intro_mix([2, 3])["ok"]
-    assert shot_lim(f, True) == (2.0, 3.0, 8.0, 12.0) and shot_lim(f) == SHOT[2]
-    assert shot_lim("fa_africa_121126_1", True) == shot_lim(None, True) == SHOT[1]
-    assert screen_shot(f) == (3.0, 12.0, 15.0) and screen_shot(f, True) == (2.0, 8.0, 12.0)
-    assert screen_shot("footage_ai") == screen_shot(None, True) == (0.8, 8.0, 12.0)
+    # user 2026-12-20: fa2's intro = Story 1's AI highlights (>= 90 %), f2 any story; shots 1.5-6 s intro, 3-12 s body
+    assert not intro_mix([2, 3], "fa2")["ok"] and intro_share("fa2") == intro_share("f1") == 0.9 and intro_share("f2") == 0
+    assert shot_lim(True) == INTRO_SHOT and shot_lim() == SHOT and SHOT[1:3] == (3.0, 12.0) and INTRO_SHOT[1:3] == (1.5, 6.0)
+    assert screen_shot() == (3.0, 12.0, 15.0) and screen_shot(True) == (1.5, 6.0, 8.0)
     assert stories(30, exact=True, vtype="f2")["intro_s"] == 90 and stories(30, exact=True)["intro_s"] == 50
-    assert stories(60, vtype="f2")["intro_range"] == (80, 100)
-    # f_ = docs: a runtime budget without chapter count / minutes; fa_ / legacy keep Story 1 the longest
+    assert stories(60, vtype="f2")["intro_range"] == (80, 100) and stories(60, vtype="fa2")["body_min"] > 0
     assert body_of(f)["arc"] == "docs" and body_of(None) is body_of("africa_121126_2") is BODY[1]
-    for m in (30, 60, 120):
-        d = stories(m, vtype="fa2")
-        assert d["options"] == [] and d["recommended"] is None and d["chapters"] and d["body_min"] > 0, d
-        assert all(o["story_min"][0] > o["story_min"][1] for o in stories(m)["options"])
     # user 2026-12-16: a typo is an error, never a silent fa_ (profile stories --type prints STOP)
     assert kind("f") == kind(" F ") == kind("real") == "footage" and kind(None) == kind("africa_121126_2") == "footage_ai"
     for bad in ("fx", "f_", "", r"D:\tmp\test", "vid_051126_1"):
@@ -297,9 +272,9 @@ def selftest():
         assert (kind(name), style_of(name)) == (t, st), name
         assert ai_max(name) == AI_MAX[t] if parse(name) else True, name
     assert folder("f2", "africa", "161226", 1, "en") == "f2_en_africa_161226_1" and parse("fa2_en_africa_161226_1")["code"] == "fa2"
-    assert gens_of("fa1") == gens_of(None) == ("seedance", "muse") and gens_of("fa2") == ("seedance",) and gens_of("f1") == gens_of("f2") == ()
-    assert parse("f3_en_africa_161226_1") is None and type_id("f3") is None
-    assert intro_of("fa2") is intro_of("f2") and shot_lim("f1") == shot_lim("fa1") != shot_lim("fa2")
+    assert gens_of("fa1") == gens_of(None) == gens_of("fa2") == ("seedance", "muse") and gens_of("f1") == gens_of("f2") == ()
+    assert parse("f3_en_africa_161226_1") is None and type_id("f3") is None and MUSE["clips"] == 42
+    assert intro_of("fa2") is intro_of("f2")
     print("vtypes selftest ok")
 
 

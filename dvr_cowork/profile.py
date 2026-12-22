@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import re
 import sys
 
@@ -124,14 +123,14 @@ def main(argv=None):
     sub.add_parser("detect").add_argument("video")
     q = sub.add_parser("context"); q.add_argument("video"); q.add_argument("--phase", required=True)
     sub.add_parser("list")
-    q = sub.add_parser("stories", help="story count + minutes per story for a runtime (vtypes)")
-    q.add_argument("--minutes", type=float, required=True); q.add_argument("--n", type=int)
+    q = sub.add_parser("stories", help="runtime budget: aim, intro, body minutes (vtypes; story count free)")
+    q.add_argument("--minutes", type=float, required=True)
     q.add_argument("--exact", action="store_true", help="the user's exact runtime: no aim above the nominal")
-    q.add_argument("--type", help="f1 | f2 | fa1 | fa2 (the digit = style: intro + story math); no digit = 1; anything else = STOP")
+    q.add_argument("--type", help="f1 | f2 | fa1 | fa2 (the digit = style: intro budget); no digit = 1; anything else = STOP")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "detect": out = detect(a.video)
-        elif a.cmd == "stories": out = vtypes.stories(a.minutes, a.n, a.exact, a.type)
+        elif a.cmd == "stories": out = vtypes.stories(a.minutes, a.exact, a.type)
         elif a.cmd == "context": out = context(a.video, a.phase)
         else:
             out = []
