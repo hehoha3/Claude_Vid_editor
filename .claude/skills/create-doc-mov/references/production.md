@@ -57,8 +57,8 @@ anchors. Pin only lines that describe a visible event (reveal, strike, miss, sto
 
 - scenes contiguous from 0; their end is the film's runtime, inside the `target:` range (planned: error outside,
   conformed: warning + diagnostic; a :00 end: the last scene's last shot with room grows 2–9 s, silently); shots of each scene add up to its span (±0.05 s);
-- style 1 shot 0.8–8 s (`long` ≤ 12 s, `black` ≥ 0.5 s; vtypes.screen_shot) — longer shots are where a timeline turns static; style 2 films from
-  Story 1 on 3–12 s (`long` ≤ 15 s), aim 4–12 s: observational, the action finishes in frame (user 2026-12-15, vtypes.SHOT);
+- every film (user 2026-12-20, vtypes.screen_shot): intro shots 1.5–6 s (`long` ≤ 8 s), from Story 1 on 3–12 s (`long` ≤ 15 s;
+  `black` ≥ 0.5 s): the action finishes in frame; style 1 cuts the short end (tension), style 2 the long end (observation);
 - no two shots with the same action text — repeated footage is not allowed as filler (callbacks are new frames);
 - voice blocks never overlap and never cross the scene's end / `vend`. A pin means "at or just after its shot": longer
   real audio slides it up to 1.5 s later (warning), more is an error. While planning, keep ≥ 10 % of a pinned
@@ -73,7 +73,7 @@ anchors. Pin only lines that describe a visible event (reveal, strike, miss, sto
   (`beat: action` / `!` shot) in its first 30 s and before 03:00;
 - style 2 body contract (`body_check`; same error / warning rule): META `subject:`, per chapter `topic:` / `takeaway:` / >= 1
   `fact:` with three ` -- ` parts. Chapter lengths are only listed in the QA, never judged; 3+ chapters of one kind = a
-  warning to check for repeats. Style 1 only: the story-count warning (`profile stories`, or a `stories_reason:` line).
+  warning to check for repeats. Story / chapter count is free in both styles (no count warning).
 
 `--report` prints, per scene, each line as `#n@offset+duration` and every rest that still lacks a hook with its shot
 ids — the table to place shots, pins and hooks against. A normal build ends by running `validate_four_files.py` on

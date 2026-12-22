@@ -17,7 +17,7 @@ hit). Needs: A2 placed (narrator from 0:03.6) and plan.json. Called from
 
        .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/intro.py <video> ["<music file>"]
 
-   No file (the default): it ranks the `D:\Audio_lib\intro` tracks (never Pixabay, user 2026-11-27) (Suno, `<stem>.license.txt`; Epidemic never,
+   No file (the default): it ranks the `D:\Audio_lib\intro` tracks (never Pixabay, user 2026-11-27) (Epidemic / Suno, `<stem>.license.txt`; Epidemic on Chann_2 / 4 only,
    audio-expert fetch); the library music only when there is none; early climax, or a quiet / mysterious start that rises before
    ~45 s; hits per 10 s, steady tempo, energy that holds; tracks already on this video's A7, the intro music of the 6
    latest videos of the same channel and of every other film of this day project (from the folder name, before
@@ -37,7 +37,7 @@ hit). Needs: A2 placed (narrator from 0:03.6) and plan.json. Called from
    every `duyệt` shot (another story) = look at it: motif only, never the same animal / event.
 3. Placed with the body by `place.py <video>` (backup; the music's source file on A7 from 0:00 as its pieces back to
    back, short fades at the bar joints, the tail fade on the last, the 1 s from black; story 1's bed pre-lap on A5;
-   imported into bin "4. Audio/Music", user 2026-11-05). A user's other track or an intro re-cut later: `intro.py <video> "<file>"`, `plan.py`,
+   imported into bin "5. Audio/Music", user 2026-11-05). A user's other track or an intro re-cut later: `intro.py <video> "<file>"`, `plan.py`,
    then the intro range must be emptied first (destructive: list the items, the user's yes, backup) and
    `place.py <video> --intro`.
 

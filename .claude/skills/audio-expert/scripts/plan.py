@@ -164,7 +164,9 @@ def main(video, run):
     cfg = load_config()
     resolve = connect(cfg)
     _, project = get_project(resolve)
-    use_video(video)
+    from dvr_cowork.videokey import epidemic_blocked
+    ch = use_video(video)  # the shared index keeps Epidemic files (Chann_2 / 4): never on another channel
+    index = [e for e in index if not epidemic_blocked(e["path"], ch)]
     tl = video_timeline(project)
     assert tl, "the video timeline channN_vidK not found"
     fps = timeline_fps(tl, project)

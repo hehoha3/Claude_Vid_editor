@@ -18,8 +18,13 @@ outside a video folder, or a folder name with no region prefix -> ask. Pass `--r
   the moved source (`D:\Thumbs\<stem>\<stem>.<ext>`, or `<video>\thumb\<stem>.<ext>`).
 - Headline: always UPPERCASE (user 2026-10-16: pass `--text` upper-cased), otherwise exactly as typed, never
   "corrected"; a likely typo -> mention it, don't fix.
+- Layout A = default. **Layout B** (user 2026-12-21, `assets/layout-B-guide.png`) only when the user says `B` /
+  "layout B" -> add `--layout B`; the headline = the SHORT MAIN TITLE. Centred gold title (Oswald Bold) under two fixed
+  lines "Territorios Salvajes" / "VIDA SALVAJE DE ÁFRICA", set high, BEHIND the main subject only (largest
+  YOLO-World animal box -> SAM 2.1 mask, `.models/`; TITLE group mask); channel logo top-right, `D:\Thumbs\4k.png`
+  bottom-left; no red line, no outline. Same grade / region runs.
 
-## Fast path: 1 command, 1 image look, ~15 s
+## Fast path: 1 command, 1 image look, ~25 s (B ~30 s: the subject mask runs beside PhotoCraft)
 1. Run directly (no preflight; the script checks files and stops with a clear error):
 
        .venv/Scripts/python.exe .claude/skills/thumbnail/scripts/thumb.py finish "<image>" --region <region> --text "<headline>" --logo "<logo>"
@@ -42,7 +47,8 @@ outside a video folder, or a folder name with no region prefix -> ask. Pass `--r
 4. Reply in 3-4 lines: folder + file names, final_vs_target, one QC line. No stats dump, no extra images.
 
 Step 2/3 fails -> ONE correction run (writes `_v2`, never overwrites), changing only the failing thing:
-- text / line covers the action -> `--layout B` (left 30% rail, text top-left under the logo);
+- A: text / line covers the action -> `--bottom N` (higher) or `--crop`;
+- B: the mask hides letters behind the wrong animal -> `--title-front`;
 - centred crop cuts eyes / mouth / claws / coil -> `--crop x,y,w,h` (source px, 16:9);
 - `headline overflows` -> `--size <smaller pt>`; `\n` in `--text` = line break;
 - user wants another look: `--exposure EV`, `--vibrance N`, `--wb c,m,y`, `--yellow-sat`, `--stroke 0`, `--line none`,
@@ -56,8 +62,9 @@ Still wrong -> stop, say what is off; the user fixes it in the PSD.
 - the source, MOVED in by the script (`D:\Thumbs\thumb_1.png` -> `D:\Thumbs\thumb_1\thumb_1.png`; user 2026-10-16, a
   copy until then); a different image under that name there -> the script stops;
 - `<stem>.psd`: named layers (WB_NEUTRAL, BRIGHTNESS, CURVE_GLOBAL, HSL_YELLOW_GREEN, VIBRANCE, SUBJECT_POP,
-  BG_DARKEN/BG_DESAT neutral, VIGNETTE, SAFE_GUIDE hidden, LOGO, HEADLINE, RED_LINE) for hand tweaks in PhotoCraft;
-- `<stem>_clean.png` 3840x2160 without LOGO / HEADLINE / RED_LINE;
+  BG_DARKEN/BG_DESAT neutral, VIGNETTE, SAFE_GUIDE hidden, LOGO, HEADLINE, RED_LINE; B: BADGE, TITLE group =
+  SERIES + BRAND + HEADLINE with the subject mask) for hand tweaks in PhotoCraft;
+- `<stem>_clean.png` 3840x2160 without logo / badge / text / line;
 - `<stem>_final.jpg` 3840x2160 for YouTube (user 2026-10-21, was 1280x720). JPG on purpose (user 2026-10-15): quality
   90 -> 70 until under YouTube's 2 MB limit (`final_quality`, `final_mb` in the JSON). Never PNG unless asked;
 - name taken -> `<stem>_v2`, `_v3`...

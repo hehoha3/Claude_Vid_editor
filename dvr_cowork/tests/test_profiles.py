@@ -31,7 +31,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual((info["style"], pack["gens"]), (1, []))
         # source x style (user 2026-12-16): the digit picks the craft file and what each generator does
         for name, craft, on in (("f2_en_africa_161226_3", "docs-craft", []), ("fa1_en_africa_161226_4", "storycraft", ["seedance", "muse"]),
-                                ("fa2_en_africa_161226_5", "docs-craft", ["seedance"])):
+                                ("fa2_en_africa_161226_5", "docs-craft", ["seedance", "muse"])):
             v = self.root / "Chann_1_y" / name; v.mkdir(parents=True)
             c = dvr_profile.context(v, "author")
             self.assertTrue(craft in c["craft"] and c["gens"] == on, c)
@@ -67,7 +67,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(day_project("my film"), "my film")
 
     def test_region_alias_and_story_math(self):
-        self.assertEqual(vtypes.stories(30, exact=True)["options"][1]["story_min"], [9.5, 6.5, 6.5, 6.5])
+        self.assertEqual(vtypes.stories(30, exact=True)["body_min"], 28.7)  # story count free (user 2026-12-20)
         self.assertEqual(vtypes.check_dir("himalaya").parts[-2:], ("_frozen", "_check"))
 
 

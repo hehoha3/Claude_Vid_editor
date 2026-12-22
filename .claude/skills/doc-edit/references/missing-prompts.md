@@ -1,12 +1,9 @@
 # Missing footage prompts: `/doc-edit missing-prompts` (shot director V3, user 2026-11-05)
 
 Needs plan.json after the intro fit (new-video.md C). The user generates the clips; nothing is generated, imported or
-placed here. **fa1 (style 1): Muse prompts only for the THIẾU slots of story 1** (`missing.py`
-`--range=A-B` narrows it); the body after story 1 is real footage, filled by plan.py,
-and there are **no WEAK prompts**. **The fa1 intro gets no prompt** (user 2026-12-14): real footage + Story 1's Seedance
-clips (plan.py highlights, same frames allowed); an intro THIẾU is filled with real footage by after-gen-vid /
-fill-THIEU. **Seedance, style 1** (plan.py carve, 66 s of story 1's strong action: run / chase / fight / pounce (`catch`) /
-stalk): `missing.py` lists its slots after the groups, Claude writes `.work/doc_edit/<key>/seedance.txt` (fields: the `missing.py` list line), `--check` / `--write` QC it with the same gates and write its blocks **last** in the file.
+placed here. **fa1 and fa2 alike (user 2026-12-20)**: Seedance makes the intro, Muse story 1; the body after story 1
+is real footage, filled by plan.py. `missing.py` lists the Muse slots (groups) then the Seedance slots; Claude writes
+`.work/doc_edit/<key>/prompts.txt` (Muse) + `seedance.txt` (Seedance), `--check` / `--write` QC both with the same gates.
 Story source = `.work/doc_edit/<video>/brief_s1.md` (the brief of the intro + story 1, written by `story.py brief`;
 missing -> run it), read once, never brief.md; in a new-video run this is a new D agent (new-video.md) and the
 reply is SKILL.md's combined one (its part 4 = the Reply below).
@@ -14,16 +11,37 @@ Output (user 2026-11-17, no CSV any more): **`<video>/missing-prompt.txt`**, one
 blank line; each block = a label line `c3v6_9 | 01:12.0 -> 01:15.5 | 5 s` (shot_id = file name to save, the
 slot, clip length) + the prompt as ONE paragraph, no line break (the user pastes it as is; it already carries the
 essentials: length, camera / shot size, place, light, the animal's action + direction, the shared TAIL). Nothing
-else goes in the file (group, need, reason -> the reply). The file = up to 54 prompts, then the Seedance prompts (not counted in the 54), same block format.
+else goes in the file (group, need, reason -> the reply). Muse prompts go to this file; the Seedance prompts to `seedance-prompt.txt`, same block format.
 Footage+AI prompts carry no character / terrain / light locks.
 
-## Seedance, style 2 (fa2 intro)
-plan.py `carve_intro` picks the slots (new-video.md "fa2 films"); `missing.py` lists and writes only Seedance blocks
-(no Muse in style 2 yet: `vtypes.GENS`, `missing.FORMS`). Same fields, label line and gates as style 1. A shot without
+## Seedance (the intro, user 2026-12-20)
+plan.py `intro_ai` -> seedance.py `carve_intro` picks the slots: the intro's picture shots until >= 90 % of them are AI
+(`vtypes.INTRO_AI`): the shots the beats mark `ai`, then THIẾU, WEAK, then the rest, while the clips (slot + 1 s) fit
+in 66 s; seconds not needed are saved. Their blocks go to `seedance-prompt.txt`. Each shot is a Story 1 highlight
+(its animal, action, place and light as Story 1 tells them; no outcome Story 1 does not show). A shot without
 an animal (`sp=none`, seedance.py `LAND` camera: wide, tripod, distant): `Subject` = the phenomenon and the terrain,
 `Micro` = the physical detail (snow dust, embers, sand), `Action` = how it unfolds at real speed. The event is true for
 this region and season, never a named, dated event (docs-craft.md "Intro"). Ids keep their slot on every re-plan
-(`keep_intro`); a paid clip is never moved.
+(`keep_intro`); a paid clip is never moved. A Seedance clip also fills story 1 THIẾU slots of its group (plan.py, <= 6,
+>= 20 s apart): no prompt for those.
+
+## Muse (story 1 + the intro shots Seedance misses, user 2026-12-17 / 20)
+At most 42 story 1 prompts (`vtypes.MUSE`), one per slot plan.py `muse_story1` marked: THIẾU (no library clip fits),
+WEAK / FALLBACK or a line marked `ai`, 3-8 s (= Seedance's slot), under the narrator; plus one per intro shot
+`intro_ai` marked (the shots the 66 s of Seedance cannot cover, a Story 1 highlight; inside the 42: story 1 gives back
+its last-ranked slots). Clip = slot + 1 s up to the
+whole second (min 4 s). The list names every clip: `#k tc dur -> clip | ## n need [| intro]`. "Steps" below apply:
+- **The narrator decides the picture.** Read sentence `## n` in brief_s1.md (and the ones beside it) before each prompt: the clip
+  shows the thing that sentence says, with its species, count, place, season and light. Style 1: the tension of the
+  sentence (stalk, chase, contact) at real speed; style 2: it need not be a strong moment (an animal digging, a dry
+  riverbed, a herd crossing is right when that is what is being said). Never add drama, a hunt or a fight the sentence
+  does not have. A contact role only on a clip <= 6 s (`CONTACT_MAX`).
+- **Every slot gets its prompt**; QC warns when a group has fewer. Fewer than 42 story 1 slots = the library had the rest: report the number,
+  never pad with `## +` groups.
+- **Long clips need enough action**, else the generator stretches one gesture into slow motion: 7 s = 1-2 beats, 8 s and longer 2-4
+  beats in time order, each an ordinary action at real pace joined by "then" ("walks left to right through the grass, then lowers its head and
+  tears off a mouthful"). An animal at rest still moves: ears, tail, breathing, a head turn.
+- One clip stays on its own slot (no reuse in its group); a slot without a file gets footage at after-gen-vid.
 
 ## Prompt rules (`dvr_cowork/prompt_rules.py`, gated by `--check`)
 - **Contact, no gore** (user 2026-12-14, input/plan.md): pounces that land, claws hooking a rump, jaws clamping a
@@ -46,25 +64,17 @@ this region and season, never a named, dated event (docs-craft.md "Intro"). Ids 
   never write those negatives yourself.
 - **`dur_s`** = the slot + 1 s, up to the whole second, **4-9 s** (user 2026-12-14, every video type and Seedance:
   4 s -> 5, 3.2 -> 5, 2 -> 4, 8 -> 9): the clip has a 1 s handle. The script computes it.
-- **Quota (user 2026-12-14, footage+AI)**: one clip = one slot of **3-8 s** (`UNIT`; adjacent THIẾU slots of one line
-  merge into it, each its own part: slot j starts 0.5 s + the slots before it). A shorter leftover gets no prompt
-  (`reuse` on the `clips` line): plan.py fills it with a piece of its group's clip when >= 20 s (`GEN_APART`) from its other uses, else the library. A group of only short slots keeps its longest run as the clip.
-  A video gets **at most 54 prompts**
-  (`MAX_PROMPTS`, hard cap, user 2026-12-13; Seedance blocks not counted; THIẾU left over is filled from the library, never asked). Order (`bundle()`): story-1 strong shots (`act=` chase / fight /
-  attack / hunt / jump / charge / catch), the rest of story 1, strong shots after it, the earliest. Write story-1
-  prompts with the most care. Slots left out stay THIẾU and are filled
-  from the library by after-gen-vid / fill-THIEU. Prompt k of a group = clip k of the `clips` line; the label lists
-  every slot it fills (`c3v1_9 | 01:12.0 -> 01:14.5, 01:14.5 -> 01:17.5 | 7 s`). Write one beat per slot of the clip
-  (up to the beat limit), in that order, so each slot gets its own moment; never more prompts than clips (QC error).
+- **Quota**: one clip = one slot (user 2026-12-17 / 20); plan.py owns the count (42 story 1 + the intro's Muse) and
+  the AI cap; a slot left without a prompt is filled from the library by after-gen-vid / fill-THIEU. Write story 1's
+  first minutes with the most care. Never more prompts than slots in a group (QC error).
 
-## Steps (Muse, style 1 / fa1)
+## Steps (Muse)
 1. `.venv/Scripts/python.exe .claude/skills/doc-edit/scripts/missing.py <key>` (the work key, the video folder or its
-   audios folder): THIẾU groups `G<n>` (character + main action, or setting + light), slots, seconds, clip count
-   (= the budget, Quota above), the
+   audios folder): Muse groups `G<n>` (character + main action, or setting + light), slots, seconds, clip count
+   (= one per slot), the
    story sentences (`## n`), `others there` (the other characters' footage status in those sentences), `truth`
-   (sex / age / out of its slots) and `refused in library` (what plan.py's story rules turned down). The `clips` line
-   lists each clip's slots (`01:12.0(2.5s)+01:14.5(3s)`, then `reuse ...` = short slots without a prompt): clip k =
-   prompt k, its length decides the beat count.
+   (sex / age / out of its slots) and `refused in library` (what plan.py's story rules turned down). Each clip line
+   `#k tc dur -> clip` = prompt k, its length decides the beat count.
 2. Per group, think before writing (the brief entries of its `## n` and the ones around them, never a lone sentence;
    from brief_s1.md, never the screenplay file):
    - **Event**: pursuit / escape / ambush / charge / strike / reaction / travel / rest...; actors with role
@@ -74,18 +84,18 @@ this region and season, never a named, dated event (docs-craft.md "Intro"). Ids 
    - **Action graph** (pursuit): predator advances/accelerates + prey escapes/accelerates; optional
      relationship wide, obstacle/reaction, aftermath only if narration and time support them.
    - **Coverage**: generate only what is truly missing. `others there` shows the hunter OK -> write only the prey
-     clips (and the other way round). Budget = the group's clip count, each clip its own role / framing; budget 1 -> the most important missing
+     clips (and the other way round). Budget = the group's slot count, each clip its own role / framing; budget 1 -> the most important missing
      action, and say in the reply which need stays unserved.
    - **Shot roles**: `predator_burst` `prey_escape` `relationship_wide` `reaction` `obstacle` `reacquisition`
      `aftermath` `environmental_speed` `breakaway` (prey tears free and bolts); contact (user 2026-12-14):
      `pounce_contact` (predator lands on prey) `takedown_attempt` (trip, drag, clamp; prey still fighting at the end)
      `struggle` (prey bucks, kicks, thrashes against the grip) `fight_clash` (two rivals rear, swipe, grapple)
      `kill_steal` (a mob drives a predator off a kill) `ambush_strike` (croc / leopard bursts out and grabs); outside
-     chases `action` `establishing`. Every hunt / fight group of story 1 gets >= 1 contact role
-     (QC warning); 3+ clips = build-up -> contact -> struggle / breakaway or aftermath. Each prompt adds a role,
+     chases `action` `establishing`. A style 1 hunt / fight group with a slot <= 5 s takes a contact role there;
+     3+ clips = build-up -> contact -> struggle / breakaway or aftermath. Each prompt adds a role,
      angle or information the others lack; never 10 prompts that differ by one adjective.
 3. **Claude writes every prompt by hand, never Gemini, never a bank generator** (the
-   first 21 min hold a few dozen THIẾU slots; each prompt is written for its slot, which reads better than a combined
+   story 1 holds up to 42 Muse slots; each prompt is written for its slot, which reads better than a combined
    bank). Check each against step 2: truth (no outcome the story lacks), event and coverage (`others there`), a
    different role / framing / angle per clip, vector = where the animal travels (still = `static`, no direction on
    rises / reaches), place + light the same as the scene (dusk: the animal still clearly lit), biology,
@@ -94,7 +104,7 @@ this region and season, never a named, dated event (docs-craft.md "Intro"). Ids 
    then per clip a line `<role> <vector> | <camera> | <place> | <light>` and its beats as `- ` lines (untimed; the
    script times them to `dur_s`). **Beats per clip by `dur_s`**: under 5 s exactly one clean readable beat; 5–7.5 s
    one main beat + at most one secondary reaction; 8 s and longer up to four (timed by the script across the clip).
-   Contact clips (`CONTACT_ROLES`): `dur_s` <= 6 s (QC error; strong-action groups merge slots only up to 5 s; a longer single slot = a build-up / chase role), 1-2 beats.
+   Contact clips (`CONTACT_ROLES`): `dur_s` <= 6 s (QC error; a longer slot = a build-up / chase role), 1-2 beats.
    The script writes the header "Real-time footage at true natural speed (1x playback, 24 fps, ...). Wildlife
    documentary, ultra-photorealistic 4K, <dur_s>-second single continuous shot, 16:9, shot on <camera>, <place>,
    <light>. Natural true-to-life colors like ungraded camera footage: ..." and the shared closing sentence (ends
@@ -174,7 +184,7 @@ this region and season, never a named, dated event (docs-craft.md "Intro"). Ids 
    preview of roles per group; the Seedance fields of seedance.txt the same gates (no vector) + no seconds / music /
    narration / slow motion. Fix every error in prompts.txt / seedance.txt, re-run.
 5. `missing.py <key> --write` (re-runs the gates, refuses on errors) -> `<video>/missing-prompt.txt`: THIẾU blocks,
-   then extras, then the Seedance blocks (`c3v6_seedance1`...; `seedance.py gen` reads them, paused: only on the
+   then extras; the Seedance blocks (`c3v6_seedance1`...) are their own file `seedance-prompt.txt`, always written beside it (empty when no slot; `seedance.py gen` reads it, paused: only on the
    user's word); `shot_id` `c3v6_9` = block 9 of Chann_3's video _6 (= the clip's file name, user 2026-11-10; files
    before keep `G2-S014`); a re-write that would move an already generated ID to another slot stops. stdout gives the save folder per group (= species name for tag-source): put them in the
    reply, never in the file. Videos planned before 2026-11-05 keep their `missing_prompts.txt`.

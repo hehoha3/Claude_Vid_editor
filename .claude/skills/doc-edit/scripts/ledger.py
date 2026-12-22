@@ -15,12 +15,11 @@ its library id (content hash; a hide-logo `_nologo` copy counts as its original)
 Ban for video V = clips + open_clips of the `recent` (config, default 6) newest OTHER videos of V's workspace.
 open15 (2026-11-06) = clips on 0:00-15:00: those of the 9 newest other videos never before 30:00 of V, penalised after.
 intro_week (2026-11-09) = intro clips of the channel's other videos within 7 days (checked: timeline "intro"; only
-planned: plan.json): never in an intro slot of V, hard (7. Open included).
+planned: plan.json): never in an intro slot of V, hard (4. AI_roll included).
 An AI clip on 42 videos (every channel, ai_max_videos) is never planned again; done / retire list it for deletion.
 done (= /doc-edit done): final check, <video>/audio_licenses.md when missing (--licenses rewrites it): every audio
 file of the video timeline with a license, spans + title + author + license path (no license -> left out); render it ->
-<video>/Done_<video>.mp4 (preset "YouTube 1080 HEVC"). SEO.md = dvr_cowork.seo, run beside it.
-<video>/shots/intro.mp4 (2026-11-13) -> bin 7. Open/vidK + timeline master_channN_vidK (intro + nested channN_vidK) is rendered.
+<video>/Done_<video>.mp4 (preset PRESET). SEO.md = dvr_cowork.seo, run beside it.
 licenses <video>: only (re)write audio_licenses.md, no render. Works in a day project (bin Chann_N, timeline channN_vidK). Resolve stays
 open; the user moves the folder into _done himself (user 2026-10-26). Videos in _done keep their workspace.
 """
@@ -137,7 +136,7 @@ def intro_week(video, video_dir=None, work=None, days=INTRO_DAYS):
     """(clip ids, video names): the intro clips of every OTHER video of <video>'s channel whose day is within `days` of
     its own: ledger entries (timeline "intro", older entries their open15) + the plan.json intro slots of videos not
     checked yet (made the same day / in parallel: the ledger only learns a video at check / done). plan.py never puts
-    them in an intro slot, a "7. Open" clip included."""
+    them in an intro slot, a "4. AI_roll" clip included."""
     from dvr_cowork.videokey import channel_of, homes, split
     ws = ws_of(video_dir or find_video(video))
     ch, me = (channel_of(ws) or "").lower(), split(video)[0].lower()
@@ -366,7 +365,7 @@ def pixabay_row(p, lic=None):
 
 
 def sidecar_row(p):
-    """Suno track (audio-expert fetch.py; old Epidemic ones too) -> [file, <stem>.license.txt, title, author] from the
+    """Epidemic / Suno track (audio-expert fetch.py) -> [file, <stem>.license.txt, title, author] from the
     "Key: value" lines of that txt beside it, else None."""
     lic = Path(p).with_suffix(".license.txt")
     if not lic.exists():
@@ -467,68 +466,16 @@ def licenses(project, vdir, fname="audio_licenses.md"):
 
     md = [f"# License nhạc của {project.GetName()} (timeline {os.environ.get('DVR_TIMELINE')}, {date.today()})\n",
           "Envato Elements: mỗi license chỉ cho một project, đăng ký lại cho video này.\n"]
+    from dvr_cowork.videokey import is_epidemic
+    if any(is_epidemic(p) for p, _ in lic):
+        md.append("Epidemic Sound: kênh YouTube phải được whitelist trong tài khoản Epidemic, nếu không sẽ bị Content ID claim.\n")
     md += [f"- {line(p, c)}" for p, c in lic]  # user 2026-11-09: files without a license are left out
     (Path(vdir) / fname).write_text("\n".join(md) + "\n", "utf-8")
     print(f"licenses: {len(used)} audio file(s) on the video timeline, {len(lic)} with a license listed "
           f"({len(nolic)} without, left out) -> {Path(vdir) / fname}")
 
 
-PRESET = "YouTube 1080 HEVC"
-
-
-INTRO_FILE = "intro.mp4"  # user 2026-11-13: <video>\shots\intro.mp4 = the channel intro, rendered before the film
-
-
-def master_timeline(project, vdir, body_name):
-    """<video>\\shots\\intro.mp4 (user 2026-11-13) -> imported into bin "7. Open/vidK"; timeline master_<body_name> in
-    "6. Timeline" = the intro (its own sound on A1, level untouched, unrelated to the film) then <body_name> nested whole
-    (edits of channN_vidK show up live). Reused when it already is exactly that (same intro file, same body length),
-    else deleted and rebuilt (a derived timeline: the done command owns it). -> (master name, body timeline) or None."""
-    from dvr_cowork.resolve_ops import (TIMELINE_BIN, _norm, ensure_bin, find_clip, find_timeline, open_bin_path,
-                                        timeline_fps)
-    intro = vdir / "shots" / INTRO_FILE
-    if not intro.is_file():
-        return None
-    body = find_timeline(project, body_name)
-    if not body:
-        raise SystemExit(f'no timeline "{body_name}": nothing rendered')
-    name, mp = f"master_{body_name}", project.GetMediaPool()
-    blen = body.GetEndFrame() - body.GetStartFrame()
-    old = find_timeline(project, name)
-    if old:
-        v1 = old.GetItemListInTrack("video", 1) or []
-        ip = v1[0].GetMediaPoolItem() if v1 else None
-        bp = v1[-1].GetMediaPoolItem() if len(v1) == 2 else None
-        if (ip and _norm(ip.GetClipProperty("File Path")) == _norm(intro) and bp
-                and bp.GetUniqueId() == body.GetMediaPoolItem().GetUniqueId() and v1[1].GetDuration() == blen):
-            print(f"master: {name} reused (intro + {body_name})")
-            return name, body
-        if project.GetCurrentTimeline() and project.GetCurrentTimeline().GetName() == name:
-            project.SetCurrentTimeline(body)
-        assert mp.DeleteTimelines([old]), f'could not delete the stale "{name}": nothing rendered'
-        print(f"master: {name} was not intro + {body_name} at its current length -> rebuilt")
-    prev, cur = mp.GetCurrentFolder(), project.GetCurrentTimeline()
-    try:
-        mp.SetCurrentFolder(ensure_bin(mp, open_bin_path(body_name)))
-        clip = find_clip(mp.GetCurrentFolder(), str(intro)) or (mp.ImportMedia([str(intro)]) or [None])[0]
-        assert clip, f"could not import {intro}: nothing rendered"
-        mp.SetCurrentFolder(ensure_bin(mp, TIMELINE_BIN))
-        tl = mp.CreateEmptyTimeline(name)
-        assert tl, f'could not create timeline "{name}": nothing rendered'
-        if timeline_fps(tl, project) != timeline_fps(body, project):
-            raise SystemExit(f"{name}: fps differs from {body_name}: set the project frame rate, nothing rendered")
-        project.SetCurrentTimeline(tl)
-        assert project.GetCurrentTimeline().GetUniqueId() == tl.GetUniqueId(), f'"{name}" is not current: nothing appended'
-        assert mp.AppendToTimeline([{"mediaPoolItem": clip}, {"mediaPoolItem": body.GetMediaPoolItem()}]), \
-            f'append intro + {body_name} to "{name}" failed: nothing rendered'
-        v1 = tl.GetItemListInTrack("video", 1) or []
-        assert len(v1) == 2 and v1[1].GetDuration() == blen, f'"{name}" V1 is not intro + {body_name}: check it'
-    finally:
-        mp.SetCurrentFolder(prev or mp.GetRootFolder())
-        if cur:
-            project.SetCurrentTimeline(cur)
-    print(f"master: {name} = {intro.name} ({v1[0].GetDuration()} fr, bin {open_bin_path(body_name)}) + {body_name}")
-    return name, body
+PRESET = "main_preset"
 
 
 def render_problem(path, want_s):
@@ -556,9 +503,8 @@ def duration_check(out_dir, want, have):
     print("duration: " + duration.summary(m))
 
 
-def render_done(project, out_dir, timeline=None, name=None, nested=None):
-    """Render <timeline> with the preset PRESET as Done_<project>.mp4 into out_dir and wait (user order 2026-10-13).
-    nested: the body timeline inside a master (its subtitle tracks are switched off for the render too)."""
+def render_done(project, out_dir, timeline=None, name=None):
+    """Render <timeline> with the preset PRESET as Done_<project>.mp4 into out_dir and wait (user order 2026-10-13)."""
     import time
     from dvr_cowork.resolve_ops import find_timeline, timeline_fps, video_timeline
     name = name or f"Done_{project.GetName()}"
@@ -591,11 +537,10 @@ def render_done(project, out_dir, timeline=None, name=None, nested=None):
     cur = project.GetCurrentTimeline()
     project.SetCurrentTimeline(tl)
     # user 2026-10-21: the Done render carries no subtitles: switch the subtitle tracks off, restore them in finally
-    subs = [(t, i) for t in (tl, nested) if t
-            for i in range(1, int(t.GetTrackCount("subtitle") or 0) + 1) if t.GetIsTrackEnabled("subtitle", i)]
+    subs = [(tl, i) for i in range(1, int(tl.GetTrackCount("subtitle") or 0) + 1) if tl.GetIsTrackEnabled("subtitle", i)]
     for t, i in subs:
         t.SetTrackEnable("subtitle", i, False)
-    # user 2026-10-24: every Done render uses the Resolve render preset "YouTube 1080 HEVC" (no codec fallback: a
+    # user 2026-10-24: every Done render uses the Resolve render preset PRESET (no codec fallback: a
     # missing preset or a failed render stops here, nothing moved)
     st, codec = {}, PRESET
     try:
@@ -640,8 +585,7 @@ def rerender(video, ws=None, proj=None, timeline=None):
     while (vdir / f"Done_{vdir.name}_v{n}.mp4").exists():
         n += 1
     licenses(project, vdir, f"audio_licenses_v{n}.md")
-    m = None if timeline else master_timeline(project, vdir, os.environ.get("DVR_TIMELINE"))
-    render_done(project, vdir, m[0] if m else timeline, f"Done_{vdir.name}_v{n}", m[1] if m else None)
+    render_done(project, vdir, timeline, f"Done_{vdir.name}_v{n}")
 
 
 def licenses_cmd(video, ws=None, proj=None):
@@ -660,7 +604,7 @@ def licenses_cmd(video, ws=None, proj=None):
 
 def done(video, ws=None, proj=None, timeline=None, relicense=False):
     """A finished video (user 2026-10-26: Master / Open deleted, no quit, no move): final ledger check, licensed
-    music of the video timeline channN_vidK -> <video folder>/audio_licenses.md, render <timeline> (preset "YouTube 1080 HEVC") as
+    music of the video timeline channN_vidK -> <video folder>/audio_licenses.md, render <timeline> (preset PRESET) as
     <video folder>/Done_<video>.mp4 and wait. Resolve stays open on the user's timeline; the user moves the folder into
     _done. Project: --project, else the one place.py wrote in .work/doc_edit/<video>/project.txt (day project
     vid_DDMMYY/Chann_N/channN_vidK), else its day project vid_DDMMYY."""
@@ -688,9 +632,8 @@ def done(video, ws=None, proj=None, timeline=None, relicense=False):
             print(pacing.text(pacing.video_report(vdir, project, body), vdir.name))
     except Exception as e:  # noqa: BLE001  a missing vo-sync job / API hiccup must never stop a done
         print(f"pacing: UNKNOWN, not measured ({e})")
-    m = master_timeline(project, vdir, timeline or os.environ.get("DVR_TIMELINE"))  # shots\intro.mp4 -> master
-    render_done(project, vdir, m[0] if m else timeline, f"Done_{vdir.name}", m[1] if m else None)
-    finish(vdir, m[0] if m else timeline)
+    render_done(project, vdir, timeline, f"Done_{vdir.name}")
+    finish(vdir, timeline)
 
 
 def finish(vdir, timeline):

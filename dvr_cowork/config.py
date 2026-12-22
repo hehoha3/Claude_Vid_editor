@@ -17,7 +17,6 @@ POINTER = Path.home() / ".dvr_cowork" / "last_plan.json"
 
 DEFAULTS: dict = {
     "resolve": {
-        "audio_bin": "4. Audio/Narrator",
         "audio_track": 2,
         "backup_timeline": True,
         "save_project": True,
@@ -61,9 +60,10 @@ DEFAULTS: dict = {
     "pacing": {
         "enabled": True,  # rollback: false = build_four_files spreads rests evenly again (the report still runs)
         "intro_s": 90.0, "opening_end_s": 300.0,  # fallback only: build / video_report use the film's real intro end
-        "gaps": {"cold_open": [8, 12], "intro": [5, 8], "opening": [6, 10], "body": [7, 12],  # body = observation
-                 "action": [10, 15], "transition": [9, 15], "aftermath": [10, 15], "outro": [8, 12]},
-        "coverage": {"intro": [0.45, 0.70, 30, 5], "opening": [0.45, 0.70, 60, 10], "body": [0.30, 0.75, 120, 15]},
+        # user 2026-12-20: the narrator a little denser (gaps ~1-3 s shorter, coverage +5-10 %), still with breaths
+        "gaps": {"cold_open": [6, 10], "intro": [4, 7], "opening": [5, 8], "body": [6, 10],  # body = observation
+                 "action": [8, 12], "transition": [7, 12], "aftermath": [8, 12], "outro": [8, 12]},
+        "coverage": {"intro": [0.50, 0.75, 30, 5], "opening": [0.50, 0.75, 60, 10], "body": [0.40, 0.80, 120, 15]},
         "dense_gap_s": 1.5, "dense_run_s": 35.0,
     },
     "paths": {

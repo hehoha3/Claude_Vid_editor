@@ -35,7 +35,7 @@ class Report(unittest.TestCase):
         r = P.report([(30, 40), (60, 70)] + voiced(range(95, 300, 10), 7), 300, CFG)
         self.assertEqual(r["status"], "REVIEW")
         self.assertTrue(any(f.startswith("cold_open gap 00:00:00 30.0s") for f in r["flags"]), r["flags"])
-        self.assertTrue(any(f.startswith("intro gap 00:00:40 20.0s > 8s") for f in r["flags"]), r["flags"])
+        self.assertTrue(any(f.startswith("intro gap 00:00:40 20.0s > 7s") for f in r["flags"]), r["flags"])
         self.assertTrue(any("intro coverage" in f for f in r["flags"]))
 
     def test_approved_visual_only_and_pending(self):
@@ -172,7 +172,7 @@ class BuildCaps(unittest.TestCase):
         old, _ = self.build(0)  # every hold weight 1: 68.6 s spare over 4.5 shares = 15.24 s gaps
         new, out = self.build(1)
         self.assertEqual(old, ["00:00.6", "00:21.0", "00:41.4", "01:01.9"])
-        self.assertEqual(new, ["00:00.6", "00:10.8", "00:21.0", "00:31.2"])  # gaps capped at the intro's 5 s
+        self.assertEqual(new, ["00:00.6", "00:09.8", "00:19.0", "00:28.2"])  # gaps capped at the intro's 4 s (user 2026-12-20)
         self.assertIn("REVIEW: intro gap", out)  # the leftover 53 s is one visible rest, not spread thin
         kept, out = self.build(1, "visual_only: the herd crossing tells it\n")
         self.assertEqual(kept, old)  # an approved visual-only scene keeps its weighted rests

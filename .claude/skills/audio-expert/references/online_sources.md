@@ -1,14 +1,18 @@
-# Online source: Suno (Epidemic Sound dropped for good, user 2026-12-17)
+# Online sources: Epidemic Sound + Suno (Epidemic back 2026-12-18)
 
 Everything lands in `audio_lib` (config.toml `paths.audio_lib`, default `D:\Audio_lib`), a scan-source audio root like
-Amazona `audio`: the doc-edit pools and this skill pick from the LOCAL index. Suno is only for what the library lacks.
-Epidemic files (`[es-...]`, "Epidemic" in the name) are never picked (`videokey.epidemic_blocked`, every channel) and
-`fetch.py` refuses them.
+Amazona `audio`: the doc-edit pools and this skill pick from the LOCAL index. Online only for what the library lacks.
+Epidemic files (`[es-...]`, "Epidemic" in the name) are picked only on `videokey.EPIDEMIC_CHANNELS` (Chann_2 / 4).
 
 ## Cost order (cheapest first, stop at the first that works)
 1. Local library: `plan.py` / `index.py` already search it, plus `Z:\Unseen\SFX` and `Z:\Unseen\Amazona\audio`.
    `fetch.py --have` = counts per folder + ids, no MCP call.
-2. Suno: costs generation credits and download credits (1 per kept take; `account-usage` shows both, the download
+2. Epidemic search + download: free with the subscription, but every search result costs tokens (~1.5 KB per
+   recording, ~0.6 KB per SFX). `first` <= 5, filters always, never re-search an id that `--have` lists. The SFX
+   search is loose: a title must name the species (2026-12-18: no hippo, giraffe, jaguar, cheetah, baboon, macaw,
+   wolf; has elephant, lion, tiger, leopard, chimpanzee, howler monkey, toucan, vulture, savanna / rainforest beds).
+   `EditRecording`: exact-length version (<= 300 s) of a chosen track for an intro / a span that must end on a cue.
+3. Suno: costs generation credits and download credits (1 per kept take; `account-usage` shows both, the download
    credits are the tight limit, ~37 / month) of the SHARED team account (`taikhoanteamtrung`). Say the credits left in
    the reply.
 
@@ -48,16 +52,19 @@ no big drops, no vocals, a long steady arc (2-4 min).
 - `Nature_sound/foley/` -> hooves / paws running, splashes (generic foley)
 
 ## Download (one Bash call per batch)
-1. Suno `audio-download {confirm: true}` -> signed URL (a song made by us costs 1 download credit); never more than
-   once a second (rate_limited).
+1. Epidemic `DownloadRecording {fileType: MP3, stemType: FULL}` / `DownloadSoundEffect {fileType: MP3}` /
+   `DownloadRecordingEdit` -> signed URL (valid ~1 h), several in parallel. Suno `audio-download {confirm: true}` ->
+   signed URL (a song made by us costs 1 download credit); never more than once a second (rate_limited).
 2. Write `.work/audio_expert/fetch.jsonl`, one line per file:
-   `{"source": "suno", "id", "dest": "music/TrungTinh_Quansat", "title", "author", "bpm", "tags", "url"}`
+   `{"source": "epidemic"|"suno", "id", "dest": "music/TrungTinh_Quansat", "title", "author", "bpm", "tags", "url"}`
+   (an Epidemic edit: `id` = the edit id, not the recording's, or the dedupe skips it).
 3. `.venv/Scripts/python.exe .claude/skills/audio-expert/scripts/fetch.py --batch .work/audio_expert/fetch.jsonl`
    -> file + `<stem>.license.txt` (ledger.py / intro.py read it for audio_licenses.md); ids already there = skip.
 4. `scan_source.py audio_lib` (doc-edit sees it) then `scripts/index.py` (audio-expert sees it).
 
 ## Rules
-- Suno license: Premier plan, made while subscribed = commercial use allowed (the `.license.txt` says so).
-- A track that gets a Content ID claim -> its `[suno-xxxxxxxx]` tag into `.work/library/audio_blocked.txt`.
+- Epidemic license: subscription; the YouTube channel MUST be whitelisted in the Epidemic account or Content ID
+  claims the video. Suno: Premier plan, made while subscribed = commercial use allowed (the `.license.txt` says so).
+- A track that gets a Content ID claim -> its `[es-xxxxxxxx]` / `[suno-xxxxxxxx]` tag into `.work/library/audio_blocked.txt`.
 - `audio_lib` is on D:, Claude never deletes there (CLAUDE.md rule 5): an unwanted track -> audio_blocked.txt or give
   the user the path.

@@ -303,7 +303,7 @@ def apply():
     assert len(miss) <= len(rows) * 0.02, f"{len(miss)} V1 shots changed since plan: re-run plan"
     bak = f"{tl.GetName()}_bak_light_{dt.datetime.now():%Y%m%d_%H%M%S}"
     from dvr_cowork.resolve_ops import backup_timeline
-    assert backup_timeline(project, tl, bak), "backup failed, nothing changed"  # into bin "6. Timeline"
+    assert backup_timeline(project, tl, bak), "backup failed, nothing changed"  # into TIMELINE_BIN
     project.SetCurrentTimeline(tl)
     ok, bad, dry = 0, [], []
     for r in rows:

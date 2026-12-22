@@ -16,8 +16,8 @@ import place, plan  # noqa: E402
 from dvr_cowork.config import load_config  # noqa: E402
 from dvr_cowork.resolve_conn import connect  # noqa: E402
 from dvr_cowork.videokey import day_project, video_key  # noqa: E402
-from dvr_cowork.resolve_ops import (_norm, open_bin_path, backup_timeline, clip_fps, find_bin, get_project,  # noqa: E402
-                                    import_path, place_exact, pool_root, use_channel, video_timeline)
+from dvr_cowork.resolve_ops import (_norm, ai_bin_path, backup_timeline, clip_fps, find_bin, get_project,  # noqa: E402
+                                    import_path, place_exact, pool_root, use_channel, v1_clips, video_timeline)
 
 VIDEO = sys.argv[1]
 _r = next((a[8:] for a in sys.argv if a.startswith("--range=")), "00:00-08:00").split("-")
@@ -48,10 +48,10 @@ def main(apply):
     assert tl and tl.GetName().lower() != "master" and project.GetName() == want, f"open project {want}"
     mp = project.GetMediaPool()
     root = pool_root(mp)
-    obin = set(place.bin_index(find_bin(root, open_bin_path(tl.GetName()))))  # the video's own 7. Open/vidK
+    obin = set(place.bin_index(find_bin(root, ai_bin_path(tl.GetName()))))  # the video's own 4. AI_roll/vidK
     st, fps = int(tl.GetStartFrame()), 24.0
     rows, uses = [], {}
-    for ti in tl.GetItemListInTrack("video", 1) or []:
+    for ti in v1_clips(tl):
         mpi = ti.GetMediaPoolItem()
         path = _norm(mpi.GetClipProperty("File Path")) if mpi else ""
         a, b = (int(ti.GetStart()) - st) / fps, (int(ti.GetEnd()) - st) / fps

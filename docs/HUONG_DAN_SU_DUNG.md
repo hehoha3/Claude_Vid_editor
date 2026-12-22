@@ -65,7 +65,7 @@ Chọn loại nào?
 - `footage` → không cần tự tạo clip AI. **Dễ nhất, nên bắt đầu bằng loại này.**
 - `footage+AI` → thêm 1 bước tạo clip AI (xem Bước 4).
 
-Nhịp cắt theo thể loại: thể loại 2 mỗi shot thân phim dài 4–12 s, intro docs 3–8 s; thể loại 1 1.2–6 s.
+Nhịp cắt (mọi phim, 2026-12-20): shot intro 1.5–6 s, shot thân phim 3–12 s; số story / chương tự do.
 
 > Thiếu thông tin (loại, vùng, số phút) thì Claude sẽ hỏi lại. Phim tối thiểu 25 phút, không giới hạn trên; thực tế nằm trong khoảng số bạn chọn × 1 đến × 1.5 (1h → 60–90p)
 > (ví dụ "30p" ra 30–45 phút) vì Claude kết thúc ở chỗ câu chuyện tự nhiên.
@@ -155,8 +155,8 @@ bạn bổ sung rồi gõ lại đúng lệnh trên.
 không có khoảng đen trên V1 (thể loại 2: shot đầu hiện từ đen, shot cuối tối về đen, các cut là Cross Dissolve; thể loại 1: 4 fade đen). Claude liệt kê
 các slot "chưa tốt" (timecode) để bạn xem trong Resolve. Không có bước tạo clip / fill-THIEU.
 
-**Phim footage+AI (`fa1`, `fa2`):** Claude dừng lại và đưa **danh sách prompt** (file `missing-prompt.txt`): `fa1` cho
-Story 1 + Seedance; `fa2` chỉ Seedance cho intro (không cần clip nào thì không có bước này). Sang Bước 4B.
+**Phim footage+AI (`fa1`, `fa2`):** Claude dừng lại và đưa **danh sách prompt** (file `missing-prompt.txt` cho Muse và `seedance-prompt.txt` cho Seedance): cả `fa1`
+và `fa2`: Seedance cho intro (+ Muse cho shot intro Seedance không đủ) + tối đa 42 clip Muse cho story 1 (không cần clip nào thì không có bước này). Sang Bước 4B.
 
 ---
 

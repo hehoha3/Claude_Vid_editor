@@ -9,9 +9,13 @@ is still empty (+ their A1 if free), removes the markers of those slots only; au
 --fill --until <s>: only slots starting before <s> (e.g. a re-cut opening, the rest of the film's empty slots wait).
 A new video (user 2026-10-31: intro in the same run, no separate /doc-edit intro) = intro.py, plan.py, then a plain
 place: intro + body at once. The intro music (its source file, user 2026-10-26: no fitted file) goes into bin
-"4. Audio/Music" (user 2026-11-05) as intro.py's bar pieces back to back on A7, short fades at the joints, the tail fade on the last, the 1 s
+"5. Audio/Music" (user 2026-11-05) as intro.py's bar pieces back to back on A7, short fades at the joints, the tail fade on the last, the 1 s
 from black; story 1's bed pre-laps the black before story 1 on A5 (prelap()).
 --skip-intro: nothing before the plan's intro end (videos placed before 2026-10-31 left 0:00-intro empty).
+--from <s> [--replace] (user 2026-12-18, chapters inserted after a re-plan): V1 / A1 / A3-A9 / markers only from <s> on;
+items starting earlier stay. --replace deletes only the items starting at or after <s>. Audio = the whole film's events
+cut at <s> (a bed / song already running goes on), after an old item that crosses <s> on that track (from_range()); the
+first V1 shot reaches back to the last kept shot over a hole <= SEAM s (seam()).
 --intro: only 0:00 -> the plan's intro end, on V1 / A1 / A3-A9 + its markers; that range must be empty (an intro
 re-cut, or the videos placed with --skip-intro).
 Every run: audio at 0:00 fades in EDGE_IN, at the video end out EDGE_OUT (not A2); then black_fades() sets the V1
@@ -34,7 +38,7 @@ from dvr_cowork.config import load_config  # noqa: E402
 from dvr_cowork.resolve_conn import connect  # noqa: E402
 from dvr_cowork.videokey import video_key  # noqa: E402
 from dvr_cowork.resolve_ops import (_norm, audio_bin, ensure_audio_track, ensure_bin, file_path, find_bin, import_path, pool_root, use_channel,  # noqa: E402
-                                    find_timeline, get_project, timeline_fps, timeline_label, video_timeline, open_bin_path)
+                                    find_timeline, get_project, timeline_fps, timeline_label, video_timeline, ai_bin_path, v1_clips)
 
 # starting levels (integrated LUFS per clip); final mix is done by ear in Fairlight
 TARGET = {3: -32, 4: -32, 5: -34, 6: -36, 7: -26, 8: -22, 9: -22}  # A6 -36: user 2026-12-17 (-28 was too loud)
@@ -107,7 +111,8 @@ def kind_of(path, acts):
 
 
 def video_bin(s):
-    return BINS[kind_of(s["path"], clip_actions(s["path"]))]
+    """AI / generated clip -> the video's own "4. AI_roll/vidK" (user 2026-12-17), real footage -> 1-3 by action."""
+    return ai_bin_path() if s.get("source") == "ai" else BINS[kind_of(s["path"], clip_actions(s["path"]))]
 
 
 def rebin():
@@ -239,6 +244,31 @@ def audio_events(slots, end):
         else:
             busy[ev[0]] = ev[1] + ev[2]
     return sorted((e for e in out if e[0]), key=lambda e: (e[1], e[0]))
+
+
+SEAM = 2.0  # --from: the first new V1 shot is pulled back over a hole up to this long (its clip's handle allowing)
+
+
+def from_range(events, frm, busy):
+    """--from: events of the whole film -> only [frm, ...), each starting after busy[track] (s, end of the old item
+    that crosses frm on that track); a cut piece keeps its source position (src_in + cut)."""
+    out = []
+    for e in events:
+        tr, a, ln, p, sin, *rest = e
+        b = max(a, frm, busy.get(tr, 0.0))
+        if a + ln - b < 0.5:
+            continue
+        out.append([tr, b, a + ln - b, p, sin + (b - a)] + rest)
+    return out
+
+
+def seam(s, hole_from):
+    """--from: slot s pulled back to start at hole_from (s) when the hole is <= SEAM and its clip has the handle."""
+    cut = s["start"] - hole_from
+    sp = s.get("speed", 1)
+    if 0 < cut <= SEAM and s.get("src_in", 0.0) >= cut * sp:
+        return dict(s, start=hole_from, dur=s["dur"] + cut, src_in=s["src_in"] - cut * sp)
+    return s
 
 
 def free(spans, a, b):
@@ -378,7 +408,7 @@ def intro_end(plan):
     return max(plan["intro"], next((s["start"] for s in plan["slots"] if not s.get("intro")), plan["intro"]))
 
 
-OPEN_PLACED = "open_placed.txt"  # .work/doc_edit/<key>/: clips place.py put into "7. Open" (one lower-case path a line)
+OPEN_PLACED = "open_placed.txt"  # .work/doc_edit/<key>/: clips place.py put into "4. AI_roll/vidK" (one lower-case path a line)
 
 
 def mark_open_placed(work, paths):
@@ -389,7 +419,7 @@ def mark_open_placed(work, paths):
 
 
 def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio_only=False, fill=False, until=1e9,
-         no_intro=False, intro_only=False):
+         no_intro=False, intro_only=False, frm=None):
     work = ROOT / ".work" / "doc_edit" / video_key(video)
     plan = json.loads((work / "plan.json").read_text("utf-8"))
     use_channel(plan.get("video_dir"))  # D:\Chann_N_*\<video>: that channel's bins and timeline channN_vidK
@@ -406,6 +436,12 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
     body = intro_end(plan) if "intro" in plan else None  # A7 from here on: background level A7_BODY (level())
     intro_music = any(e.get("pieces") and e.get("status") == "OK" for s in slots for e in s["audio"])
     vids = [s for s in slots if s["status"] in ("OK", "WEAK", "FALLBACK")]
+    mslots = slots  # markers + alternatives
+    if frm is not None:  # --from: the film's audio events stay whole here, cut at frm below (from_range)
+        assert not (fill or audio_only or video_only or a1_only or intro_only or no_intro), "--from goes alone (+ --replace / --dry-run)"
+        vids = [s for s in vids if s["start"] >= frm - 0.05]
+        mslots = [s for s in slots if s["start"] >= frm - 0.05]
+        print(f"--from {frm:.1f}s: {len(vids)} V1 slots, markers + audio from there on; earlier items untouched")
     if audio_only:  # --audio-only: A3-A9 only; V1, A1, A2 and the markers stay as they are
         vids = []
     print(f"plan: {len(vids)} video clips, {len(events)} audio pieces, "
@@ -414,7 +450,7 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
     cfg = load_config()
     resolve = connect(cfg)
     pm, project = get_project(resolve)
-    tl = video_timeline(project, create=not dry)  # a new video: channN_vidK made empty in "6. Timeline"
+    tl = video_timeline(project, create=not dry)  # a new video: channN_vidK made empty in "7. Timeline"
     assert tl, f"timeline {timeline_label()} not found"
     orig = project.GetCurrentTimeline()  # the timeline the user has open; restored at the end
     project.SetCurrentTimeline(tl)
@@ -430,6 +466,19 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
     have = {f"{k[0].upper()}{n}": tl.GetItemListInTrack(k, n) or [] for k, n in tracks
             if n <= int(tl.GetTrackCount(k) or 0)}
     full = {k: len(v) for k, v in have.items() if v}
+    if frm is not None:  # only [frm, end) must be empty (or is cleared by --replace); what starts earlier stays
+        T = f(frm)
+        cut = lambda i: int(i.GetStart()) - t0 >= T or (i.GetType() == "transition" and int(i.GetEnd()) - t0 > T)  # noqa: E731
+        old = {k: [i for i in v if not cut(i)] for k, v in have.items()}  # a dissolve over the seam goes; black_fades() redoes it
+        have = {k: [i for i in v if cut(i)] for k, v in have.items()}
+        full = {k: len(v) for k, v in have.items() if v}
+        busy = {int(k[1:]): max(int(i.GetEnd()) - t0 for i in v) / rate for k, v in old.items() if k[0] == "A" and v}
+        n_ev, events = len(events), from_range(events, frm, busy)
+        v1_end = max([int(i.GetEnd()) - t0 for i in old.get("V1", []) if i.GetType() != "transition"] or [0]) / rate
+        first = min(vids, key=lambda s: s["start"]) if vids else None
+        vids = [seam(s, v1_end) if s is first else s for s in vids]
+        print(f"--from: audio pieces {len(events)}/{n_ev} of the film; last kept V1 shot ends {v1_end:.2f}s, first new starts "
+              f"{min((s['start'] for s in vids), default=0):.2f}s; in range {full or 'nothing'}")
     if intro_only:  # only the intro range must be empty; --replace never clears whole tracks here
         full = {k: n for k, v in have.items() if (n := sum(int(i.GetStart()) - t0 < f(end) for i in v))}
         if full:
@@ -457,7 +506,7 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
     if not a1_only:  # A1-only is purely additive on an empty track: no backup needed
         bak = f"{tl.GetName()}_bak_place_{stamp}"
         from dvr_cowork.resolve_ops import backup_timeline
-        assert backup_timeline(project, tl, bak), "backup failed, nothing changed"  # into bin "6. Timeline"
+        assert backup_timeline(project, tl, bak), "backup failed, nothing changed"  # into TIMELINE_BIN
         project.SetCurrentTimeline(tl)
         print("backup:", bak)
     if full:
@@ -465,26 +514,25 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
         print("cleared:", full)
     ensure_audio_track(tl, 9, 2, print)
 
-    # import every needed file once, into its bin: the intro's shots (0:00 -> story 1) -> the video's own
-    # "7. Open/vidK" (user 2026-11-09, one sub-bin per video), every other clip -> 1-3 by action (user 2026-11-05)
-    iend, ob = intro_end(plan), open_bin_path()
+    # import every needed file once, into its bin (video_bin): AI -> "4. AI_roll/vidK", real -> 1-3 by action
+    ob = ai_bin_path()
     need = defaultdict(set)
     for s in vids:
-        need[ob if s["start"] < iend else video_bin(s)].add(s["path"])
+        need[video_bin(s)].add(s["path"])
     # alternatives (user 2026-10-21): the next-best clips of every slot, THIẾU ones too, go into the same bins so the
     # user can swap a shot by hand; imported only, never placed. Old plan.json without "alts" -> nothing extra.
     chosen, alt = {_norm(s["path"]) for s in slots if "path" in s}, set()
-    for p, src in {tuple(a) for s in slots if not (a1_only or audio_only) for a in s.get("alts", [])}:
+    for p, src in {tuple(a) for s in mslots if not (a1_only or audio_only) for a in s.get("alts", [])}:
         if _norm(p) not in chosen:
             need[video_bin({"source": src, "path": p})].add(p)
             alt.add(p)
     for e in events:
-        need[audio_bin(e[0])].add(e[3])  # 4. Audio/Ambience | Music | SFX by track, the intro's music too (2026-11-05)
+        need[audio_bin(e[0])].add(e[3])  # 5. Audio/Ambience | Music | SFX by track, the intro's music too (2026-11-05)
     items, seen = {}, {}
     for name, paths in need.items():
         b = ensure_bin(mp, name)
-        top = name if name == ob else name.split("/")[0]  # whole "4. Audio": a file in another sub-bin is reused;
-        # the intro sub-bin holds its own copy (another video's 7. Open/vidK or bins 1-3 never stand in for it)
+        top = name if name == ob else name.split("/")[0]  # whole "5. Audio": a file in another sub-bin is reused;
+        # the AI sub-bin holds its own copy (another video's 4. AI_roll/vidK or bins 1-3 never stand in for it)
         if top not in seen:  # one walk of the bin, not one per file (hundreds of alternatives)
             seen[top] = bin_index(find_bin(root, top))
         new = []
@@ -497,8 +545,8 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
             for it in mp.ImportMedia(new) or []:
                 items[_norm(it.GetClipProperty("File Path"))] = it
     n_alt = sum(1 for p in alt if items.get(_norm(p)))
-    print(f"alternatives in bins 1-3: {n_alt}/{len(alt)} (not placed)")
-    if need.get(ob):  # user 2026-11-05: clips place.py files into "7. Open/vidK" are not the user's own opening
+    print(f"alternatives in bins 1-4: {n_alt}/{len(alt)} (not placed)")
+    if need.get(ob):  # user 2026-11-05: clips place.py files into "4. AI_roll/vidK" are not the user's own opening
         mark_open_placed(work, need[ob])  # clips: plan.py open_bin() gives them no priority
 
     # every clip in one batched, guarded placement (resolve_ops.place_exact: exact length, fps conform corrected)
@@ -557,9 +605,9 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
     for frame, m in list((tl.GetMarkers() or {}).items()) if not audio_only else []:
         # fill: only the markers of slots filled now go (the user's other markers / notes stay)
         if str(m.get("customData", "")).startswith("doc_edit") and (not intro_only or frame < f(end)) and \
-                (not fill or not free(placed, frame, frame + int(m.get("duration", 1)))):
+                (not fill or not free(placed, frame, frame + int(m.get("duration", 1)))) and (frm is None or frame >= f(frm)):
             tl.DeleteMarkerAtFrame(frame)
-    for s in slots if not (audio_only or fill) else [s for s in vids if s["status"] in MARK]:
+    for s in mslots if not (audio_only or fill) else [s for s in vids if s["status"] in MARK]:
         if s["status"] in MARK:
             a, b = f(s["start"]), fe(s)
             why = f" | {s['why']}" if re.search(r"_check|kiểm tra", str(s.get("why", ""))) else ""  # held clip / sex-age unseen
@@ -576,7 +624,7 @@ def main(video, replace=False, dry=False, video_only=False, a1_only=False, audio
     if orig and orig.GetName() != tl.GetName():
         project.SetCurrentTimeline(orig)
         print(f'back on timeline "{orig.GetName()}"')
-    v = sorted(tl.GetItemListInTrack("video", 1) or [], key=lambda t: t.GetStart())
+    v = v1_clips(tl)
     small = sum(1 for x, y in zip(v, v[1:]) if 0 < int(y.GetStart()) - int(x.GetEnd()) <= 3)
     print(f"V1 gaps of 1-3 frames: {small}; A1 audio of AI clips: {a1} at {A1_DB} dB (intro + story 1 of a footage+AI film)")
     print(f"V1 placed {v1}/{len(vids)}, max start dev {dev}f; audio pieces {len(events) - (len(failed) - (len(vids) - v1))}"
@@ -637,6 +685,13 @@ def selftest():
     assert [e for e in ce if e[0] == 9] == [[9, 0, 5.0, "imp", 0.84, (0.08, 0.5)]], ce
     assert min(e[1] for e in ce if e[0] == 7) == 1.0
     assert free([(0, 10), (20, 30)], 10, 20) and not free([(0, 10)], 9, 12) and free([], 0, 5)  # --fill gaps
+    # --from (2026-12-18): events cut at frm, after an old item crossing it; the first shot reaches back over a hole
+    fr = from_range([[3, 90, 20, "bed", 0.0], [4, 95, 30, "bed2", 5.0], [7, 50, 100, "m", 0.0, (1.0, 2.0)], [6, 80, 5, "n", 0.0]],
+                    100.0, {4: 104.0})
+    assert fr == [[3, 100.0, 10, "bed", 10.0], [4, 104.0, 21.0, "bed2", 14.0], [7, 100.0, 50, "m", 50.0, (1.0, 2.0)]], fr
+    assert seam({"start": 101.0, "dur": 5, "src_in": 3.0}, 100.0) == {"start": 100.0, "dur": 6.0, "src_in": 2.0}
+    assert seam({"start": 101.0, "dur": 5, "src_in": 0.5}, 100.0)["start"] == 101.0  # no handle: the hole stays
+    assert seam({"start": 104.0, "dur": 5, "src_in": 9.0}, 100.0)["start"] == 104.0  # > SEAM: a real gap, not a seam
     ai, lp, sp = {"source": "ai", "open_ok": True}, {"end": 3600}, {"end": 1200}  # A1 (user 2026-11-27: any runtime)
     assert a1_ok(ai, lp) and a1_ok(ai, sp) and not a1_ok(dict(ai, open_ok=False), lp) and not a1_ok(dict(ai, source="real"), lp)
     assert kind_of("x", ["run", "hunt"]) == "attack" and kind_of("x", ["run"]) == "run" and kind_of("x", ["walk"]) == "other"
@@ -690,4 +745,5 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
     until = float(sys.argv[sys.argv.index("--until") + 1]) if "--until" in sys.argv else 1e9  # --fill only slots starting before (s)
-    selftest() if "--selftest" in sys.argv else rebin() if "--rebin" in sys.argv else main(a[0], "--replace" in sys.argv, "--dry-run" in sys.argv, "--video-only" in sys.argv, "--a1-only" in sys.argv, "--audio-only" in sys.argv, "--fill" in sys.argv, until, "--skip-intro" in sys.argv, "--intro" in sys.argv)
+    frm = float(sys.argv[sys.argv.index("--from") + 1]) if "--from" in sys.argv else None  # V1 / A1 / A3-A9 / markers from (s) on
+    selftest() if "--selftest" in sys.argv else rebin() if "--rebin" in sys.argv else main(a[0], "--replace" in sys.argv, "--dry-run" in sys.argv, "--video-only" in sys.argv, "--a1-only" in sys.argv, "--audio-only" in sys.argv, "--fill" in sys.argv, until, "--skip-intro" in sys.argv, "--intro" in sys.argv, frm)

@@ -13,13 +13,13 @@ An existing source (`four_files.src.md`) is jobs A/B: skip this.
    calls), then steps 2–4 + write film by film in the order given, each film fully separate. No stop between films
    (user 2026-11-24): a film's four files PASS -> post its summary (step 7) and start the next film at once.
 1. **Type + region + minutes + narrator language** (user 2026-11-12; language 2026-11-17; style 2026-12-16): type =
-   source + style, `f1 | f2 | fa1 | fa2`. Source: `f` (footage, real only) / `fa` (footage+AI, AI <= 20 %: style 1 in
-   story 1, its intro = real footage + story 1's Seedance; style 2 only Seedance in the intro, vtypes.GENS). Style: 1 = story with conflict (storycraft.md), 2 = docs
+   source + style, `f1 | f2 | fa1 | fa2`. Source: `f` (footage, real only) / `fa` (footage+AI, AI <= 20 %, both styles alike
+   (user 2026-12-20): the intro >= 90 % AI highlights of story 1 (Seedance <= 66 s, then Muse) + <= 42 Muse clips in story 1, vtypes.GENS). Style: 1 = story with conflict (storycraft.md), 2 = docs
    (docs-craft.md). "footage" / "footage+AI" / `f` / `fa` without a digit = style 1, never re-asked; region amazon (jungle, Congo too) / africa (desert,
    savanna) / frozen (snow, ice, high mountains, polar; old name himalaya); runtime >= 25 min, the user's choice;
    narrator `en` (English) or `es` (Spanish), only these two. Whatever the user's words leave open (language included:
    never assume en) -> one AskUserQuestion for it, never re-asked per phase. Any type with any region. Then `.venv/Scripts/python.exe -m
-   dvr_cowork profile stories --minutes N --type f1|f2|fa1|fa2`: style 1 = the story options (count + minutes each, intro 30–75 s); style 2 = only the budget (`body_min`, intro 80–100 s; chapters free, docs-craft.md "Chapter length"); both: `range` (natural policy: N is nominal, "1h" = 60–90 min, "2h" = 120–180 min); write to its `aim_min` (1h = 66 min: the measured narrator + the cut shrink a film 20–50 s), a planned end under nominal x 1.05 (1h: 63:00) is a build ERROR; `--exact` only for "exact N". `target:`
+   dvr_cowork profile stories --minutes N --type f1|f2|fa1|fa2`: the budget (`body_min`; intro style 1 30–75 s, style 2 80–100 s); story / chapter count and minutes free in both styles (user 2026-12-20); both: `range` (natural policy: N is nominal, "1h" = 60–90 min, "2h" = 120–180 min); write to its `aim_min` (1h = 66 min: the measured narrator + the cut shrink a film 20–50 s), a planned end under nominal x 1.05 (1h: 63:00) is a build ERROR; `--exact` only for "exact N". `target:`
    = the user's words as said ("60", "1h"; "exact 60", "55-70", "max 70" only when they say so); the scenes end where
    the story ends (build checks the range; a :00 end gets its last shot 2–9 s longer by itself, not reported), never padded / cut to N; the card says the runtime.
 2. **Trends, one research pack** (plan 2026-11-20: one collection per niche, no duplicate trend calls):
@@ -32,7 +32,7 @@ An existing source (`four_files.src.md`) is jobs A/B: skip this.
    or an option label is followed by its Vietnamese (`El último charco (Vũng nước cuối cùng)`); card prose and
    option descriptions are Vietnamese. Every card: 1–2 trend proofs (title, views, link; views/day only when the pack
    says metrics approved).
-   - style 1: + stories n × min (`profile stories`, the recommended option unless the idea needs another). Format (1)
+   - style 1: + stories (count and minutes from the material, free). Format (1)
      central question. Card: the question · story names · Story 1 (species, goal, first attack, action passages).
      4th choice "Multi-story (Claude tự làm)": no card; Claude designs every story (format (2)), plan shown in step 4.
    - style 2 (docs-craft.md "Subject"): the 3 cards are 3 different subject kinds unless the user named one; avoid the
@@ -85,11 +85,10 @@ each film's summary (step 7) posted as it finishes, no wait for "ok". For every 
    [docs-craft.md](references/docs-craft.md) (no format question; research (step 2) before the chapters, then the
    outline with each chapter's minutes + the reason; intro, chapters, voice, pictures, ending all there). Style 1
    [storycraft.md](references/storycraft.md), format (user 2026-11-03; not given -> ask): **(1) central question** (each story answers a part) or **(2) multi-story** (linked or not, each its own question +
-   ending). Story count and minutes = the option picked from `profile stories` (scene ids `k.x` = story k, `0.x`
-   intro; build warns on another count unless a `stories_reason:` header line says why). Intro (storycraft.md
-   "Intro"; build's intro contract): 30–75 s, only Story 1, opening form + question + CTA last, ≥ 90 % Story 1
-   shots. Story 1
-   the longest, opens on new information linked to the intro, action within its first 30 s, a first event before
+   ending). Story count and minutes: free, the material decides (user 2026-12-20; scene ids `k.x` = story k, `0.x`
+   intro). Intro (storycraft.md
+   "Intro"; build's intro contract): 30–75 s, only Story 1, opening form + question + a one-sentence CTA last (storycraft.md "CTA"), ≥ 90 % Story 1
+   shots of 1.5–6 s. Story 1 the strongest, opens on new information linked to the intro, action within its first 30 s, a first event before
    03:00; intro + Story 1 mostly strong motion shots; no slow motion in shot text (feeds AI prompts),
    animals always moving (storycraft.md "Motion").
 2. Research: `check_refs.py` every DOI (and `--abstract` when a sentence carries a number). Say only what the source
@@ -135,7 +134,7 @@ each film's summary (step 7) posted as it finishes, no wait for "ok". For every 
 2. Job A (conform the four files to the real mp3), PASS.
 3. Invoke `/doc-edit <audios> <region>` with exactly those films' audios folders (2 films = one call, both folders),
    region = the folder name's (`fa2_en_africa_…` = africa; old names: `himalaya_*` = frozen, `congo_*` = amazon). doc-edit's
-   own rules then apply (fa1 stops after the prompts, fa2 after its intro Seedance blocks, CLAUDE.md rule 11; f1 / f2 have no prompts).
+   own rules then apply (fa1 stops after the prompts, fa2 after its chapter 1 + intro Seedance prompts, CLAUDE.md rule 11; f1 / f2 have no prompts).
 
 Finish every job with one line in `.work\knowledge\handoffs\current.md` and a short Vietnamese summary: file links,
 line/word count, voice share, MUST / PENDING scenes, planned vs conformed.
@@ -155,11 +154,11 @@ line/word count, voice share, MUST / PENDING scenes, planned vs conformed.
 - Style 1 intro 30–75 s (user 2026-12-14; opener as 2026-11-06): doc-edit opens on black + a string riser into an impact
   (~0:01; not in the source); on the hit the first shot (an epic wide: place, sun, sky) and the strong intro track
   (tense, heavy drums); the narrator from 00:03.6 (the source's first line at 00:00.6, vo-sync shifts it); then Story 1
-  highlights at 136–150 % (other frames than their story shots, no kill), the question, the CTA, a calm last shot or
+  highlights (fa: AI clips; f1: at 136–150 %, other frames than their story shots; no kill), the question, the one-sentence CTA, a calm last shot or
   two — placed by this intro's own length; the music ends with the intro. To black on the last intro shot, 0.6 s
   black slug, Story 1's first shot fades in. doc-edit fits the real track later.
 - Ending, measured from the film's own end E (where the story ends, not N): last line ends by E − 0:28 (`vend:`),
-  ~8 s silent final wide, the last 20 s an end-screen zone of moving shots, fade out. Style 1 stories: `profile stories --minutes N`.
+  ~8 s silent final wide, the last 20 s an end-screen zone of moving shots, fade out. Budget: `profile stories --minutes N`.
 - Plan tracks: A2 narrator, A3/A4 ambience, A5 natural, A6 music, A7/A8 SFX (Resolve timeline: A5→A6, A6→A7,
   A7/A8→A8/A9; A1 = CLAUDE.md rule 1).
 - Screenplay beats `**NNN · mm:ss.s–mm:ss.s**` + `*Narrator:*` lines are what doc-edit `story.py brief` reads.

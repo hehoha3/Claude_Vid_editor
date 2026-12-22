@@ -100,7 +100,7 @@ class Project:
     def SetSetting(self,*args): return True
     def GetSetting(self,*args): return "24"
     def IsRenderingInProgress(self): return self.render_running
-    def LoadRenderPreset(self,name): return name=="YouTube 1080 HEVC"
+    def LoadRenderPreset(self,name): return name=="main_preset"
     def SetRenderSettings(self,settings): self.render_settings=settings;return True
     def AddRenderJob(self):
         i=f"job{len(self.jobs)+1}";self.jobs[i]={"JobStatus":"Ready"};return i

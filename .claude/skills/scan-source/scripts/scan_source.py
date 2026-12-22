@@ -16,7 +16,7 @@ frozen_video  Z:\\AI Document                        frozen real footage (user 2
 frozen_ai_check  <ai_video>\\_frozen                 frozen AI clips: _check/ new, <species>/ filed by organize.py --frozen
 audio  Z:\\Unseen\\Amazona\\audio  music / ambience    <category>/
 sfx    Z:\\Unseen\\SFX               (user 2026-10-20: the audio roots of every region; more will be added)
-audio_lib  config.toml paths.audio_lib  Suno downloads (default D:\\Audio_lib), <category>/ like audio
+audio_lib  config.toml paths.audio_lib  Epidemic / Suno downloads (default D:\\Audio_lib), <category>/ like audio
 Video roots belong to one region (REGION: amazon | africa, user 2026-10-20: /doc-edit <audios> <region> uses only
 that region's footage); audio roots are shared by every region.
 Drive Z: is READ + COPY only (user rule 2026-10-11). Every index lives in the workspace, .work/library/<name>_library.json
@@ -52,9 +52,9 @@ ROOTS = {"video": (Path(r"Z:\Unseen\Amazona\video"), "video", "real"),
          "frozen_ai_check": (AI_VIDEO / "_frozen", "video", "ai"),          # frozen AI: _check + species folders
          "audio": (Path(r"Z:\Unseen\Amazona\audio"), "audio", None),
          "sfx": (Path(r"Z:\Unseen\SFX"), "audio", None),                 # animal foley + species calls (English names)
-         "audio_lib": (AUDIO_LIB, "audio", None)}  # Suno downloads (fetch.py): <category>/ like `audio`
+         "audio_lib": (AUDIO_LIB, "audio", None)}  # Epidemic / Suno downloads (fetch.py): <category>/ like `audio`
 # "animal" (Z:\Unseen\Sound Animal V1) dropped 2026-10-20, "sound" (Z:\Unseen\Sound, licensed music) dropped
-# 2026-11-04 (user: no longer used; music now comes from Suno into audio_lib); old index files unused.
+# 2026-11-04 (user: no longer used; music now comes from Epidemic / Suno into audio_lib); old index files unused.
 # video root -> region (user 2026-10-20); everything used so far (Amazon, Congo...) = amazon. Audio roots: no region.
 REGION = {"video": "amazon", "ai": "amazon", "africa_video": "africa", "africa_ai": "africa",
           "africa_ai_check": "africa", "savannah": "africa", "frozen_video": "frozen", "frozen_ai_check": "frozen"}
@@ -124,9 +124,12 @@ def _blocked_frags():
 
 def audio_blocked(path):
     """True if an audio path matches a line of .work/library/audio_blocked.txt (claimed tracks: never picked) or is an
-    Epidemic Sound file (never used, user 2026-12-17)."""
-    from dvr_cowork.videokey import epidemic_blocked
-    return epidemic_blocked(path) or any(x in str(path).lower().replace("\\", "/") for x in _blocked_frags())
+    Epidemic Sound file on a channel without Epidemic rights (videokey.EPIDEMIC_CHANNELS)."""
+    ch = os.environ.get("DVR_AUDIO_CHANNEL")  # set by plan.py / intro.py from the video's path (user 2026-11-20: Epidemic = Chann_2 / 4 only)
+    if ch is not None:
+        from dvr_cowork.videokey import epidemic_blocked
+        if epidemic_blocked(path, ch): return True
+    return any(x in str(path).lower().replace("\\", "/") for x in _blocked_frags())
 
 
 def fast_hash(p):
@@ -253,7 +256,11 @@ def scan(name):
                 or any(r in p.parents for r in inner) or not p.is_file():
             continue
         rel = p.relative_to(root)
-        cid = fast_hash(p)
+        try:
+            cid = fast_hash(p)
+        except PermissionError:  # a file deleted on the NAS can still be listed but not opened (2026-12-18)
+            print(f"  UNREADABLE (skipped): {rel}")
+            continue
         c = clips.get(cid)
         # same content twice: keep the copy the index already points to, report the other one
         if cid in seen or (c and c["path"] != str(rel) and (root / c["path"]).exists()):

@@ -19,11 +19,18 @@ def channel_of(path) -> str | None:
     return f"Chann_{m[1]}" if m else None
 
 
-def epidemic_blocked(path) -> bool:
-    """True for an Epidemic Sound file (old audio-expert names carry `[es-<id>]`): never used on any channel (user
-    2026-12-17, was Chann_2 / 4 only); kept as a guard for libraries that still hold old downloads."""
+EPIDEMIC_CHANNELS = {"Chann_2", "Chann_4"}  # user 2026-12-05; the 2026-12-17 "Epidemic never" undone 2026-12-18
+
+
+def is_epidemic(path) -> bool:
+    """An Epidemic Sound file (audio-expert names carry `[es-<id>]`)."""
     p = str(path).lower()
     return "[es-" in p or "epidemic" in p
+
+
+def epidemic_blocked(path, channel) -> bool:
+    """True for an Epidemic Sound file on a channel that has no Epidemic right (None = none)."""
+    return channel not in EPIDEMIC_CHANNELS and is_epidemic(path)
 
 
 def day_project(name: str) -> str:

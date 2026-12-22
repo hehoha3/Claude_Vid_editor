@@ -5,6 +5,8 @@ covered by another clip gets the generated one: the V1 items inside the slot ran
 
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/gen_swap.py <video>            # dry run
     .venv/Scripts/python.exe .claude/skills/doc-edit/scripts/gen_swap.py <video> --apply    # backup <timeline>_bak_gen_<stamp>
+    ... --from=<list.txt> [--apply]  # instead: every slot whose V1 file is in the list (a path a line, last tab field)
+                                     # gets plan.json's pick after a re-plan (user 2026-12-17: refused zoo / gazelle clips), Teal
 """
 import datetime as dt, json, sys
 from pathlib import Path
@@ -15,20 +17,21 @@ sys.stdout.reconfigure(encoding="utf-8")
 import place  # noqa: E402
 from dvr_cowork.config import load_config  # noqa: E402
 from dvr_cowork.resolve_conn import connect  # noqa: E402
-from dvr_cowork.resolve_ops import _norm, backup_timeline, clip_fps, get_project, import_path, place_exact, pool_root, use_channel, video_timeline  # noqa: E402
+from dvr_cowork.resolve_ops import _norm, backup_timeline, clip_fps, get_project, import_path, place_exact, pool_root, use_channel, v1_clips, video_timeline  # noqa: E402
 from dvr_cowork.videokey import video_key  # noqa: E402
 
 COLOR, FPS, TOL = "Orange", 24.0, 0.07
 
 
-def todo(slots, items):
-    """(slot, [V1 items inside it]) for each generated slot whose range holds another file. items: (item, path, a, b)."""
+def todo(slots, items, want=lambda s, inside: s.get("gen")):
+    """(slot, [V1 items inside it]) for each wanted slot (default: generated) whose range holds another file than its
+    pick. items: (item, path, a, b)."""
     out = []
-    for s in (x for x in slots if x.get("gen")):
+    for s in (x for x in slots if x.get("path")):
         a, b = s["start"], s["start"] + s["dur"]
         over = [x for x in items if min(x[3], b) - max(x[2], a) > TOL]  # rounding: neighbours share ~1 frame
         inside = [x for x in over if x[2] > a - TOL and x[3] < b + TOL]
-        if inside and len(inside) == len(over) and any(p != _norm(s["path"]) for _, p, _, _ in inside):
+        if inside and len(inside) == len(over) and any(p != _norm(s["path"]) for _, p, _, _ in inside) and want(s, inside):
             out.append((s, inside))  # an item running over the slot edge = hand cut: left alone
     return out
 
@@ -36,7 +39,7 @@ def todo(slots, items):
 def close_gaps(project, tl, st):
     """Khe 1-3 frame giữa hai item V1 (clip gen ngắn hơn slot 1 frame): thêm vào frame cuối của shot trước, đúng khe đó.
     Không đụng item nào khác, không ripple; ghi trên `tl` (guard: phải là timeline đang mở). -> (closed, [mô tả lỗi])."""
-    its = sorted(tl.GetItemListInTrack("video", 1) or [], key=lambda t: int(t.GetStart()))
+    its = v1_clips(tl)
     reqs, at, bad = [], [], []
     for a, b in zip(its, its[1:]):
         gap = int(b.GetStart()) - int(a.GetEnd())
@@ -60,12 +63,20 @@ def main(video, apply):
     assert tl, "the video's timeline channN_vidK is not in the open project"
     st = int(tl.GetStartFrame())
     items = []
-    for ti in tl.GetItemListInTrack("video", 1) or []:
+    for ti in v1_clips(tl):  # style 2 Cross Dissolves are V1 items too: never "a hand cut over the slot edge"
         mpi = ti.GetMediaPoolItem()
         items.append((ti, _norm(mpi.GetClipProperty("File Path")) if mpi else "",
                       (int(ti.GetStart()) - st) / FPS, (int(ti.GetEnd()) - st) / FPS))
     gen = [s for s in p["slots"] if s.get("gen")]
-    work = todo(p["slots"], items)
+    lst = next((a[7:] for a in sys.argv if a.startswith("--from=")), None)
+    if lst:  # swap the slots showing a listed file; plan.json (re-planned) has their new pick
+        bad = {_norm(l.split("\t")[-1].strip()) for l in Path(lst).read_text("utf-8").splitlines() if l.strip()}
+        work = todo(p["slots"], items, lambda s, inside: any(x[1] in bad for x in inside))
+        left = [f"{(x[2]):.1f}s" for x in items if x[1] in bad and not any(x in w[1] for w in work)]
+        print(f"listed files on V1: {len(left) + len(work)}, to swap {len(work)}" + (f"; left (no new pick / hand cut) {left}" if left else ""))
+    else:
+        work = todo(p["slots"], items)
+    color = "Teal" if lst else COLOR
     on = sum(any(x[1] == _norm(s["path"]) for x in items) for s in gen)
     print(f"generated slots {len(gen)}: on V1 already {on}, to swap {len(work)}")
     if "--close" in sys.argv:  # only close the 1-3 frame gaps (backup first)
@@ -79,9 +90,10 @@ def main(video, apply):
         return
     orig = project.GetCurrentTimeline()
     stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
-    assert backup_timeline(project, tl, f"{tl.GetName()}_bak_gen_{stamp}"), "backup failed, nothing changed"
+    bak = f"{tl.GetName()}_bak_{'swap' if lst else 'gen'}_{stamp}"
+    assert backup_timeline(project, tl, bak), "backup failed, nothing changed"
     project.SetCurrentTimeline(tl)
-    print(f"backup: {tl.GetName()}_bak_gen_{stamp}")
+    print(f"backup: {bak}")
     mp = project.GetMediaPool()
     have = place.bin_index(pool_root(mp))
     marks = tl.GetMarkers() or {}
@@ -106,7 +118,7 @@ def main(video, apply):
     for (s, ra, rb, _), new in zip(queue, place_exact(project, tl, [r for *_, r in queue], FPS)):
         if not new:
             fail.append(f"place {Path(s['path']).name} at {s['start']:.1f}s (empty now, backup has the old shot)"); continue
-        new.SetClipColor(COLOR)
+        new.SetClipColor(color)
         # an intro Seedance highlight (plan.py highlights, speed 1.36-1.5): same call as place.py, item length + in kept
         if s.get("speed", 1) != 1 and not new.SetSpeed({"Percentage": round(s["speed"] * 100, 2), "RippleTimeline": False}):
             fail.append(f"speed {s['speed']} on {Path(s['path']).name} at {s['start']:.1f}s")
@@ -114,14 +126,14 @@ def main(video, apply):
             if str(m.get("customData", "")).startswith("doc_edit") and ra - st <= fr < rb - st:
                 tl.DeleteMarkerAtFrame(fr)
         if s["status"] == "WEAK":
-            tl.AddMarker(ra - st, "Yellow", "WEAK", f"generated {s.get('why', '')}"[:200], rb - ra, "doc_edit gen")
+            tl.AddMarker(ra - st, "Yellow", "WEAK", f"{'generated ' if s.get('gen') else ''}{s.get('why', '')}"[:200], rb - ra, "doc_edit gen")
         done += 1
     c, bad = close_gaps(project, tl, st)  # on tl, before the user's timeline comes back (bug: gaps landed there)
     if orig:
         project.SetCurrentTimeline(orig)
     pm.SaveProject()
     print(f"gaps of 1-3 frames closed {c}" + (f", FAILED {bad}" if bad else ""))
-    print(f"swapped {done}/{len(work)}, color {COLOR}" + (f"; FAILED {len(fail)}: " + "; ".join(fail) if fail else ""))
+    print(f"swapped {done}/{len(work)}, color {color}" + (f"; FAILED {len(fail)}: " + "; ".join(fail) if fail else ""))
     print(place.black_fades(video))  # a swapped shot comes in without its fade
 
 
@@ -135,6 +147,9 @@ def selftest():
     w = todo(s, it)
     # h already there; k covered by a hand cut across its edge; the intro Seedance highlight replaces the real shot
     assert [x[0]["path"] for x in w] == ["g.mp4", "c1v1_seedance1.mp4"], w
+    r = [{"start": 40.0, "dur": 2.0, "path": "new.mp4"}, {"start": 50.0, "dur": 2.0, "path": "keep.mp4"}]
+    ri = [(6, _norm("zoo.mp4"), 40.0, 42.0), (7, _norm("other.mp4"), 50.0, 52.0)]
+    assert [x[0]["path"] for x in todo(r, ri, lambda s, inside: any(x[1] == _norm("zoo.mp4") for x in inside))] == ["new.mp4"]
     print("selftest ok")
 
 

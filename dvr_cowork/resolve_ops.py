@@ -43,7 +43,7 @@ def list_timelines(project):
 
 
 # One project per day (vid_DDMMYY) holds every video of every channel (user 2026-11-06): top bins Chann_1, Chann_2 ...
-# each with the sub-bins and, in "Chann_N/6. Timeline", one timeline per video: channN_vidK (K = the video folder's
+# each with the sub-bins and, in "Chann_N/7. Timeline" (TIMELINE_BIN), one timeline per video: channN_vidK (K = the video folder's
 # _N; replaces "Edit"). DVR_CHANNEL / DVR_TIMELINE (set by use_channel() from the video's path D:\Chann_N_*\<video>)
 # point every bin / timeline lookup there; a project without that bin keeps its bins at the root.
 CHANNEL_ENV = "DVR_CHANNEL"
@@ -87,7 +87,7 @@ def timeline_label():
 
 def video_timeline(project, create=False):
     """The video's timeline channN_vidK: DVR_TIMELINE (use_channel), else the current timeline when it is one (of
-    DVR_CHANNEL's channel when set). create: a missing DVR_TIMELINE is made in the channel's "6. Timeline" from its
+    DVR_CHANNEL's channel when set). create: a missing DVR_TIMELINE is made in the channel's TIMELINE_BIN from its
     template (new_timeline). -> timeline or None."""
     name = os.environ.get(TIMELINE_ENV)
     if not name:
@@ -104,7 +104,7 @@ def video_timeline(project, create=False):
     return tl
 
 
-TEMPLATE_TL = "channN_vidK"  # the template timeline in each channel's "6. Timeline" (tracks, names, format)
+TEMPLATE_TL = "channN_vidK"  # the template timeline in each channel's TIMELINE_BIN (tracks, names, format)
 # user 2026-11-09, every video timeline (both types): A1 V1's own sound (footage+AI 1-3h keeps it empty), A2 narrator,
 # A3/A4 beds, A5 Ambience 3 (extra bed + music crossfades), A6 natural, A7 music, A8 natural SFX, A9 designed SFX
 TRACK_NAMES = dict(enumerate(("Audio v1", "Narrator Voice", "Ambience 1", "Ambience 2", "Ambience 3",
@@ -125,7 +125,7 @@ def format_timeline(tl):
 
 
 def new_timeline(project, mp, name, tb=None):
-    """A new video timeline in the channel's "6. Timeline" (user 2026-11-09; tb = that bin when the caller has it): a
+    """A new video timeline in the channel's TIMELINE_BIN (user 2026-11-09; tb = that bin when the caller has it): a
     copy of the template "channN_vidK" of that same bin, else an empty one (said on stdout); then format_timeline."""
     cur, tb = project.GetCurrentTimeline(), tb or ensure_bin(mp, TIMELINE_BIN)
     ids = {c.GetUniqueId() for c in tb.GetClipList() or []}
@@ -158,7 +158,7 @@ def channel_bin(media_pool):
 
 
 def pool_root(media_pool):
-    """Root of every bin path ("4. Audio/Music", "6. Timeline"): the channel's bin, else the media pool root."""
+    """Root of every bin path ("5. Audio/Music", TIMELINE_BIN): the channel's bin, else the media pool root."""
     return channel_bin(media_pool) or media_pool.GetRootFolder()
 
 
@@ -187,7 +187,7 @@ def find_timeline(project, name):
 
 
 def find_bin(root, name):
-    """Bin by name or path ("4. Audio/Narrator") under root; None if any level is missing."""
+    """Bin by name or path ("5. Audio/Narrator") under root; None if any level is missing."""
     for part in name.split("/"):
         root = next((f for f in root.GetSubFolderList() or [] if f.GetName() == part), None)
         if not root:
@@ -195,22 +195,24 @@ def find_bin(root, name):
     return root
 
 
-OPEN_BIN = "7. Open"  # footage+AI: the intro shots
+# Bins of Chann_N (user 2026-12-17), the one owner of their names: 1-3 real footage by action (place.BINS),
+# 4 every AI / generated clip used on a timeline, 5 audio, 6 graphics, 7 timelines
+AI_BIN = "4. AI_roll"
+AUDIO_TOP = "5. Audio"
+SUBTITLE_BIN = "6. Graphics/sub-title"
+TIMELINE_BIN = "7. Timeline"
 
 
-def open_bin_path(timeline=None):
-    """The video's own intro bin "7. Open/vidK" (user 2026-11-09: one sub-bin per video of the channel, so two videos
-    of a day never share intro clips); K from timeline channN_vidK (default: DVR_TIMELINE). No K -> "7. Open"."""
+def ai_bin_path(timeline=None):
+    """The video's own AI bin "4. AI_roll/vidK" (one sub-bin per video of the channel, so two videos of a day never
+    share clips); K from timeline channN_vidK (default: DVR_TIMELINE). No K -> "4. AI_roll"."""
     m = re.search(r"_vid(\d+)$", timeline or os.environ.get(TIMELINE_ENV) or "")
-    return f"{OPEN_BIN}/vid{m[1]}" if m else OPEN_BIN
-
-
-TIMELINE_BIN = "6. Timeline"
+    return f"{AI_BIN}/vid{m[1]}" if m else AI_BIN
 
 
 def tidy_timelines(project):
-    """Move every timeline of the project into bin "6. Timeline" (created if missing; user 2026-10-24: timelines always
-    live there). Timeline "Master" is never touched; sub-bins of "6. Timeline" are left as they are. -> moved count."""
+    """Move every timeline of the project into TIMELINE_BIN (created if missing; user 2026-10-24: timelines always
+    live there). Timeline "Master" is never touched; its sub-bins are left as they are. -> moved count."""
     mp = project.GetMediaPool()
     dst = ensure_bin(mp, TIMELINE_BIN)
     want = set()
@@ -233,7 +235,7 @@ def tidy_timelines(project):
 
 
 def backup_timeline(project, tl, name):
-    """Duplicate `tl` as `name` into bin "6. Timeline" (created if missing), then move any other timeline lying outside
+    """Duplicate `tl` as `name` into TIMELINE_BIN (created if missing), then move any other timeline lying outside
     it there too (tidy_timelines; a failure there never blocks the backup), restore the current bin, keep `tl`
     current. -> True when the copy was made. Every Resolve change starts here: one writer process at a time + the
     write log (jobs.writer_begin, V2 spec; a second writer raises before anything changes)."""
@@ -265,8 +267,7 @@ def ensure_bin(media_pool, name):
     return b
 
 
-# Sub-bins of "4. Audio" (user 2026-10-16): narration, music, SFX; beds/environment/natural (A3-A6) -> Ambience.
-AUDIO_TOP = "4. Audio"
+# Sub-bins of AUDIO_TOP (user 2026-10-16): narration, music, SFX; beds/environment/natural (A3-A6) -> Ambience.
 AUDIO_SUB = {2: "Narrator", 7: "Music", 8: "SFX", 9: "SFX"}
 
 
@@ -537,7 +538,7 @@ def apply_plan(resolve, plan, cfg, log=print, dry_run=False, force_clear=False,
     tl_start = int(tl.GetStartFrame())
     media_pool = project.GetMediaPool()
     root = pool_root(media_pool)
-    pool = find_bin(root, rc["audio_bin"].split("/")[0])  # search all of "4. Audio": no duplicate imports
+    pool = find_bin(root, AUDIO_TOP)  # search all of AUDIO_TOP: no duplicate imports
     found = {_norm(f): find_clip(pool, f) if pool else None for f in files}
     item = next((v for v in found.values() if v), None)  # fps / channels reference (all narration files alike)
     fps_clip = clip_fps(item, fps_tl) if item else fps_tl
@@ -578,14 +579,14 @@ def apply_plan(resolve, plan, cfg, log=print, dry_run=False, force_clear=False,
 
     new = [f for f in files if not found[_norm(f)]]
     if new:
-        result["bin_created"] = not find_bin(root, rc["audio_bin"])
-        media_pool.SetCurrentFolder(ensure_bin(media_pool, rc["audio_bin"]))
+        result["bin_created"] = not find_bin(root, audio_bin(2))
+        media_pool.SetCurrentFolder(ensure_bin(media_pool, audio_bin(2)))
         for it in media_pool.ImportMedia([os.path.normpath(f) for f in new]) or []:
             found[_norm(it.GetClipProperty("File Path"))] = it
         if bad := [f for f in new if not found[_norm(f)]]:
             raise OpsError(f"Resolve could not import {bad[0]}" + (f" (+{len(bad) - 1})" if len(bad) > 1 else ""))
         result["imported"] = len(new)
-        log(f'imported {len(new)} file(s) into bin "{rc["audio_bin"]}"')
+        log(f'imported {len(new)} file(s) into bin "{audio_bin(2)}"')
     if item is None:  # nothing was in the pool: fps of the first import
         item = found[_norm(files[0])]
         new_fps = clip_fps(item, fps_tl)
@@ -678,7 +679,7 @@ def place_subtitles(project, tl, plan, items, fps_tl, fps_clip, log=print, secti
     if not n:
         tl.AddTrack("subtitle")
     media_pool = project.GetMediaPool()
-    sub_bin = ensure_bin(media_pool, "5. Graphics/sub-title")  # the user's bin (2026-11-06)
+    sub_bin = ensure_bin(media_pool, SUBTITLE_BIN)  # the user's bin (2026-11-06)
     if old := find_clip(sub_bin, str(srt)):  # 2026-11-06: a re-sync re-imported the stale pool item (old times, +1 h)
         media_pool.DeleteClips([old])
         log("subtitles: stale .srt pool item replaced")
@@ -777,7 +778,7 @@ def project_info(resolve, cfg):
             "start_tc": frames_to_tc(int(tl.GetStartFrame()), fps),
             "duration_tc": frames_to_tc(int(tl.GetEndFrame()) - int(tl.GetStartFrame()), fps),
             "tracks": tracks}
-        bin_ = find_bin(pool_root(project.GetMediaPool()), rc["audio_bin"])
+        bin_ = find_bin(pool_root(project.GetMediaPool()), audio_bin(2))
         info["audio_bin_exists"] = bool(bin_)
     return info
 

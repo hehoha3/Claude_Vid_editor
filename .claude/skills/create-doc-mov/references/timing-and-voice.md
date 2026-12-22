@@ -10,13 +10,13 @@ Runtime T is not a quota: the asked N is nominal (`dvr_cowork duration parse`), 
 | 4,500 | 36:00 | 24:00 |
 | 6,000 | 48:00 | 12:00 |
 
-These are estimates; punctuation and TTS speed change them. If the user wants restrained voice at roughly 50 words per finished minute, specify the ~35–36 minutes of natural-sound/picture-led scenes and enough distinct footage for them. Prefer 55–75% voiced runtime when there is no stronger user direction. Do not equate chapter end time with voice duration.
+These are estimates; punctuation and TTS speed change them. If the user wants restrained voice at roughly 50 words per finished minute, specify the ~35–36 minutes of natural-sound/picture-led scenes and enough distinct footage for them. Prefer 65–80% voiced runtime when there is no stronger user direction (user 2026-12-20: a little denser than before, still natural: breaths and sound-only holds stay). Do not equate chapter end time with voice duration.
 
 ## Generate onsets
 
 - Default first spoken onset = 0.6 s.
 - For each voice block, assign start, approximate spoken duration and intended after-block hold. The next onset must be after the previous block ends.
-- Use shorter intervals over a map, chase or urgent discovery when useful; use 6–15 second rests after reveal, failed strike or reversal; occasionally longer verified observational passages when the visual genuinely advances the story.
+- Use shorter intervals over a map, chase or urgent discovery when useful; use 5–12 second rests after reveal, failed strike or reversal; occasionally longer verified observational passages when the visual genuinely advances the story. Rests between ordinary blocks stay short (config `[pacing]` caps them: body ~6 s, intro ~4 s).
 - Density must be variable. Never set identical gaps across a long film without examining the emotional beat.
 - Avoid one timestamp holding an unmanageably long paragraph. Aim roughly 15–45 words per voice block, sometimes shorter for a key question. If the engine produces unexpectedly long audio, split the block and add a matching timestamp and VI line.
 - Do not make precise delivery promises from word count alone.

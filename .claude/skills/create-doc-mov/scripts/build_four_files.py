@@ -29,8 +29,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from dvr_cowork import duration, pacing  # noqa: E402  natural duration + narration pacing (input/plan.md, plan_2.md)
 from dvr_cowork.videokey import channel_of  # noqa: E402
-from dvr_cowork.vtypes import (MIN_MINUTES, SUBJECTS, body_of, intro_mix, intro_of, intro_ok,  # noqa: E402
-                               parse as parse_name, screen_shot, stories)
+from dvr_cowork.vtypes import (MIN_MINUTES, SUBJECTS, body_of, intro_mix, intro_of, intro_ok, intro_share,  # noqa: E402
+                               parse as parse_name, screen_shot)
 
 END = 3600.0  # the film's planned end = where its last scene ends (the story decides; META target: is nominal)
 LANGS = {"en": "English", "es": "Spanish"}  # narrator language (META lang:, user 2026-11-17)
@@ -84,13 +84,13 @@ def probe(mp3_dir, n):
     return out
 
 
-def shot_bounds(named, sc):
-    """vtypes.screen_shot of the film's type, intro bounds for 0.x scenes."""
-    return screen_shot((named or {}).get("code"), sc["id"].startswith("0."))
+def shot_bounds(sc):
+    """vtypes.screen_shot: intro bounds for 0.x scenes, else the body's (every film)."""
+    return screen_shot(sc["id"].startswith("0."))
 
 
 def time_shots(sc, err, bounds=None):
-    bounds = bounds or shot_bounds(None, sc)
+    bounds = bounds or shot_bounds(sc)
     span = sc["end"] - sc["start"]
     fixed = sum(float(s["dur"]) for s in sc["shots"] if s["dur"] != "*")
     stars = [s for s in sc["shots"] if s["dur"] == "*"]
@@ -203,7 +203,7 @@ def intro_check(scenes, vtype=None, shot_at=None):
     if not intro:
         return [], [], ""
     err, note, end = [], [], intro[-1]["end"]
-    (lo, hi), share = intro_of(vtype)["range"], intro_of(vtype)["story1"]
+    (lo, hi), share = intro_of(vtype)["range"], intro_share(vtype)
     if not intro_ok(end, vtype):
         err.append(f"intro ends {stamp(end)} = {end:.1f} s, outside {lo}-{hi} s (frame 0 to story 1): cut or add "
                    "real beats, never scenery padding")
@@ -297,7 +297,7 @@ def build(src_path, out, check=False):
     global END
     meta, sec, scenes = parse(Path(src_path).read_text(encoding="utf-8"))
     intent = duration.parse(meta.get("target", "60"))  # "60" / "1h" natural, "exact 60", "55-70", "max 70"
-    nominal, END = intent["nominal_s"] / 60, scenes[-1]["end"]
+    END = scenes[-1]["end"]
     named = parse_name(Path(out).parent) if out else None  # films before the f_ / fa_ prefixes keep their count
     floor = MIN_MINUTES * 60 if named and named["type"] else None
     rng = {**intent, **duration.ranges(intent, floor_s=floor)}
@@ -334,7 +334,7 @@ def build(src_path, out, check=False):
     # Off a :00 end (user 2026-12-09, silent): the last scene's latest shot with room grows 2-9 s (duration.nudge)
     last = scenes[-1]
     fixed = sum(float(s["dur"]) for s in last["shots"] if s["dur"] != "*")
-    room = {i: shot_bounds(named, last)[2 if "long" in s["flags"] else 1] - (
+    room = {i: shot_bounds(last)[2 if "long" in s["flags"] else 1] - (
             last["end"] - last["start"] - fixed if s["dur"] == "*" else float(s["dur"]))
             for i, s in enumerate(last["shots"]) if "black" not in s["flags"]}
     if room and (k := duration.nudge(rng, END, meta.get("slug"), max(room.values()))):
@@ -354,7 +354,7 @@ def build(src_path, out, check=False):
         if abs(sc["start"] - prev) > 0.01:
             err.append(f"{sc['id']}: starts {stamp(sc['start'])}, previous ended {stamp(prev)}")
         prev = sc["end"]
-        time_shots(sc, err, shot_bounds(named, sc))
+        time_shots(sc, err, shot_bounds(sc))
         time_voice(sc, i == 0, err, warn, planned=not meas, cap=cap)
         if sc["lines"] and sc["lines"][-1]["t"] + sc["lines"][-1]["d"] > (secs(sc["vend"]) if sc.get("vend") else sc["end"]) + 0.05:
             err.append(f"{sc['id']}: last voice block runs past the scene's voice end")
@@ -366,15 +366,6 @@ def build(src_path, out, check=False):
         (err if not fit["ok"] and not meas else warn).append(
             f"runtime {duration.fmt(END)} for {intent['text']!r} ({intent['mode']}, {'range' if meas else 'planned'} "
             f"{'-'.join(map(duration.fmt, chk['range']))}): {note}")
-    # story count from the runtime (user 2026-11-12, dvr_cowork.vtypes.stories): scene ids k.x, 0.x = intro
-    ks = {int(sc["id"].split(".")[0]) for sc in scenes if sc["id"].split(".")[0].isdigit()} - {0}
-    # a docs film (f_) has no fixed count: its outline decides
-    if (named and named["type"] and body_of(named["code"])["arc"] == "story" and nominal >= MIN_MINUTES
-            and not meta.get("stories_reason")):
-        opts = [o["stories"] for o in stories(nominal, exact=intent["mode"] != "natural", vtype=named["code"])["options"]]
-        if len(ks) not in opts:
-            warn.append(f"{len(ks)} stories in {nominal:g} min; options {opts} (profile stories), "
-                        "or a `stories_reason:` header line")
     # intro contract for new typed films while planning; films already voiced / before 2026-12-13 get it as warnings
     ierr, inote, imix = intro_check(scenes, (named or {}).get("code"))
     berr, bnote = body_check(scenes, (named or {}).get("code"), meta)
@@ -414,7 +405,7 @@ def build(src_path, out, check=False):
           *[f"- {x[0].upper()}{x[1:]}." for x in bnote if x.startswith("chapters")],
           f"- Scenes: {len(scenes)}, contiguous 00:00.0–{stamp(prev)}; every scene's shots add up to its span (checked to 0.05 s).",
           f"- Shots: {len(shots)}; median {sorted(s['dur'] for s in shots)[len(shots) // 2]:.1f} s; longest {longest['id']} {longest['dur']:.1f} s; "
-          f"no shot over {shot_bounds(named, scenes[-1])[1]:.0f} s unless marked long (≤ {shot_bounds(named, scenes[-1])[2]:.0f} s, "
+          f"no shot over {shot_bounds(scenes[-1])[1]:.0f} s unless marked long (≤ {shot_bounds(scenes[-1])[2]:.0f} s, "
           "continuous action); no repeated picture.",
           f"- Voice: {len(lines)} blocks, {words} words, {voiced / 60:.1f} min ({voiced / END:.0%} of runtime); "
           f"{sum(1 for l in lines if l['pin'])} blocks pinned to picture; no overlaps; last block ends {stamp(last_end)}.",
@@ -603,13 +594,12 @@ need: MUST — the lunge
 
 def selftest():
     import tempfile
-    f, fa = parse_name("f2_en_africa_151226_1"), parse_name("fa_en_africa_151226_1")  # user 2026-12-15: f_ cuts 4-12 s
-    assert shot_bounds(f, {"id": "1.2"}) == (3.0, 12.0, 15.0) and shot_bounds(f, {"id": "0.1"}) == (2.0, 8.0, 12.0)
-    assert shot_bounds(fa, {"id": "1.2"}) == shot_bounds(None, {"id": "1.2"}) == shot_bounds(fa, {"id": "0.1"}) == (0.8, 8.0, 12.0)
+    # user 2026-12-20: every film cuts its body 3-12 s, its intro 1.5-6 s
+    assert shot_bounds({"id": "1.2"}) == (3.0, 12.0, 15.0) and shot_bounds({"id": "0.1"}) == (1.5, 6.0, 8.0)
     sc = {"id": "1.2", "start": 0.0, "end": 12.0, "shots": [{"dur": "2.0", "flags": []}, {"dur": "*", "flags": []}]}
-    e = []; time_shots(dict(sc, shots=[dict(s) for s in sc["shots"]]), e, shot_bounds(f, sc))
+    e = []; time_shots(dict(sc, shots=[dict(s) for s in sc["shots"]]), e)
     assert e and "outside 3.0-12.0" in e[0], e
-    e = []; time_shots(dict(sc, end=9.0, shots=[dict(s) for s in sc["shots"]]), e)  # fa_: the 2 s shot is fine
+    e = []; time_shots(dict(sc, id="0.2", end=7.0, shots=[dict(s) for s in sc["shots"]]), e)  # intro: the 2 s shot is fine
     assert not e, e
     with tempfile.TemporaryDirectory() as d:
         src = Path(d) / "t.src.md"
@@ -689,7 +679,9 @@ def intro_selftest():
     # f_ = docs: no "action within 30 s / first event before 03:00" notes; subject + topic / fact / takeaway instead
     calm = film(90.0)
     calm[1]["beat"] = ""
-    assert not intro_check(calm, "fa2")[1] and any("first event" in x for x in intro_check(calm)[1])
+    assert not any("first event" in x for x in intro_check(calm, "fa2")[1]) and any("first event" in x for x in intro_check(calm)[1])
+    # user 2026-12-20: fa2's intro = Story 1's AI highlights (>= 90 %), f2 keeps any story
+    assert any("FAIL" in x for x in intro_check(film(90.0, other=12), "fa2")[0])
 
     def docs(*kinds, mins=(4, 11, 7)):  # chapters of very different lengths: never an error
         out, t = [{"id": "0.1", "start": 0.0, "end": 90.0}], 90.0

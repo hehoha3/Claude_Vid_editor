@@ -765,14 +765,17 @@ def _replace_all(jobs):
     return done, locked
 
 
-def overwrite_all():
+def overwrite_all(only=None):
     """Video finished, user said yes: each D: copy replaces its original (Z: stays), Resolve relinked to the original
     paths, tags / YOLO cache / ledger moved to the new content hash. The project is saved + closed around the
-    replaces (Resolve holds the files) and reopened; a file still locked -> Resolve is quit, user reopens, --relink."""
+    replaces (Resolve holds the files) and reopened; a file still locked -> Resolve is quit, user reopens, --relink.
+    only = a file-name fragment (--only c2v1_): the other copies wait."""
     m = manifest()
     jobs, kept, bad = [], [], []
     for clean, orig in m.items():
         c, o = Path(clean), Path(orig)
+        if only and only.lower() not in o.name.lower():
+            continue
         if o.drive.upper() != "D:":
             kept.append(o.name)
         # frame count only: a copy later graded by process-ai-video is 1920x1080 on purpose
@@ -926,7 +929,7 @@ if __name__ == "__main__":
     elif "--pending" in a:
         pending()
     elif "--overwrite-all" in a:
-        overwrite_all()
+        overwrite_all(opt("--only"))
     elif "--relink" in a:
         relink_pending()
     elif a and Path(a[0]).is_dir():
@@ -940,4 +943,4 @@ if __name__ == "__main__":
     else:
         sys.exit("usage: hide_logo.py <folder> | --execute [--location DIR] | --list [file] [--location DIR] | "
                  "--timeline [name] | <shot_NNN|video path> [tl|tr|bl|br] [--end] [--box x0,y0,x1,y1 ...] "
-                 "[--location DIR] | --at <mm:ss> [corner] ... | --pending | --overwrite-all | --relink")
+                 "[--location DIR] | --at <mm:ss> [corner] ... | --pending | --overwrite-all [--only <name fragment>] | --relink")
