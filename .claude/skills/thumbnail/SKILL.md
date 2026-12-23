@@ -1,7 +1,7 @@
 ---
 model: sonnet
 name: thumbnail
-description: Finish a YouTube wildlife thumbnail from an image the user gives - 16:9 crop, bright vivid grade, headline + red line + channel logo - with headless PhotoCraft into <video>\thumb\ (image in a video folder) or D:\Thumbs\<stem>\ (layered PSD, clean PNG 3840x2160, final JPG 3840x2160). Use for /thumbnail, "làm thumbnail", "chỉnh ảnh thumbnail", "thêm chữ/logo vào thumbnail".
+description: Finish a YouTube wildlife thumbnail from an image the user gives - 16:9 crop, bright vivid grade, headline + red line + channel logo - with headless PhotoCraft into <video>\thumb\ (image in a video folder) or D:\Thumbs\<stem>\ (layered PSD, clean PNG + final JPG at the source crop's resolution). Use for /thumbnail, "làm thumbnail", "chỉnh ảnh thumbnail", "thêm chữ/logo vào thumbnail".
 ---
 
 # Thumbnail finish
@@ -29,7 +29,7 @@ outside a video folder, or a folder name with no region prefix -> ask. Pass `--r
 
        .venv/Scripts/python.exe .claude/skills/thumbnail/scripts/thumb.py finish "<image>" --region <region> --text "<headline>" --logo "<logo>"
 
-   No other flags (Africa / Frozen: the two runs below): the rest is the user's confirmed taste (2026-10-15): centred 16:9 crop -> 3840x2160, layout A, WB
+   No other flags (Africa / Frozen: the two runs below): the rest is the user's confirmed taste: centred 16:9 crop at the source resolution (user 2026-12-22, was 3840x2160; layout px / pt are given at 3840 and scaled), layout A, WB
    neutralises the R/B cast, BRIGHTNESS + VIBRANCE auto-target `references/look-ref.png` (bright daylight, vivid:
    p50 0.34 / sat 0.50) with one measured correction, Montserrat Black white text auto-sized, thin outline, light
    shadow, red line under the text, logo top-left. Headline block sits LOW: red line bottom 108 px (at 3840) above the
@@ -64,8 +64,8 @@ Still wrong -> stop, say what is off; the user fixes it in the PSD.
 - `<stem>.psd`: named layers (WB_NEUTRAL, BRIGHTNESS, CURVE_GLOBAL, HSL_YELLOW_GREEN, VIBRANCE, SUBJECT_POP,
   BG_DARKEN/BG_DESAT neutral, VIGNETTE, SAFE_GUIDE hidden, LOGO, HEADLINE, RED_LINE; B: BADGE, TITLE group =
   SERIES + BRAND + HEADLINE with the subject mask) for hand tweaks in PhotoCraft;
-- `<stem>_clean.png` 3840x2160 without logo / badge / text / line;
-- `<stem>_final.jpg` 3840x2160 for YouTube (user 2026-10-21, was 1280x720). JPG on purpose (user 2026-10-15): quality
+- `<stem>_clean.png` (crop resolution) without logo / badge / text / line;
+- `<stem>_final.jpg` (crop resolution) for YouTube. JPG on purpose (user 2026-10-15): quality
   90 -> 70 until under YouTube's 2 MB limit (`final_quality`, `final_mb` in the JSON). Never PNG unless asked;
 - name taken -> `<stem>_v2`, `_v3`...
 
