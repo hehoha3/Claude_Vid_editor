@@ -30,6 +30,9 @@ LAYOUT = {
     "B": {"logo": (3330, 40, 3800, 300), "badge": (40, 1880, 340, 2120), "title": (300, 400, 3540, 800),
           "anchor": "top", "align": "center", "font": ("Oswald", "Bold"), "em": 0.446, "max_pt": 340, "stroke": 0,
           "line": "none", "gradient": ("#F7E6CB", "#B5865A"),
+          # HEADLINE layer mask (user 2026-12-23, ref fa2_es_africa_161226_2\thumb.png): solid down to 35 % of the
+          # glyph height, then fades to clear at the glyph bottom
+          "fade": (0.35, 1.0),
           # (layer name, text, font, style, pt, tracking, colour, cap top y)
           "over": [("SERIES", "Territorios Salvajes", "Oswald", "Medium", 90, 40, "#E9CB9C", 130),
                    ("BRAND", "VIDA SALVAJE DE ÁFRICA", "Montserrat", "SemiBold", 76, 120, "#F1EADF", 255)]},
@@ -188,6 +191,12 @@ def cmd_stats(a):
 def cmd_finish(a):
     src, logo, out_dir = Path(a.image).resolve(), Path(a.logo).resolve(), Path(a.out_dir).resolve()
     lay = LAYOUT[a.layout]
+    if a.title_y:  # B: move the whole TITLE block (SERIES + BRAND + HEADLINE), + = down
+        x0, y0, x1, y1 = lay["title"]
+        lay = {**lay, "title": (x0, y0 + a.title_y, x1, y1 + a.title_y),
+               "over": [(*o[:-1], o[-1] + a.title_y) for o in lay.get("over", [])]}
+    if a.fade is not None:
+        lay = {**lay, "fade": None if a.fade == "none" else tuple(map(float, a.fade.split(",")))}
     for p in (src, logo, Path(PC), *([Path(BADGE)] if "badge" in lay else [])):  # fail before the source is moved
         if not p.is_file():
             sys.exit(f"missing: {p}")
@@ -320,24 +329,32 @@ def cmd_finish(a):
     tb = next((r["result"].get("bounds") for r in reversed(res) if r.get("command") == "type.create"), None)  # HEADLINE = last
     if tb and (tb[2] > tx1 or tb[3] + (gap + thick if a.line != "none" else 0) > ty1 + 8):  # run results give x0,y0,x1,y1 (info gives x,y,w,h)
         warns.append(f"headline overflows title box {lay['title']}: bounds {tb} -> lower --size")
-    if a.line != "none" and tb:  # needs the real text bounds, so a second pass on the PSD
-        edit_psd(psd, [("select.rect", {"x": tb[0], "y": tb[3] + gap, "width": tb[2] - tb[0], "height": thick}),
-                       *named("layer.newFillLayer.solidColor", {"color": a.line}, "RED_LINE"), shadow,
-                       ("select.deselect", None)])
-    if mask_job:  # TITLE group BEHIND the main subject: masked by the inverse subject_mask
+    # Second pass on the PSD (needs the real text bounds / the subject mask), all in one open + save
+    edits = []
+    if a.line != "none" and tb:
+        edits += [("select.rect", {"x": tb[0], "y": tb[3] + gap, "width": tb[2] - tb[0], "height": thick}),
+                  *named("layer.newFillLayer.solidColor", {"color": a.line}, "RED_LINE"), shadow,
+                  ("select.deselect", None)]
+    if lay.get("fade") and tb:  # HEADLINE mask: white (solid) at fade[0], black (clear) at fade[1] of the glyph height
+        f0, f1 = (round(tb[1] + f * (tb[3] - tb[1])) for f in lay["fade"])
+        edits += [("layer.select", {"name": "HEADLINE"}), ("layer.layerMask.revealAll", None),
+                  ("paint.gradient", {"from": [W // 2, f0], "to": [W // 2, f1], "colors": ["#ffffff", "#000000"],
+                                      "target": "mask"})]
+    if mask_job and not mask_job.result():
+        warns.append("no animal found: title stays in front of the image")
+    elif mask_job:  # TITLE group BEHIND the main subject: masked by the inverse subject_mask
         title = [n for n, *_ in lay["over"]] + ["HEADLINE"]
-        if mask_job.result():
-            edit_psd(psd, [("layer.select", {"name": title[0]}),
-                           *[("layer.select", {"name": n, "mode": "add"}) for n in title[1:]],
-                           ("layer.groupLayers", {"name": "TITLE"}),
-                           *named("file.placeEmbedded", {"path": str(mask), "scale": 100, "center": [W // 2, H // 2]},
-                                  "SUBJECT_MASK"),
-                           ("select.loadLuminosity", None), ("layer.delete", None),
-                           ("select.modify.feather", {"radius": 3}), ("select.inverse", None),
-                           ("layer.select", {"name": "TITLE"}), ("layer.layerMask.revealSelection", None),
-                           ("select.deselect", None)])
-        else:
-            warns.append("no animal found: title stays in front of the image")
+        edits += [("layer.select", {"name": title[0]}),
+                  *[("layer.select", {"name": n, "mode": "add"}) for n in title[1:]],
+                  ("layer.groupLayers", {"name": "TITLE"}),
+                  *named("file.placeEmbedded", {"path": str(mask), "scale": 100, "center": [W // 2, H // 2]},
+                         "SUBJECT_MASK"),
+                  ("select.loadLuminosity", None), ("layer.delete", None),
+                  ("select.modify.feather", {"radius": 3}), ("select.inverse", None),
+                  ("layer.select", {"name": "TITLE"}), ("layer.layerMask.revealSelection", None),
+                  ("select.deselect", None)]
+    if edits:
+        edit_psd(psd, edits)
     tmp.cleanup()
 
     ids = {l["name"]: l["id"] for l in info(psd)["layers"]}
@@ -418,6 +435,9 @@ def main():
                         "the subject, logo top-right, 4K badge bottom-left")
     f.add_argument("--title-front", action="store_true",
                    help="layout B: title in front, no subject mask (the mask picked the wrong animal)")
+    f.add_argument("--title-y", type=int, default=0,
+                   help="layout B: move the whole TITLE block px (at 3840), - = up, + = down")
+    f.add_argument("--fade", help="layout B HEADLINE fade 'start,end' (glyph height 0..1, default 0.35,1), 'none' = off")
     f.add_argument("--out-dir", default=r"D:\Thumbs")
     f.add_argument("--crop", help="x,y,w,h in source px (16:9); default centred")
     f.add_argument("--font", help="default Montserrat (A) / Oswald (B)")
