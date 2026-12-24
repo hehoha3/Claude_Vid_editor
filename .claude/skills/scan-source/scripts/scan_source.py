@@ -249,7 +249,9 @@ def scan(name):
     p_idx = index_of(root)
     idx = json.loads(p_idx.read_text(encoding="utf-8")) if p_idx.exists() else {"clips": {}}
     clips = idx["clips"]
-    seen, new, moved, dups = set(), [], [], []
+    gone = idx.setdefault("gone", {})  # tagged entries whose file left: tags kept, back when the same content returns
+    seen, new, moved, dups, back = set(), [], [], [], []
+    by_path = {c["path"]: k for k, c in clips.items()}
     inner = [r for r, _, _ in ROOTS.values() if root in r.parents]  # roots nested in this one have their own index
     for p in sorted(root.rglob("*")):
         if p.suffix.lower() not in EXTS[kind] or p.name.startswith("._") or SKIP_DIRS & set(p.parts) \
@@ -258,10 +260,19 @@ def scan(name):
         rel = p.relative_to(root)
         try:
             cid = fast_hash(p)
-        except PermissionError:  # a file deleted on the NAS can still be listed but not opened (2026-12-18)
-            print(f"  UNREADABLE (skipped): {rel}")
+        except OSError:  # deleted on the NAS but still listed, link lost mid-scan (2026-12-18): entry + tags stay, flagged
+            print(f"  UNREADABLE (kept, check it): {rel}")
+            if str(rel) in by_path:
+                seen.add(by_path[str(rel)])
+                clips[by_path[str(rel)]]["unreadable"] = date.today().isoformat()
             continue
+        if cid not in clips and cid in gone:  # same content back (restored / re-copied): its old tags return
+            clips[cid] = gone.pop(cid)
+            clips[cid].pop("gone", None)
+            back.append(str(rel))
         c = clips.get(cid)
+        if c is not None:
+            c.pop("unreadable", None)
         # same content twice: keep the copy the index already points to, report the other one
         if cid in seen or (c and c["path"] != str(rel) and (root / c["path"]).exists()):
             if str(rel) != clips[cid]["path"]:
@@ -281,7 +292,12 @@ def scan(name):
         c.update(folder_info(kind, rel, name))
         if source:
             c["source"] = source
-    removed = [clips.pop(k)["path"] for k in [k for k in clips if k not in seen]]
+    removed = []
+    for k in [k for k in clips if k not in seen]:
+        c = clips.pop(k)
+        removed.append(c["path"])
+        if c.get("tags"):  # content changed at the same path / file deleted: the old version's tags stay in "gone"
+            gone[k] = {**c, "gone": date.today().isoformat()}
     vert = []
     if kind == "video":  # entries indexed before 2026-11-14 get the vertical flag once (header-only ffprobe)
         old = [k for k in clips if "vertical" not in clips[k]]
@@ -291,8 +307,10 @@ def scan(name):
         vert = [c["path"] for c in clips.values() if c.get("vertical")]
     save(root, kind, idx)
     print(f"{name} ({root}): {len(clips)} files | new {len(new)}, moved {len(moved)}, removed {len(removed)}, "
-          f"duplicates {len(dups)}" + (f", vertical {len(vert)} (never planned)" if vert else ""))
+          f"duplicates {len(dups)}" + (f", vertical {len(vert)} (never planned)" if vert else "")
+          + (f", back {len(back)} (old tags kept)" if back else ""))
     listing("NEW", new, name)
+    listing("BACK (same content, old tags kept)", back, name)
     listing("VERTICAL (never planned)", vert, name)
     listing("MOVED", moved, name)
     listing("REMOVED", removed, name)

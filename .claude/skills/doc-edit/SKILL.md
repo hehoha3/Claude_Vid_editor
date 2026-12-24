@@ -1,6 +1,6 @@
 ---
 name: doc-edit
-description: Documentary edit in Resolve, source x style (f1 / f2 / fa1 / fa2), any region (amazon / africa / frozen), >= 25 min - new video(s), plan, missing-prompts (fa1 / fa2: intro Seedance + story 1 Muse max 42), logo, delogo, ingest, fill, fill-THIEU, after-gen-vid, color, place, reframe, done (render + SEO.md), seo, status. Use for /doc-edit, a pasted `D:\Chann_*\<video>` path, "lên plan / prompt cho shot thiếu", "lấp slot thiếu", "đồng bộ màu", "check folder _check", "đã gen video xong", "/scan-source /tag-source và tiếp", "xong video", "viết SEO / title / tags".
+description: Documentary edit in Resolve, source x style (f1 / f2 / fa1 / fa2), any region (amazon / africa / frozen), >= 25 min - new video(s), plan, missing-prompts (fa1 / fa2: intro Seedance + story 1 Muse max 42), logo, delogo, ingest, fill, fill-THIEU, after-gen-vid, color, place, reframe, done (render + SEO.md), seo, status. Use for /doc-edit, a pasted `D:\Chann_*\<video>` path, "lên plan / prompt cho shot thiếu", "lấp slot thiếu", "đồng bộ màu", "check folder _check", "đã gen video xong", "xong video", "viết SEO / title / tags".
 model: sonnet
 ---
 
@@ -38,8 +38,9 @@ Both `fa` styles alike (user 2026-12-20): the intro >= 90 % AI clips of Story 1'
 - Neither / bare `/doc-edit status`: `state.py status`.
 
 ## Working rules
-- The user calls each step; no "tiếp" chain, no "next step" line. Chains: `/scan-source /tag-source và tiếp` =
-  `ingest --fill` -> stop for review; `/doc-edit after-gen-vid` (below).
+- The user calls each step; no "tiếp" chain, no "next step" line. The one chain: `/doc-edit after-gen-vid` (below).
+  A line that strings several skills / steps together (retired 2026-12-24) runs none of them, not even the first:
+  ask which single step (`/doc-edit ingest`, `ingest --fill`, `color`, `done` ...).
 - Run the step's script, read only its summary stdout (`| tail` / `grep`); never explore code to run a step. Media is
   rendered only by `done`.
 - Resolve steps need the day project `vid_DDMMYY` open (`dvr_cowork info` once per session; else stop, ask). One failing

@@ -76,8 +76,8 @@ hầu như không cần gõ nó: Claude tự gọi.
 3. **Mọi clip được "nhìn" một lần.** Tag-source lưu những gì thấy trong clip thành tag. Lúc dựng không xem lại video,
    không nghe audio.
 4. **Mỗi bước có cổng duyệt.** Claude dừng sau mỗi bước; việc phá huỷ phải có "yes". Lệnh gộp nhiều bước (mục 5):
-   `/doc-edit after-gen-vid` (clip `shots\` → lấp V1 → màu), `/scan-source /tag-source và tiếp` (= `ingest --fill`),
-   `/doc-edit done` (render + SEO.md).
+   `/doc-edit after-gen-vid` (clip `shots\` → lấp V1 → màu), `/doc-edit done` (render + SEO.md). Câu ghép nhiều
+   skill / bước khác (bỏ 2026-12-24) không chạy bước nào: Claude hỏi lại bước đơn.
 5. **Không mất dữ liệu.** Backup timeline trước khi đổi lớn, `Z:` chỉ đọc, Claude không tự xoá file.
 
 ## 2. Bản đồ thư mục
@@ -231,7 +231,7 @@ audios/ (screenplay + timestamp EN/VI + mp3/1..n)
   │ bạn tạo clip AI → logo / delogo
   │ PHASE 2 Case 1 `/doc-edit after-gen-vid` = after_gen.py finish (check shots\ → plan --sub-broad → place --fill →
   │         gen_swap → gaps → fill-report → light.py) | Case 2 / f1 / f2: `/doc-edit fill-THIEU` (hoặc fallback-species)
-  │         (clip để dùng lại cho nhiều video: _check → `/scan-source /tag-source và tiếp` = ingest --fill)
+  │         (clip để dùng lại cho nhiều video: _check → `/doc-edit ingest --fill`)
   │ ── dừng: frame check (`frames --stats --gemini`), bạn xem timeline; reframe · audio-expert nếu cần
   ▼
  PHASE 3 `/doc-edit done`: license → ledger
@@ -436,6 +436,10 @@ gói không chứa đủ mọi file với đúng kích thước. Sau `import`: `
 .venv\Scripts\python.exe -m dvr_cowork.vtypes                                     # loại / vùng / số story
 .venv\Scripts\python.exe .claude\skills\doc-edit\scripts\plan.py --selftest          # mỗi script skill có --selftest
 .venv\Scripts\python.exe .claude\skills\gemini-assist\scripts\test_gemini_bridge.py # bridge Gemini, offline
+.venv\Scripts\python.exe .claude\skills\tag-source\scripts\tag_source.py audit       # tag cũ: dùng lại được bao nhiêu, thiếu gì (0 API, chỉ đọc)
+.venv\Scripts\python.exe .claude\skills\tag-source\scripts\gemini_tag.py plan batch_NN  # tag bằng Gemini: dry run (request, token, quota)
+.venv\Scripts\python.exe .claude\skills\tag-source\scripts\gemini_tag.py quota          # request tag hôm nay (ngày Pacific), route bị chặn
+.venv\Scripts\python.exe .claude\skills\tag-source\scripts\tag_source.py undo batch_NN  # hoàn tác tag của một lần apply
 .venv\Scripts\python.exe .work\tools\cleanup_workspace.py  # rác có thể xoá (dry run; --apply = xoá, bạn chạy)
 .venv\Scripts\python.exe .claude\skills\doc-edit\scripts\plan.py <audios> --spec=<file> --out=<thư mục>   # thử spec khác, không đụng plan thật
 .venv\Scripts\python.exe .claude\skills\doc-edit\scripts\bench_story_first.py <video>   # so luật chọn shot mới với plan cũ

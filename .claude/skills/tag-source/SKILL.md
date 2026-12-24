@@ -32,7 +32,34 @@ Tags live per content hash in the root's index (`scan_source.index_of`: Z: roots
   untagged clips per root and species, spread over the folder (a later round picks other clips). Called by doc-edit
   (new-video.md B1b) for a film's cast; the user may also ask for a species.
 
-## Tagging loop
+## Old tags first (0 calls)
+A clip tagged `v2` is used as it is (fields missing = unknown, never "no"); never retag it to fill new fields. Read-only
+check of the old tags: `tag_source.py audit [--links]` (tagged, who tagged: no `by` = legacy_unknown, missing story
+fields, species conflicts, `gone` entries, same hash in two roots). `scan-source` keeps the tags of a file that left
+(`gone`, back when the same content returns) and of an unreadable one (`unreadable` flag). `apply` never overwrites a
+clip tagged meanwhile, never a field in `tags.manual`; every write is in `.work/tag_source/history.jsonl`:
+`tag_source.py undo batch_NN` puts the old tags back.
+
+## Gemini tagger (trial, plan 2026-12-24)
+Same batches, same apply. Sonnet stays the default until the live tests pass; Gemini when the user asks
+("tag bằng Gemini") or names a batch for it. Claude never calls `/gemini-assist` for this and never reads the answers:
+
+    .venv/Scripts/python .claude/skills/tag-source/scripts/gemini_tag.py plan batch_NN ...   # dry run: requests, tokens, quota
+    .venv/Scripts/python .claude/skills/tag-source/scripts/gemini_tag.py run batch_NN ...    # tag + apply + YOLO
+    .venv/Scripts/python .claude/skills/tag-source/scripts/gemini_tag.py quota
+
+- `--mode auto` (default): action-folder clips and new AI clips in `_check` as a silent 480p video (`--fps 1`;
+  2 when a behaviour is missed), the rest as the 2x2 sheet. Budget: config.toml `[gemini_tag] requests_per_day`.
+- `STOP:` (quota, 429, 4xx, route paused) = the batch waits, finished answers are saved; never retry by hand, never
+  switch the batch to Sonnet on your own: tell the user. `UNCERTAIN` = a request went out and its answer is unknown:
+  check usage.jsonl, `--force` only with the user's word. `pending` rows = file unreadable / still being written.
+- Model: only `gemini-3.5-flash-lite` (B3 2026-12-24, 35 clips: video 97 %, sheet 96 %, Sonnet 98 %). Not for
+  tagging: 3.1 Flash-Lite (slower, ~2x thought tokens, false `morph` on clean AI clips), Gemma 4 (16K TPM, 12-22 s a
+  clip, 503s), anything else untested; `fallback` stays empty.
+- Reply: the run lines (tagged / failed / pending), `review` flags worth a look (outcome_occluded, segment_time_dropped,
+  `folder_mismatch` = the picture is not the folder's species: the clip may sit in the wrong folder, list it for the user).
+
+## Tagging loop (Sonnet)
 Tokens (user 2026-10-23): `prepare --retag` (and `tag_source.py no-animal`) fill the story fields of scenery clips
 without vision and drop their rows from untagged batches (an emptied batch `[]` is skipped); the tagger opens a
 batch's images in one parallel Read; one agent does 4 batches (~half the tokens of 1 per agent).

@@ -51,6 +51,13 @@ def cache_path(root, task, source, model, *flags):
     return root / ".work" / "gemini" / "cache" / f"{digest}.json"
 
 
+class ApiError(RuntimeError):
+    """code: HTTP status (0 = unreachable / timeout); retry_after: seconds the server asked for; daily: a per-day quota."""
+    def __init__(self, msg, code=0, retry_after=None, daily=False):
+        super().__init__(msg)
+        self.code, self.retry_after, self.daily = code, retry_after, daily
+
+
 def call(api_key, url, body=None, timeout=60):
     req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8") if body else None,
                                  headers={"x-goog-api-key": api_key, "Content-Type": "application/json"})
@@ -59,12 +66,17 @@ def call(api_key, url, body=None, timeout=60):
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         try:
-            msg = json.loads(e.read().decode("utf-8")).get("error", {}).get("message", "")
+            err = json.loads(e.read().decode("utf-8")).get("error", {})
         except ValueError:
-            msg = ""
-        raise RuntimeError(f"Gemini API HTTP {e.code}: {msg[:400]} (no automatic retry)") from None
+            err = {}
+        details = json.dumps(err.get("details", []))  # RetryInfo.retryDelay "37s", QuotaFailure quotaId "...PerDay..."
+        delay = next((d.get("retryDelay") for d in err.get("details", []) if "retryDelay" in d), None)
+        hdr = e.headers.get("Retry-After") if e.headers else None
+        wait = float(str(delay or hdr).rstrip("s")) if (delay or hdr) and str(delay or hdr).rstrip("s").replace(".", "").isdigit() else None
+        raise ApiError(f"Gemini API HTTP {e.code}: {err.get('message', '')[:400]} (no automatic retry)", e.code, wait,
+                       "PerDay" in details) from None
     except (urllib.error.URLError, TimeoutError) as e:
-        raise RuntimeError(f"Gemini API unreachable/timed out: {e} (no automatic retry)") from None
+        raise ApiError(f"Gemini API unreachable/timed out: {e} (no automatic retry)") from None
 
 
 def extract(resp):

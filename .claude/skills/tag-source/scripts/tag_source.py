@@ -12,6 +12,8 @@
     tag_source.py apply <batch_NN>... [--no-yolo] validate the tagger's result file, merge into the root's index,
                                                  then YOLO-measure the clips just tagged (doc-edit/scripts/yolo.py)
     tag_source.py review <batch_NN>...           markdown table for the user to check
+    tag_source.py undo <batch_NN>...             put back the tags that batch's apply replaced (history.jsonl)
+Vision tagger: Sonnet agents (tagger_prompt.md) or gemini_tag.py run (same batches, same result format, same apply).
 
 A contact sheet = 4 frames at 15/40/65/90 % of the clip (AI clips morph at the very start/end), 2x2,
 numbered 1-4 left-to-right, top-to-bottom. Tags live in clip["tags"] with "v": 2; untagged = no v2 tags."""
@@ -221,6 +223,11 @@ def best_range(good, dur):
     return [round(edge[run[0] - 1] * dur, 2), round(edge[run[-1]] * dur, 2)]
 
 
+HISTORY = WORK / "history.jsonl"  # one line per tag write (old + new tags): `undo <batch>` puts the old ones back
+# keys a vision tagger may add beyond VOCAB (gemini_tag.py validates them): who tagged, source-time segments, review
+EXTRA = ("by", "segments", "review", "audio")
+
+
 def apply(batch):
     rows = json.loads((WORK / f"{batch}.json").read_text(encoding="utf-8"))
     res = json.loads((WORK / f"{batch}_result.json").read_text(encoding="utf-8"))
@@ -232,7 +239,8 @@ def apply(batch):
                 missing.append(r["id"])
                 continue
             tags, bad = clean(t)
-            by_root.setdefault(r["root"], []).append((r["id"], {k: tags[k] for k in r["fields"] if k in t}))
+            new = {k: tags[k] for k in r["fields"] if k in t and tags[k] is not None}  # a null never replaces a value
+            by_root.setdefault(r["root"], []).append((r["id"], new))
             dropped += [f"{r['id'][:6]}:{b}" for b in bad if b.split("=")[0] in r["fields"]]
             continue
         if not t or not t.get("caption"):
@@ -250,27 +258,65 @@ def apply(batch):
                 tags["vision_species"] = tags["species"]
             tags["species"] = [fs] + tags["species"]
         tags["best"] = best_range(tags["good"], r["duration"])
+        b = t.get("best_s")  # a video tagger's source-time range [in, out) s (gemini_tag.py checked it)
+        # B2 live 2026-12-24: Gemini video answers [0, duration] for 12/12 clips = no judgement; the good frames decide then
+        if isinstance(b, list) and len(b) == 2 and 0 <= b[0] < b[1] <= r["duration"] and b[1] - b[0] < 0.94 * r["duration"]:
+            tags["best"] = [round(b[0], 2), round(b[1], 2)]
+        tags.update({k: t[k] for k in EXTRA if t.get(k) is not None})
+        tags.setdefault("by", {"model": "sonnet", "input": "sheet"})  # no "by" = tagged before 2026-12-24: legacy_unknown
         tags["v"] = V
         by_root.setdefault(r["root"], []).append((r["id"], tags))
         dropped += [f"{r['id'][:6]}:{b}" for b in bad]
-    done = []
+    done, kept, hist = [], [], []
     for name, items in by_root.items():
         root, kind, _ = ROOTS[name]
-        idx = load(root)
+        idx = load(root)  # read right before the write: another session's tags since prepare are seen
         for k, tags in items:
             if k not in idx["clips"]:
                 continue
+            old = idx["clips"][k].get("tags") or {}
             if "v" not in tags:  # retag fields: merged, rt grows; YOLO already measured this clip
-                old = idx["clips"][k].get("tags") or {}
-                idx["clips"][k]["tags"] = {**old, **tags, "rt": sorted(set(old.get("rt") or []) | set(tags))}
+                tags = {f: v for f, v in tags.items() if f not in (old.get("manual") or [])}  # user-confirmed fields stay
+                new = {**old, **tags, "rt": sorted(set(old.get("rt") or []) | set(tags))}
+            elif old.get("v") == V:  # tagged meanwhile (another session / tagger): never overwritten
+                kept.append(k)
                 continue
-            idx["clips"][k]["tags"] = tags
-            done.append({"id": k, "abs": str(root / idx["clips"][k]["path"]), "tags": tags})
+            else:
+                new = tags
+                done.append({"id": k, "abs": str(root / idx["clips"][k]["path"]), "tags": tags})
+            hist.append({"batch": batch, "root": name, "id": k, "old": old or None, "new": new})
+            idx["clips"][k]["tags"] = new
         save(root, kind, idx)
-    print(f"{batch}: applied {sum(len(v) for v in by_root.values())}/{len(rows)}"
+    if hist:
+        with HISTORY.open("a", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(h, ensure_ascii=False) + "\n" for h in hist)
+    print(f"{batch}: applied {len(hist)}/{len(rows)}"
+          + (f" | kept {len(kept)} already tagged" if kept else "")
           + (f" | MISSING {len(missing)}: {', '.join(m[:8] for m in missing)}" if missing else "")
           + (f" | dropped off-vocab: {', '.join(dropped[:12])}" if dropped else ""))
     return done
+
+
+def undo(batch):
+    """Put back the tags a batch's apply replaced, clip by clip; a clip changed again since then is left (named)."""
+    rows = [h for h in map(json.loads, HISTORY.read_text("utf-8").splitlines()) if h["batch"] == batch] \
+        if HISTORY.exists() else []
+    back, skip = 0, []
+    for name in {h["root"] for h in rows}:
+        root, kind, _ = ROOTS[name]
+        idx = load(root)
+        for h in (h for h in reversed(rows) if h["root"] == name):
+            c = idx["clips"].get(h["id"])
+            if c is None or c.get("tags") != h["new"]:
+                skip.append(h["id"][:8])
+                continue
+            if h["old"] is None:
+                c.pop("tags", None)
+            else:
+                c["tags"] = h["old"]
+            back += 1
+        save(root, kind, idx)
+    print(f"undo {batch}: {back} clips restored" + (f" | changed since, left: {', '.join(skip)}" if skip else ""))
 
 
 def measure(clips):
@@ -303,6 +349,33 @@ def review(batches):
     print(f"{len(lines) - 2} rows -> {out}")
 
 
+def audit(links=False):
+    """Read-only check of the old tags (0 API calls, no NAS content read; links=True stats every file): per root the
+    clips by hash, tagged, who tagged (no "by" = legacy_unknown), story fields still missing, folder/vision species
+    conflicts, kept-but-gone and unreadable entries, the same hash in two roots. -> {root: counts}."""
+    out, owner = {}, {}
+    for name, (root, kind, _) in ROOTS.items():
+        if kind != "video" or not index_of(root).exists():
+            continue
+        idx = load(root)
+        tagged = [c for c in idx["clips"].values() if (c.get("tags") or {}).get("v") == V]
+        for k in idx["clips"]:
+            owner.setdefault(k, []).append(name)
+        r = {"clips": len(idx["clips"]), "tagged": len(tagged),
+             "by": dict(Counter((c["tags"].get("by") or {}).get("model", "legacy_unknown") for c in tagged)),
+             "missing": dict(Counter(f for c in tagged if not no_animal(c) for f in RETAG
+                                     if f not in (c["tags"].get("rt") or []))),
+             "conflict": sum(1 for c in tagged if c["tags"].get("vision_species")),
+             "gone": len(idx.get("gone") or {}), "unreadable": sum(1 for c in idx["clips"].values() if c.get("unreadable"))}
+        if links:
+            r["lost_link"] = sum(1 for c in idx["clips"].values() if not (root / c["path"]).exists())
+        out[name] = r
+        print(f"{name}: " + ", ".join(f"{k} {v}" for k, v in r.items()))
+    dup = sum(1 for v in owner.values() if len(v) > 1)
+    print(f"same hash in two roots: {dup}")
+    return out | {"_dup": dup}
+
+
 def status():
     for name, (root, kind, _) in ROOTS.items():
         if kind == "video" and index_of(root).exists():
@@ -328,6 +401,11 @@ if __name__ == "__main__":
         fill_no_animal([n for n, r in ROOTS.items() if r[1] == "video"])
     elif cmd == "review":
         review(a[1:])
+    elif cmd == "audit":   # read-only: old tags reusable as they are, what is missing / in conflict
+        audit("--links" in a)
+    elif cmd == "undo":   # the tags one apply replaced (history.jsonl), clips changed since are left
+        for b in a[1:]:
+            undo(b)
     else:
         status()
     assert clean({"action": "perch", "species": "toucan"})[0]["action"] == ["perch"]

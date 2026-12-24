@@ -51,6 +51,17 @@ audio_lib = 'D:\Audio_lib'    # Suno downloads on THIS machine (audio-expert scr
 globs = ['D:\Chann_*']
 recent = 3                    # (user 2026-12-11: 6 -> 3, frozen library used up) a new video never reuses clips on Edit/Open of the last N videos of its workspace
 
+[gemini_tag]
+# Gemini vision tagger (tag-source scripts/gemini_tag.py, plan 2026-12-24). Trial: Sonnet stays the default tagger
+# until the live tests pass (plan section 7D). requests_per_day = the TAG share of the project's daily quota (Pacific
+# day; QA / locate / SEO keep the rest). tier: "free" (cost 0 USD, Google may use the content) | "paid" | "unknown".
+# fallback: a model id only after it passed the same tests (B3 2026-12-24: 3.1 Flash-Lite and Gemma 4 did not).
+model = "gemini-3.5-flash-lite"
+fallback = ""
+requests_per_day = 100           # 2026-12-24 dashboard: 3.5 / 3.1 Flash-Lite 500 RPD, 15 RPM, 250K TPM (free); 100 = 1000 sheets / 400 videos a day, the rest for frames QA / locate / SEO
+tier = "free"                 # user 2026-12-24: the key's project has no billing
+thinking = "low"
+
 [genmax]
 # Narrator voices via GenMax (https://api.genmax.io, docs https://genmax.io/llms.txt), user 2026-12-17.
 # Key: .secrets/genmax.key (git-ignored). Script: .claude/skills/create-doc-mov/scripts/genmax_voice.py
